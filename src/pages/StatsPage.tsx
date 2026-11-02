@@ -11,9 +11,9 @@ import Ht05NoteRows from '../components/stats/Ht05NoteRows'
 import LeagueCategoryCard from '../components/stats/LeagueCategoryCard'
 import MarketStatsCard from '../components/stats/MarketStatsCard'
 import LowSampleBadge from '../components/stats/LowSampleBadge'
+import PeriodSuccess from '../components/stats/PeriodSuccess'
 import RateBars from '../components/stats/RateBars'
 import StatsTable from '../components/stats/StatsTable'
-import TrendChart from '../components/stats/TrendChart'
 import { CATEGORIES, getCategory } from '../config/categories'
 import { MAIN_SCOPE_NOTE, onlyMainCategories } from '../config/mainCategories'
 import { DATA_LABELS } from '../services/analysis/reliability'
@@ -27,22 +27,10 @@ import { buildHt05NoteStats } from '../services/stats/ht05NoteStats'
 import { buildLeagueCategoryStats } from '../services/stats/leagueCategoryStats'
 import { buildMainStats } from '../services/stats/mainStats'
 import { backfillMarket, buildMarketStats } from '../services/stats/marketStats'
-import { buildStats, decidedBuckets, LOW_SAMPLE_LIMIT, type Bucket } from '../services/stats/statsEngine'
+import { buildStats, decidedBuckets, LOW_SAMPLE_LIMIT } from '../services/stats/statsEngine'
 import { useApp } from '../state/AppContext'
 import type { AiVerdict, Match, MatchResult, Pick, SharedPick, Upload } from '../types'
-import { formatDateChip, formatDay, formatMonth, formatRate, formatWeek } from '../utils/format'
-
-type Period = 'daily' | 'weekly' | 'monthly'
-
-const PERIODS: { id: Period; label: string; column: string }[] = [
-  { id: 'daily', label: 'Günlük', column: 'Gün' },
-  { id: 'weekly', label: 'Haftalık', column: 'Hafta (Pzt – Paz)' },
-  { id: 'monthly', label: 'Aylık', column: 'Ay' },
-]
-
-const dayMonth = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const shortMonth = new Intl.DateTimeFormat('tr-TR', { month: 'short', year: '2-digit', timeZone: 'UTC' })
-const utc = (date: string) => new Date(`${date}T00:00:00Z`)
+import { formatRate } from '../utils/format'
 
 function Card({ title, note, testId, children }: { title: string; note?: string; testId?: string; children: ReactNode }) {
   return (
@@ -84,7 +72,6 @@ export default function StatsPage() {
    */
   const [dayMatches, setDayMatches] = useState<Match[] | null>(null)
   const [results, setResults] = useState<MatchResult[]>([])
-  const [period, setPeriod] = useState<Period>('daily')
   const [shared, setShared] = useState<SharedPick[]>([])
   /** CSV yüklemeleri: özetteki "türetme" bilgi satırı yükleme zamanını buradan okur */
   const [uploads, setUploads] = useState<Upload[]>([])
@@ -144,17 +131,6 @@ export default function StatsPage() {
   // Sonuçlanmış önerisi olmayan seviye (ana kategorilerde ör. "Piyasa tabanlı", "Ölçülemedi") çizilmez.
   const reliabilityRows = decidedBuckets(stats.byReliability).map((b) => ({ ...b, label: DATA_LABELS[b.key] }))
   const goalModelLabels = CATEGORIES.filter((c) => hasGoalModel(c.id) && mainPicks.some((p) => p.categoryId === c.id)).map((c) => c.label)
-
-  const labelFor: Record<Period, (b: Bucket) => { label: string; shortLabel: string }> = {
-    daily: (b) => ({
-      label: `${formatDay(b.key)}${b.key === today ? ' (bugün)' : ''}`,
-      shortLabel: b.key === today ? formatDateChip(b.key, today) : dayMonth.format(utc(b.key)),
-    }),
-    weekly: (b) => ({ label: formatWeek(b.key), shortLabel: dayMonth.format(utc(b.key)) }),
-    monthly: (b) => ({ label: formatMonth(b.key), shortLabel: shortMonth.format(utc(`${b.key}-01`)) }),
-  }
-  const periodRows = stats[period].map((b) => ({ ...b, ...labelFor[period](b) }))
-  const activePeriod = PERIODS.find((p) => p.id === period)!
 
   return (
     <>
@@ -347,25 +323,7 @@ export default function StatsPage() {
           </Card>
 
           <Card title="ZAMAN İÇİNDE BAŞARI" testId="period-card" note="Tarihler Türkiye saatine göredir; haftalar pazartesi başlar.">
-            <div className="mb-3 inline-flex rounded-xl border border-navy-600 bg-navy-800 p-0.5" role="group" aria-label="Dönem">
-              {PERIODS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-pressed={period === p.id}
-                  onClick={() => setPeriod(p.id)}
-                  className={`rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors ${
-                    period === p.id ? 'bg-brand text-navy-950' : 'text-muted hover:text-white'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-            <TrendChart key={period} points={periodRows} />
-            <div className="mt-4">
-              <StatsTable firstColumn={activePeriod.column} rows={[...periodRows].reverse()} />
-            </div>
+            <PeriodSuccess daily={stats.daily} weekly={stats.weekly} monthly={stats.monthly} overall={stats.overall} today={today} testPrefix="admin" />
           </Card>
         </div>
       )}

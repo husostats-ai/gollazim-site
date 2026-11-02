@@ -266,6 +266,43 @@ try {
   const pageText = await page.evaluate(() => document.querySelector('main').innerText)
   const categoryText = await text(page, 'category-card')
   step('istatistik: kategori bazlı başarıda diğer kategoriler var; Taraf & Gol kalibrasyon kartı yok', /KORNER|KART|3\.5 ÜST/.test(categoryText) && pageText.includes('GOL MODELİ: ÇELİŞKİ VE KALİBRASYON') && !/TARAF & GOL: ÇELİŞKİ/i.test(pageText), categoryText.slice(0, 80))
+  // ZAMAN İÇİNDE BAŞARI: üye sitesiyle aynı ortak bileşen; ay seçici, aylık satır, etiketler, dar ekran.
+  {
+    const state = () => page.evaluate(() => ({
+      value: document.querySelector('[data-testid="admin-month-select"]').value,
+      options: [...document.querySelectorAll('[data-testid="admin-month-select"] option')].map((o) => o.value),
+      rows: document.querySelectorAll('[data-testid="admin-period-table"] tbody tr').length,
+      points: document.querySelectorAll('[data-testid="period-card"] [data-testid="trend-point"]').length,
+      text: document.querySelector('[data-testid="period-card"]').innerText,
+    }))
+    const first = await state()
+    step('zaman: varsayılan verisi olan en son ay; tablo ve grafik aynı günleri gösteriyor', first.value === first.options[0] && first.options.at(-1) === 'all' && first.rows === first.points, `${first.value}: ${first.rows} satır`)
+    step('zaman: kartta "Tuttu/Tutmadı", "Kazanan/Kaybeden" yok; boş daire göstergesi var', first.text.includes('Tuttu') && !/Kazanan|Kaybeden/.test(first.text) && first.text.includes("20'den az öneri"))
+    await tap(page, 'admin-period-monthly')
+    const months = await page.$$eval('[data-testid^="admin-month-row-"]', (els) => els.map((el) => el.dataset.testid.replace('admin-month-row-', '')))
+    await tap(page, `admin-month-row-${months.at(-1)}`)
+    await page.waitForSelector(sel('admin-month-select'))
+    const opened = await state()
+    step('zaman: aylık satıra basınca o ayın günlük görünümü açılır', opened.value === months.at(-1) && opened.rows === opened.points, opened.value)
+    await tap(page, 'admin-period-weekly')
+    step('zaman: haftalık görünümde ay seçici yok, tablo duruyor', (await page.$(sel('admin-month-select'))) === null && (await page.$(sel('admin-period-table'))) !== null)
+    await tap(page, 'admin-period-daily')
+    const before = page.viewport()
+    const narrow = []
+    for (const width of [320, 360, 390]) {
+      await page.setViewport({ width, height: 844, deviceScaleFactor: 1 })
+      await new Promise((r) => setTimeout(r, 150))
+      const fit = await page.evaluate(() => {
+        const card = document.querySelector('[data-testid="period-card"]').getBoundingClientRect()
+        const table = document.querySelector('[data-testid="admin-period-table"]')
+        return { card: card.right <= window.innerWidth, table: !table || table.scrollWidth <= table.clientWidth }
+      })
+      if (!fit.card || !fit.table) narrow.push(`${width}: ${JSON.stringify(fit)}`)
+    }
+    step('zaman: 320, 360, 390 px\'te kart ve tablo taşmıyor', narrow.length === 0, narrow.join(' · '))
+    await page.setViewport(before)
+    await shot(page, 'period-card', 'admin-zaman-icinde')
+  }
   await tap(page, 'stats-scope-shared')
   await sleep(200)
   const topShared = await topCard()

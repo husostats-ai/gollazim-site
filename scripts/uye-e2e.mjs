@@ -832,6 +832,66 @@ try {
   step('istatistik: Paylaşılan ölçüsünde de "Tüm kategoriler" satırı yok', (await page.$(sel('member-all-line'))) === null)
   await page.click(sel('member-scope-all'))
   for (const period of ['weekly', 'monthly', 'daily']) await page.click(sel(`member-period-${period}`))
+  // ZAMAN İÇİNDE BAŞARI: ay seçici (paket değişmeden istemcide süzülür), aylık satır, grafik göstergesi, dar ekran.
+  {
+  await page.waitForSelector(sel('member-month-select'))
+  const monthState = () => page.evaluate(() => ({
+    value: document.querySelector('[data-testid="member-month-select"]').value,
+    options: [...document.querySelectorAll('[data-testid="member-month-select"] option')].map((o) => o.value),
+    rows: document.querySelectorAll('[data-testid="member-period-table"] tbody tr').length,
+    points: document.querySelectorAll('[data-testid="trend-point"]').length,
+    summary: document.querySelector('[data-testid="member-month-summary"]').innerText,
+    legend: document.querySelector('[data-testid="trend-legend"]')?.innerText ?? '',
+    newerDisabled: document.querySelector('[data-testid="member-month-newer"]').disabled,
+    olderDisabled: document.querySelector('[data-testid="member-month-older"]').disabled,
+  }))
+  const latest = await monthState()
+  step('zaman: varsayılan verisi olan en son ay; › kapalı; liste sonunda "Tümü"', latest.value === latest.options[0] && latest.options.at(-1) === 'all' && latest.newerDisabled, JSON.stringify(latest.options))
+  step('zaman: grafik göstergesinde boş daire "20\'den az öneri"', latest.legend.includes("20'den az öneri"), latest.legend)
+  if (latest.options.length > 2) {
+    await page.click(sel('member-month-older'))
+    const older = await monthState()
+    step('zaman: ‹ önceki aya geçer, grafik ve tablo o ayı gösterir', older.value === latest.options[1] && older.rows === older.points && older.summary !== latest.summary, `${older.value}: ${older.rows} satır, ${older.points} nokta`)
+    await page.click(sel('member-month-newer'))
+    step('zaman: › son aya döner', (await monthState()).value === latest.value)
+  }
+  await page.select(sel('member-month-select'), 'all')
+  const allMonths = await monthState()
+  step('zaman: "Tümü" tüm günleri gösterir', allMonths.rows >= latest.rows && allMonths.summary.includes('Tüm dönem özeti'), `${allMonths.rows} satır`)
+  await page.click(sel('member-period-monthly'))
+  const monthRows = await page.$$eval('[data-testid^="member-month-row-"]', (els) => els.map((el) => el.dataset.testid.replace('member-month-row-', '')))
+  const opened = monthRows.at(-1)
+  await page.click(sel(`member-month-row-${opened}`))
+  await page.waitForSelector(sel('member-month-select'))
+  const openedState = await monthState()
+  step('zaman: aylık satıra basınca o ayın günlük görünümü açılır, odak ay seçicide', openedState.value === opened && (await page.evaluate(() => document.activeElement?.dataset?.testid)) === 'member-month-select', opened)
+  const narrow = []
+  for (const width of [320, 360, 390]) {
+    await page.setViewport({ width, height: 844, deviceScaleFactor: 1 })
+    await new Promise((r) => setTimeout(r, 150))
+    for (const period of ['daily', 'weekly', 'monthly']) {
+      await page.click(sel(`member-period-${period}`))
+      await new Promise((r) => setTimeout(r, 100))
+      const fit = await page.evaluate(() => {
+        const svg = document.querySelector('svg[aria-label="Zaman içinde başarı grafiği"]')
+        const table = document.querySelector('[data-testid="member-period-table"], [data-testid="member-month-table"]')
+        const figures = [...document.querySelectorAll('[data-testid="period-figure"]')].every((el) => el.scrollWidth <= el.clientWidth)
+        return { page: document.documentElement.scrollWidth <= window.innerWidth, chart: !svg || svg.getBoundingClientRect().right <= window.innerWidth, table: !table || table.scrollWidth <= table.clientWidth, figures }
+      })
+      if (!fit.page || !fit.chart || !fit.table || !fit.figures) narrow.push(`${width}/${period}: ${JSON.stringify(fit)}`)
+    }
+    // cardShot görünümü 390 px'e alır; burada gerçek genişlikte, kartın tamamı sığacak yükseklikte çekilir.
+    await page.click(sel('member-period-daily'))
+    await page.mouse.move(0, 0)
+    await page.setViewport({ width, height: 3200, deviceScaleFactor: 1 })
+    await new Promise((r) => setTimeout(r, 150))
+    await (await page.$(sel('member-period-card'))).screenshot({ path: join(shots, `zaman-icinde-${width}px.png`) })
+    await page.setViewport({ width, height: 844, deviceScaleFactor: 1 })
+  }
+  step('zaman: 320, 360, 390 px\'te sayfa, grafik ve tablo taşmıyor', narrow.length === 0, narrow.join(' · '))
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
+  await page.click(sel('member-period-daily'))
+  }
   const statLeak = FORBIDDEN.exec(await visibleText(page))
   step('istatistikte yasak terim yok (canlı sayfa)', statLeak === null, statLeak?.[0] ?? '')
   // Sürüm 14: eski "İY 0.5 ÜST TUTMADIĞINDA 2. YARI" kutusu yok; yerine yalnızca (*) notlu maçların kutusu.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Tally } from '../../services/stats/statsEngine'
 import { formatRate } from '../../utils/format'
+import type { PeriodTally } from '../../utils/periodView'
 import { CHART } from './chartTheme'
 
 export interface TrendPoint {
@@ -8,14 +8,14 @@ export interface TrendPoint {
   label: string
   /** x ekseninde gösterilen kısa ad */
   shortLabel: string
-  tally: Tally
+  tally: PeriodTally
 }
 
 const HEIGHT = 220
 const PAD = { top: 16, right: 16, bottom: 28, left: 40 }
 const TICKS = [0, 25, 50, 75, 100]
 
-/** Zaman içinde başarı oranı (tek seri). Az verili dönemler içi boş noktayla çizilir. */
+/** Zaman içinde başarı yüzdesi (tek seri). Az verili dönemler içi boş noktayla çizilir. Üye sitesinde de kullanılır: metinlerde yasak terim olmamalı. */
 export default function TrendChart({ points }: { points: TrendPoint[] }) {
   const wrapper = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
@@ -29,7 +29,7 @@ export default function TrendChart({ points }: { points: TrendPoint[] }) {
     return () => observer.disconnect()
   }, [])
 
-  // Oranı olmayan (hiç sonuçlanmamış) dönemler çizilmez, tabloda görünür.
+  // Yüzdesi olmayan (hiç sonuçlanmamış) dönemler çizilmez, tabloda görünür.
   const plotted = points.filter((p) => p.tally.rate !== null)
   const innerW = width - PAD.left - PAD.right
   const innerH = HEIGHT - PAD.top - PAD.bottom
@@ -47,7 +47,7 @@ export default function TrendChart({ points }: { points: TrendPoint[] }) {
         <p className="py-6 text-center text-sm text-muted">Bu görünümde sonuçlanmış öneri yok.</p>
       ) : (
         <>
-          <svg width={width} height={HEIGHT} role="img" aria-label="Zaman içinde başarı oranı grafiği">
+          <svg width={width} height={HEIGHT} role="img" aria-label="Zaman içinde başarı grafiği">
             {TICKS.map((tick) => (
               <g key={tick}>
                 <line x1={PAD.left} x2={width - PAD.right} y1={y(tick)} y2={y(tick)} stroke={CHART.grid} strokeWidth={1} />
@@ -115,11 +115,11 @@ export default function TrendChart({ points }: { points: TrendPoint[] }) {
                 {current.tally.lowSample && ' · az veri'}
               </p>
               <p className="text-muted">
-                Kazanan {current.tally.won} · Kaybeden {current.tally.lost}
+                Tuttu {current.tally.won} · Tutmadı {current.tally.lost}
               </p>
             </div>
           )}
-          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted" data-testid="trend-legend">
             <span className="inline-flex items-center gap-1.5">
               <svg width="12" height="12" aria-hidden="true">
                 <circle cx="6" cy="6" r="4" fill={CHART.mark} />

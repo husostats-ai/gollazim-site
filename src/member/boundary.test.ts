@@ -92,6 +92,7 @@ const ALLOWED = [
   'src/config/memberTexts.ts',
   'src/utils/date.ts',
   'src/utils/format.ts',
+  'src/utils/periodView.ts',
   // Uygulamayla ortak, yalnızca çizim yapan bileşenler
   'src/components/EmptyState.tsx',
   'src/components/LeagueEmblem.tsx',
@@ -102,6 +103,8 @@ const ALLOWED = [
   'src/components/PageTitle.tsx',
   'src/components/TeamForm.tsx',
   'src/components/stats/chartTheme.ts',
+  'src/components/stats/PeriodSuccess.tsx',
+  'src/components/stats/TrendChart.tsx',
 ].sort()
 
 describe('üye sayfasının içe aktarma sınırı', () => {

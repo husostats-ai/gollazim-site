@@ -2,12 +2,13 @@ import { useState, type ReactNode } from 'react'
 import EmptyState from '../components/EmptyState'
 import PageTitle from '../components/PageTitle'
 import { CHART } from '../components/stats/chartTheme'
+import PeriodSuccess from '../components/stats/PeriodSuccess'
 import { MAIN_SCOPE_NOTE } from '../config/mainCategories'
 import type { ReliabilityLevel } from '../services/analysis/types'
 import { MEMBER_HT05_NOTE_TEXT as HT, MEMBER_RELIABILITY_LABELS } from '../services/member/labels'
 import type { MemberBucket, MemberHt05Note, MemberPayload, MemberTally } from '../services/member/payload'
 import { MEMBER_HT_SCORELESS } from '../services/member/schema'
-import { formatDay, formatMonth, formatRate, formatWeek } from '../utils/format'
+import { formatRate } from '../utils/format'
 import { categoryLabel } from './view'
 
 // Üye istatistik sayfası: paketteki ÖNCEDEN HESAPLANMIŞ değerleri gösterir, hesap yapmaz.
@@ -18,11 +19,6 @@ type Period = 'daily' | 'weekly' | 'monthly'
 const SCOPES: { id: Scope; label: string; note: string }[] = [
   { id: 'all', label: 'Tümü', note: 'Sonuçlanan tüm öneriler sayılır.' },
   { id: 'shared', label: 'Paylaşılan', note: 'Yalnızca sosyal medyada paylaşılan öneriler sayılır.' },
-]
-const PERIODS: { id: Period; label: string; column: string; format: (key: string) => string }[] = [
-  { id: 'daily', label: 'Günlük', column: 'Gün', format: formatDay },
-  { id: 'weekly', label: 'Haftalık', column: 'Hafta (Pzt – Paz)', format: formatWeek },
-  { id: 'monthly', label: 'Aylık', column: 'Ay', format: formatMonth },
 ]
 
 interface Row {
@@ -82,37 +78,6 @@ function Bars({ rows }: { rows: Row[] }) {
   )
 }
 
-function Table({ firstColumn, rows }: { firstColumn: string; rows: Row[] }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[420px] text-left text-sm">
-        <thead className="text-xs text-muted">
-          <tr className="border-b border-line">
-            <th className="py-2 pr-3 font-semibold">{firstColumn}</th>
-            <th className="py-2 pr-3 font-semibold">Başarı</th>
-            <th className="py-2 pr-3 text-right font-semibold">Tuttu</th>
-            <th className="py-2 text-right font-semibold">Tutmadı</th>
-          </tr>
-        </thead>
-        <tbody className="tabular-nums">
-          {rows.map(({ key, label, tally }) => (
-            <tr key={key} className="border-b border-line last:border-0">
-              <th scope="row" className="py-2 pr-3 font-semibold">
-                {label}
-              </th>
-              <td className="py-2 pr-3">
-                <Rate tally={tally} />
-              </td>
-              <td className="py-2 pr-3 text-right">{tally.won}</td>
-              <td className="py-2 text-right">{tally.lost}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
 function Figure({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-xl bg-navy-800 px-3 py-2.5">
@@ -155,13 +120,11 @@ const rowsOf = (buckets: MemberBucket[], label: (key: string) => string): Row[] 
 
 export default function MemberStatsPage({ payload, initialScope = 'all', initialPeriod = 'daily' }: { payload: MemberPayload; initialScope?: Scope; initialPeriod?: Period }) {
   const [scope, setScope] = useState<Scope>(initialScope)
-  const [period, setPeriod] = useState<Period>(initialPeriod)
   const stats = payload.statistics[scope]
   const { overall } = stats
   // En üstteki kart: paket ana kategorileri taşıyorsa onları, taşımıyorsa (eski paket) tüm kategorileri gösterir.
   const main = stats.main
   const top = main ?? { overall, matches: stats.matches }
-  const activePeriod = PERIODS.find((p) => p.id === period)!
 
   return (
     <>
@@ -229,15 +192,8 @@ export default function MemberStatsPage({ payload, initialScope = 'all', initial
             </Card>
           )}
 
-          <Card title="ZAMAN İÇİNDE BAŞARI" note="Tarihler Türkiye saatine göredir; haftalar pazartesi başlar.">
-            <div className="mb-3 inline-flex rounded-xl border border-navy-600 bg-navy-800 p-0.5" role="group" aria-label="Dönem">
-              {PERIODS.map((p) => (
-                <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)} data-testid={`member-period-${p.id}`} className={`${TOGGLE} ${toggleTone(period === p.id)}`}>
-                  {p.label}
-                </button>
-              ))}
-            </div>
-            <Table firstColumn={activePeriod.column} rows={rowsOf([...stats[period]].reverse(), activePeriod.format)} />
+          <Card title="ZAMAN İÇİNDE BAŞARI" testId="member-period-card" note="Tarihler Türkiye saatine göredir; haftalar pazartesi başlar.">
+            <PeriodSuccess daily={stats.daily} weekly={stats.weekly} monthly={stats.monthly} overall={stats.overall} initialView={initialPeriod} testPrefix="member" />
           </Card>
         </div>
       )}
