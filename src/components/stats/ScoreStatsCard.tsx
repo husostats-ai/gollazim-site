@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { buildScoreStats } from '../../services/stats/scoreStats'
-import { inScope, scopeBounds, type SummaryScope } from '../../services/stats/statsSummary'
+import { inScope, scopeBounds, scopeLabelOf, type SummaryScope } from '../../services/stats/statsSummary'
 import { useApp } from '../../state/AppContext'
 import type { AiVerdict, Match, MatchResult } from '../../types'
 import { formatNumber, formatRate } from '../../utils/format'
@@ -12,17 +12,26 @@ const SCOPES: { kind: 'all' | 'last7' | 'last30'; label: string }[] = [
   { kind: 'last30', label: 'Son 30 gün' },
 ]
 
-/** Skor tahminleri deneyi: yalnızca rakamlar; yorum içermez. */
-export default function ScoreStatsCard({ matches, results, verdicts }: { matches: Match[]; results: MatchResult[]; verdicts: AiVerdict[] }) {
+/**
+ * Skor tahminleri deneyi: yalnızca rakamlar; yorum içermez.
+ * month: sayfanın ay seçicisi; verilirse kart o ayı kapsar ve kendi kapsam düğmeleri gizlenir.
+ */
+export default function ScoreStatsCard({ matches, results, verdicts, month = null }: { matches: Match[]; results: MatchResult[]; verdicts: AiVerdict[]; month?: string | null }) {
   const { today } = useApp()
   const [kind, setKind] = useState<(typeof SCOPES)[number]['kind']>('all')
+  const scope: SummaryScope = month !== null ? { kind: 'month', month } : { kind }
   const stats = useMemo(() => {
-    const bounds = scopeBounds({ kind } as SummaryScope, today)
+    const bounds = scopeBounds(month !== null ? { kind: 'month', month } : { kind }, today)
     return buildScoreStats({ matches: matches.filter((m) => inScope(m.date, bounds)), results, verdicts })
-  }, [kind, today, matches, results, verdicts])
+  }, [month, kind, today, matches, results, verdicts])
 
   return (
     <div className="min-w-0" data-testid="score-stats">
+      {month !== null ? (
+        <p className="mb-3 text-xs font-semibold text-muted" data-testid="score-month-scope">
+          Kapsam: {scopeLabelOf(scope)}
+        </p>
+      ) : (
       <div className="mb-3 inline-flex max-w-full flex-wrap rounded-xl border border-navy-600 bg-navy-800 p-0.5" role="group" aria-label="Kapsam">
         {SCOPES.map((scope) => (
           <button
@@ -39,6 +48,7 @@ export default function ScoreStatsCard({ matches, results, verdicts }: { matches
           </button>
         ))}
       </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-left text-sm" data-testid="score-stats-table">
           <thead className="text-xs text-muted">

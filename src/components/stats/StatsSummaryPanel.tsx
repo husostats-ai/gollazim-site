@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { startRankJob, type Ranks } from '../../services/stats/rankJob'
-import { buildDetailCsv, buildStatsSummary, detailFileName, fillRankSection, RANK_PENDING_TEXT, scopeData, SCOPE_OPTIONS, summaryFileName, type SummaryScope } from '../../services/stats/statsSummary'
+import { buildDetailCsv, buildStatsSummary, detailFileName, fillRankSection, RANK_PENDING_TEXT, scopeData, scopeLabelOf, scopeNotes, SCOPE_OPTIONS, summaryFileName, type SummaryScope } from '../../services/stats/statsSummary'
 import { useApp } from '../../state/AppContext'
 import type { AiVerdict, Match, MatchResult, Pick, SharedPick, Upload } from '../../types'
 import { copyText } from '../../utils/clipboard'
@@ -16,6 +16,11 @@ interface Props {
   shared: SharedPick[]
   /** CSV yüklemeleri (özetteki "türetme" bilgi satırı için yükleme zamanı); verilmezse o satır yazılmaz */
   uploads?: Upload[]
+  /**
+   * Sayfanın ay seçicisi (YYYY-MM). Verilirse özet ve CSV o ayı kapsar, panelin kendi kapsam düğmeleri
+   * gizlenir; null ("Tümü") iken panel eskisi gibi çalışır.
+   */
+  month?: string | null
 }
 
 const BUTTON = 'rounded-xl px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60'
@@ -37,15 +42,19 @@ interface RankRequest {
 }
 
 /** İstatistiklerin analiz için düz metin özeti ve ayrıntılı CSV. Hiçbir kaydı değiştirmez. */
-export default function StatsSummaryPanel({ picks, matches, dayMatches, results, verdicts, shared, uploads }: Props) {
+export default function StatsSummaryPanel({ picks, matches, dayMatches, results, verdicts, shared, uploads, month = null }: Props) {
   const { today, thresholds, marketConflictLimit } = useApp()
-  const [kind, setKind] = useState<SummaryScope['kind']>('all')
+  const [kind, setKind] = useState<Exclude<SummaryScope['kind'], 'month'>>('all')
   const [from, setFrom] = useState(() => shiftDate(today, -6))
   const [to, setTo] = useState(today)
   const [includeGuide, setIncludeGuide] = useState(true)
   const [copied, setCopied] = useState<boolean | null>(null)
 
-  const scope: SummaryScope = useMemo(() => (kind === 'range' ? { kind, from, to } : { kind }), [kind, from, to])
+  const scope: SummaryScope = useMemo(
+    () => (month !== null ? { kind: 'month', month } : kind === 'range' ? { kind, from, to } : { kind }),
+    [month, kind, from, to],
+  )
+  const monthNotes = useMemo(() => scopeNotes(scope, picks.map((p) => p.date), today), [scope, picks, today])
   const base = useMemo(
     () => ({ today, scope, picks, matches, results, verdicts, shared, uploads, marketConflictLimit }),
     [today, scope, picks, matches, results, verdicts, shared, uploads, marketConflictLimit],
@@ -73,34 +82,42 @@ export default function StatsSummaryPanel({ picks, matches, dayMatches, results,
 
   return (
     <div className="min-w-0" data-testid="stats-summary">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="inline-flex max-w-full flex-wrap rounded-xl border border-navy-600 bg-navy-800 p-0.5" role="group" aria-label="Kapsam">
-          {SCOPE_OPTIONS.map((option) => (
-            <button
-              key={option.kind}
-              type="button"
-              aria-pressed={kind === option.kind}
-              onClick={() => {
-                setKind(option.kind)
-                setCopied(null)
-              }}
-              data-testid={`summary-scope-${option.kind}`}
-              className={`rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors ${
-                kind === option.kind ? 'bg-brand text-navy-950' : 'text-muted hover:text-white'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
+      {month !== null ? (
+        <p className="text-sm font-semibold" data-testid="summary-month-scope">
+          Kapsam: {scopeLabelOf(scope)}
+          {monthNotes.length > 0 && <span className="font-normal text-muted"> · {monthNotes.join(' · ')}</span>}
+          <span className="block text-xs font-normal text-muted">Sayfanın üstündeki ay seçiciden; tüm geçmiş için “Tümü”yü seçin.</span>
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="inline-flex max-w-full flex-wrap rounded-xl border border-navy-600 bg-navy-800 p-0.5" role="group" aria-label="Kapsam">
+            {SCOPE_OPTIONS.map((option) => (
+              <button
+                key={option.kind}
+                type="button"
+                aria-pressed={kind === option.kind}
+                onClick={() => {
+                  setKind(option.kind)
+                  setCopied(null)
+                }}
+                data-testid={`summary-scope-${option.kind}`}
+                className={`rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors ${
+                  kind === option.kind ? 'bg-brand text-navy-950' : 'text-muted hover:text-white'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          {kind === 'range' && (
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+              <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} aria-label="Başlangıç" data-testid="summary-from" className={DATE_INPUT} />
+              <span className="text-muted">–</span>
+              <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} aria-label="Bitiş" data-testid="summary-to" className={DATE_INPUT} />
+            </span>
+          )}
         </div>
-        {kind === 'range' && (
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
-            <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} aria-label="Başlangıç" data-testid="summary-from" className={DATE_INPUT} />
-            <span className="text-muted">–</span>
-            <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} aria-label="Bitiş" data-testid="summary-to" className={DATE_INPUT} />
-          </span>
-        )}
-      </div>
+      )}
 
       <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-semibold">
         <input

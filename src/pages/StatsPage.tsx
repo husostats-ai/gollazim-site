@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import PageTitle from '../components/PageTitle'
 import AiStatsCard from '../components/stats/AiStatsCard'
@@ -31,6 +32,7 @@ import { buildStats, decidedBuckets, LOW_SAMPLE_LIMIT } from '../services/stats/
 import { useApp } from '../state/AppContext'
 import type { AiVerdict, Match, MatchResult, Pick, SharedPick, Upload } from '../types'
 import { formatRate } from '../utils/format'
+import { dataDaysText, filterMonth, MONTH_PARAM, monthLabel, monthNotes, monthsOf, resolveStatsMonth } from '../utils/statsMonth'
 
 function Card({ title, note, testId, children }: { title: string; note?: string; testId?: string; children: ReactNode }) {
   return (
@@ -77,6 +79,29 @@ export default function StatsPage() {
   const [uploads, setUploads] = useState<Upload[]>([])
   /** Başarı tablolarının hangi öneriler üzerinden hesaplandığı; kalibrasyon kartlarını etkilemez */
   const [scope, setScope] = useState<StatsScope>('all')
+  /**
+   * Ay seçici: adreste durur (#/istatistik?ay=2026-11), yenilemede kaybolmaz. Geçersiz ya da verisi olmayan ay
+   * "Tümü" sayılır. Ay = önerinin maç günü (Pick.date, Türkiye takvim günü); "Günlük sonuçlar" ile aynı alan.
+   */
+  const [params, setParams] = useSearchParams()
+  const months = useMemo(() => monthsOf((picks ?? []).map((p) => p.date)), [picks])
+  const month = resolveStatsMonth(params.get(MONTH_PARAM), months)
+  const selectMonth = useCallback(
+    (value: string | null) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (value === null) next.delete(MONTH_PARAM)
+          else next.set(MONTH_PARAM, value)
+          return next
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+  // "Tümü"de süzme yoktur: aynı dizi kullanılır, bütün hesaplar eskisiyle birebir aynıdır.
+  const monthPicks = useMemo(() => filterMonth(picks ?? [], month, (p) => p.date), [picks, month])
+  const monthVerdicts = useMemo(() => filterMonth(verdicts, month, (v) => v.date), [verdicts, month])
 
   useEffect(() => {
     let stale = false
@@ -99,11 +124,11 @@ export default function StatsPage() {
     }
   }, [dataVersion])
 
-  const scopedPicks = useMemo(() => (scope === 'shared' ? sharedPicksOnly(picks ?? [], shared) : (picks ?? [])), [scope, picks, shared])
+  const scopedPicks = useMemo(() => (scope === 'shared' ? sharedPicksOnly(monthPicks, shared) : monthPicks), [scope, monthPicks, shared])
   /** Yalnızca "Kategori bazlı başarı": tüm kategoriler, seçili ölçüde */
   const categoryStats = useMemo(() => buildStats(scopedPicks), [scopedPicks])
   // Diğer bütün kartlar yalnızca ana kategorileri sayar (config/mainCategories); kayıtlar silinmez.
-  const mainPicks = useMemo(() => onlyMainCategories(picks ?? []), [picks])
+  const mainPicks = useMemo(() => onlyMainCategories(monthPicks), [monthPicks])
   const scopedMainPicks = useMemo(() => onlyMainCategories(scopedPicks), [scopedPicks])
   // Kalibrasyon ve model/piyasa kartları her zaman (ana kategorilerdeki) tüm dondurulmuş önerileri kullanır.
   const allStats = useMemo(() => buildStats(mainPicks), [mainPicks])
@@ -114,13 +139,13 @@ export default function StatsPage() {
   /** İY 0.5 ÜST önerilip ilk yarısı 0-0 biten maçlarda 2. yarı; seçili ölçüde */
   const htScoreless = useMemo(() => buildHtScorelessStats(scopedPicks, results), [scopedPicks, results])
   /** Aynı bloğun (*) notu satırları: (*) koşulu maçın tüm dondurulmuş önerilerinden, sayım seçili ölçüde */
-  const ht05Note = useMemo(() => buildHt05NoteStats(scopedPicks, picks ?? [], results), [scopedPicks, picks, results])
+  const ht05Note = useMemo(() => buildHt05NoteStats(scopedPicks, monthPicks, results), [scopedPicks, monthPicks, results])
   /** Lig × ana kategori ve sabit lig grupları; seçili ölçüde */
   const leagueCategory = useMemo(() => buildLeagueCategoryStats(scopedPicks, legacyMatches), [scopedPicks, legacyMatches])
   // Kategori bazlı kararlar ile eski maç geneli kararlar ayrı ölçülür; aynı orana karışmaz.
   // Kategori bazlı kartta yalnızca maç başlamadan önce kaydedilmiş kararlar sayılır.
-  const aiCategoryStats = useMemo(() => buildPreMatchAiStats(mainPicks, verdicts, legacyMatches, MAIN_AI_CATEGORY_IDS), [mainPicks, verdicts, legacyMatches])
-  const aiLegacyStats = useMemo(() => buildLegacyAiStats(mainPicks, verdicts), [mainPicks, verdicts])
+  const aiCategoryStats = useMemo(() => buildPreMatchAiStats(mainPicks, monthVerdicts, legacyMatches, MAIN_AI_CATEGORY_IDS), [mainPicks, monthVerdicts, legacyMatches])
+  const aiLegacyStats = useMemo(() => buildLegacyAiStats(mainPicks, monthVerdicts), [mainPicks, monthVerdicts])
   const marketStats = useMemo(
     () => buildMarketStats(backfillMarket(mainPicks, legacyMatches, marketConflictLimit)),
     [mainPicks, legacyMatches, marketConflictLimit],
@@ -138,12 +163,39 @@ export default function StatsPage() {
         title="İSTATİSTİK"
         subtitle="Yalnızca skoru girilip dondurulmuş öneriler sayılır. Başarı oranı = kazanan / (kazanan + kaybeden)."
       />
+      {months.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="stats-month">
+          <label className="flex items-center gap-2 text-sm font-bold">
+            Ay
+            <select
+              value={month ?? ''}
+              onChange={(e) => selectMonth(e.target.value || null)}
+              data-testid="stats-month-select"
+              className="rounded-lg border border-navy-500 bg-navy-800 px-2 py-1.5 text-sm font-semibold text-white"
+            >
+              <option value="">Tümü</option>
+              {months.map((m) => (
+                <option key={m} value={m}>
+                  {monthLabel(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="min-w-0 text-xs text-muted" data-testid="stats-month-note">
+            <span className="font-bold text-white">Kapsam: {month === null ? 'Tümü (tüm geçmiş)' : monthLabel(month)}</span>
+            {' · '}
+            {dataDaysText(onlyMainCategories(monthPicks).map((p) => p.date))}
+            {month !== null &&
+              monthNotes(month, months.length ? picks.reduce((a, p) => (p.date < a ? p.date : a), picks[0].date) : null, today).map((n) => ` · ${n}`)}
+          </p>
+        </div>
+      )}
       <div className="mb-4">
         <Card
           title="ANALİZ İÇİN ÖZET"
-          note="İstatistiklerin düz metin özeti; bir yapay zekâ sohbetine yapıştırıp yorumlatmak için. Sayılar aşağıdaki tablolarla aynıdır ve Tümü / Paylaşılan geçişinden etkilenmez."
+          note="İstatistiklerin düz metin özeti; bir yapay zekâ sohbetine yapıştırıp yorumlatmak için. Sayılar aşağıdaki tablolarla aynıdır; üstteki ay seçicisine uyar, Tümü / Paylaşılan geçişinden etkilenmez."
         >
-          <StatsSummaryPanel picks={picks} matches={legacyMatches} dayMatches={dayMatches} results={results} verdicts={verdicts} shared={shared} uploads={uploads} />
+          <StatsSummaryPanel picks={picks} matches={legacyMatches} dayMatches={dayMatches} results={results} verdicts={verdicts} shared={shared} uploads={uploads} month={month} />
         </Card>
       </div>
       {picks.length === 0 ? (
@@ -319,7 +371,7 @@ export default function StatsPage() {
             title="SKOR TAHMİNLERİ (DENEY)"
             note="Skor modelinin ve yapay zekâların tahmin ettiği skor ile girilen gerçek skor. İç kullanım içindir; görsellere ve paylaşım metinlerine girmez."
           >
-            <ScoreStatsCard matches={legacyMatches} results={results} verdicts={verdicts} />
+            <ScoreStatsCard matches={legacyMatches} results={results} verdicts={verdicts} month={month} />
           </Card>
 
           <Card title="ZAMAN İÇİNDE BAŞARI" testId="period-card" note="Tarihler Türkiye saatine göredir; haftalar pazartesi başlar.">

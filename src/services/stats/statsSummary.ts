@@ -6,6 +6,7 @@ import { MAIN_CATEGORY_IDS, MAIN_SCOPE_NOTE, onlyMainCategories } from '../../co
 import type { AiVerdict, Match, MatchResult, Pick, ScoreLine, SharedPick, Thresholds, Upload } from '../../types'
 import { toAppDateTime } from '../../utils/date'
 import { formatDay, formatNumber, formatPoints, formatRate, shiftDate } from '../../utils/format'
+import { monthBounds, monthLabel, monthNotes } from '../../utils/statsMonth'
 import { AI_SOURCES, buildLegacyAiStats, buildPreMatchAiStats, MAIN_AI_CATEGORY_IDS, type AiSource, type AiStats } from '../ai/aiStats'
 import { hasGoalModel, MODEL_CONFLICT_LIMIT } from '../analysis/goalModel'
 import { RELIABILITY_LABELS, SAMPLE_HINT } from '../analysis/reliability'
@@ -31,9 +32,15 @@ import { buildStats, decidedBuckets, LOW_SAMPLE_LIMIT, tally, type Tally } from 
 // "Kategori başarısı" ve "Güncel eşikler" dışındaki bütün bölümler yalnızca ana kategorileri
 // (config/mainCategories) sayar; diğer kategorilerin kayıtları silinmez, yalnızca bu bölümlere girmez.
 
-export type SummaryScope = { kind: 'all' } | { kind: 'last7' } | { kind: 'last30' } | { kind: 'range'; from: string; to: string }
+export type SummaryScope =
+  | { kind: 'all' }
+  | { kind: 'last7' }
+  | { kind: 'last30' }
+  | { kind: 'range'; from: string; to: string }
+  /** İstatistik sayfasının ay seçicisinden gelir; düğmelerde yoktur */
+  | { kind: 'month'; month: string }
 
-export const SCOPE_OPTIONS: { kind: SummaryScope['kind']; label: string }[] = [
+export const SCOPE_OPTIONS: { kind: Exclude<SummaryScope['kind'], 'month'>; label: string }[] = [
   { kind: 'all', label: 'Tümü' },
   { kind: 'last7', label: 'Son 7 gün' },
   { kind: 'last30', label: 'Son 30 gün' },
@@ -54,7 +61,19 @@ export function scopeBounds(scope: SummaryScope, today: string): { from: string 
   if (scope.kind === 'last7') return { from: shiftDate(today, -6), to: today }
   if (scope.kind === 'last30') return { from: shiftDate(today, -29), to: today }
   if (scope.kind === 'range') return scope.from <= scope.to ? { from: scope.from, to: scope.to } : { from: scope.to, to: scope.from }
+  if (scope.kind === 'month') return monthBounds(scope.month)
   return { from: null, to: null }
+}
+
+/** Kapsamın adı: "Tümü", "Son 7 gün", …, "Kasım 2026" */
+export const scopeLabelOf = (scope: SummaryScope): string =>
+  scope.kind === 'month' ? monthLabel(scope.month) : SCOPE_OPTIONS.find((o) => o.kind === scope.kind)!.label
+
+/** Ay kapsamının notları ("5 Ekim'den itibaren", "Ay devam ediyor"); diğer kapsamlarda boş */
+export function scopeNotes(scope: SummaryScope, allDates: readonly string[], today: string): string[] {
+  if (scope.kind !== 'month') return []
+  const first = allDates.length ? allDates.reduce((a, b) => (b < a ? b : a)) : null
+  return monthNotes(scope.month, first, today)
 }
 
 export const inScope = (date: string, bounds: { from: string | null; to: string | null }): boolean =>
@@ -229,7 +248,8 @@ export function buildStatsSummary(input: SummaryInput): string {
   const picks = onlyMainCategories(allPicks)
   const stats = buildStats(picks)
   const { overall } = stats
-  const scopeLabel = SCOPE_OPTIONS.find((o) => o.kind === input.scope.kind)!.label
+  const scopeLabel = scopeLabelOf(input.scope)
+  const notes = scopeNotes(input.scope, input.picks.map((p) => p.date), input.today)
   const created = toAppDateTime(input.now)
   const dates = unique(picks.map((p) => p.date)).sort()
 
@@ -238,7 +258,7 @@ export function buildStatsSummary(input: SummaryInput): string {
   out.push('# GOL LAZIM istatistik özeti', '')
   out.push(
     `- Oluşturulma: ${formatDay(created.date)} ${created.time} (Europe/Istanbul)`,
-    `- Kapsam: ${scopeLabel}${bounds.from && bounds.to ? ` (${formatDay(bounds.from)} – ${formatDay(bounds.to)})` : ''}. ${MAIN_SCOPE_NOTE}`,
+    `- Kapsam: ${scopeLabel}${bounds.from && bounds.to ? ` (${formatDay(bounds.from)} – ${formatDay(bounds.to)})` : ''}${notes.length ? `; ${notes.join('; ')}` : ''}. ${MAIN_SCOPE_NOTE}`,
   )
   if (overall.decided === 0) {
     out.push(`- Dondurulmuş öneri: ${overall.total}`, '', `${NO_DATA_TEXT}.`)
