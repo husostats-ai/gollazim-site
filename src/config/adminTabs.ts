@@ -24,6 +24,7 @@ export type AdminSectionId =
   | 'members'
   | 'keyBackup'
   | 'memberTexts'
+  | 'sample'
   | 'rawCompare'
   | 'backup'
   | 'matchEdit'
@@ -43,6 +44,7 @@ export const ADMIN_SECTIONS: { id: AdminSectionId; tab: AdminTabId; title: strin
   { id: 'members', tab: 'uyeler', title: 'ÜYE SAYFASI: ÜYELER' },
   { id: 'keyBackup', tab: 'uyeler', title: 'ÜYE SAYFASI: ÜYE ANAHTAR YEDEĞİ' },
   { id: 'memberTexts', tab: 'uyeler', title: 'AYARLAR: ÜYE SAYFASI METİNLERİ' },
+  { id: 'sample', tab: 'uyeler', title: 'ÖRNEK SAYFA (HERKESE AÇIK)' },
   { id: 'rawCompare', tab: 'ai', title: 'HAM VERİ KARŞILAŞTIRMA' },
   { id: 'backup', tab: 'veri', title: 'VERİ YEDEĞİ' },
   { id: 'matchEdit', tab: 'veri', title: 'MAÇLARI DÜZENLE' },

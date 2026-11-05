@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-uye
+dist-ornek
 *.log
 .DS_Store
 

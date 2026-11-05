@@ -16,6 +16,7 @@ import MemberTextsPanel from '../components/member/MemberTextsPanel'
 import { useMemberAdminData, useSiteVersionStatus } from '../components/member/useMemberAdmin'
 import PageTitle from '../components/PageTitle'
 import RawComparePanel from '../components/RawComparePanel'
+import SamplePanel from '../components/sample/SamplePanel'
 import StoryPanel from '../components/StoryPanel'
 import StoryTextsPanel from '../components/StoryTextsPanel'
 import ThresholdPanel from '../components/ThresholdPanel'
@@ -74,6 +75,7 @@ export default function AdminPage() {
     members: null,
     keyBackup: null,
     memberTexts: <MemberTextsPanel />,
+    sample: <SamplePanel />,
     rawCompare: <RawComparePanel />,
     backup: <BackupPanel />,
     matchEdit: <MatchEditPanel />,

@@ -213,3 +213,12 @@ npm run referans:png                                                    # 12 sto
 
 - `REF_OUT` çıktı klasörünü değiştirir (varsayılan `samples/ref`); karşılaştırma için ikinci çalıştırmada başka bir klasör verin.
 - PNG'ler tarayıcıda üretilir. `puppeteer-core` projenin bağımlılığı **değildir**; repo dışına bir kez kurulur: `mkdir -p ~/araclar/puppeteer-chrome107 && cd ~/araclar/puppeteer-chrome107 && npm init -y && npm i puppeteer-core@19.2.2` (Chrome 107 ile çalışan sürüm). Başka bir klasör `PUPPETEER_DIR`, başka bir tarayıcı `CHROME_PATH` ile gösterilir. Tarayıcı her çalıştırmada yeni, geçici bir profille açılır.
+
+## Örnek sayfa (herkese açık, süreli)
+
+Adres: **https://husostats-ai.github.io/gollazim-ornek/** (ayrı repo `husostats-ai/gollazim-ornek`). Üye sitesinden, şifreli paketten ve üye girişinden bağımsızdır; Instagram'dan gelen ziyaretçiye günün taramasından bir örnek gösterir.
+
+- **İçerik:** üye yayınıyla aynı paketin seçilen gündeki her listesinin ilk 5 maçı (takımlar, lig, saat, yüzde). Model, yıldız, geçmiş veri, piyasa, AI, not, form, sıra, sonuç ve diğer günler girmez. Girişte üye sitesinin 18+ yasal uyarı penceresi (aynı bileşen ve metin) çıkar; onay bu sayfada tarayıcıda hatırlanır. Telegram düğmesinin adresi `src/config/samplePage.ts` → `SAMPLE_TELEGRAM_URL`.
+- **Süre:** D günü 10:00 – D+1 günü 08:00 (Europe/Istanbul). Sayfa kodu bu pencere dışında hiçbir maç göstermez. Asıl kapanış: repodaki `sayfa.yml` iş akışı (08:00–09:55 arası 5 dakikada bir, ayrıca saatte bir) süresi dolan veriyi repodan ve yayından kaldırır; adres "Bu örnek sayfanın süresi doldu. Üyelik için DM: @gollazim" der.
+- **Günlük akış:** Admin → ÜYELER → ÖRNEK SAYFA → gün seç → "Örnek sayfa verisini indir" → `npm run ornek-yayinla -- ~/İndirilenler/ornek-GÜN.json`. 10:00'dan önce çalıştırılırsa komut veriyi 10:00'a kadar göndermez (bekler). Elle kapatmak: `npm run ornek-yayinla -- --kapat`. İlk kez bir kere: `npm run ornek-yayinla -- --kur`.
+- **Sızıntı denetimi:** `scripts/lib/ornek-denetim.mjs` hem `ornek.json`'ı (birebir biçim, en fazla 5 maç, tek gün, pencere) hem derleme çıktısını (`dist-ornek`: izinli dosyalar, veri dosyası yok, veri deposu / analiz / şifreleme / üye uygulaması / ham veri izi yok, noindex) denetler; yayın komutu ikisinden geçmeyeni göndermez. Repo dalları (`main`: sayfa, `veri`: yalnızca ornek.json) her yayında geçmişsiz tek commit olarak yazılır; iş akışı Actions yapıtlarını siler.
