@@ -60,7 +60,8 @@ jobs:
         run: |
           mkdir kapali && cd kapali
           cp ../site/ornek.json .
-          git init -q -b veri
+          git init -q
+          git checkout -q -b veri
           git add ornek.json
           git -c user.name='GOLLAZIM yayın' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'Süre doldu'
           git push --force --quiet "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" veri:veri

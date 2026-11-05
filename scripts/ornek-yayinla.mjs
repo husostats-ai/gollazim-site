@@ -122,7 +122,9 @@ if (!exists) {
 function pushBranch(branch, files, message) {
   const work = mkdtempSync(join(tmpdir(), `gollazim-ornek-${branch}-`))
   try {
-    run('git', ['init', '-q', '-b', branch], work)
+    // `git init -b` git 2.28 ister; bu makinedeki eski git için init + checkout -b.
+    run('git', ['init', '-q'], work)
+    run('git', ['checkout', '-q', '-b', branch], work)
     for (const [path, source] of files) {
       mkdirSync(dirname(join(work, path)), { recursive: true })
       if (typeof source === 'string' && source.startsWith('@')) copyFileSync(source.slice(1), join(work, path))
