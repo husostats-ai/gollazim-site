@@ -8,7 +8,7 @@ import { addHighlight, removeHighlight, type HighlightCandidate, type HighlightR
 import { applyNoteChange, type NoteChange } from '../services/notes/matchNote'
 import { findActiveShared, recordShare } from '../services/story/shared'
 import type { StreakCandidate, StreakRefusal, StreakView } from '../services/streak/streak'
-import { loadStreak, removePendingFromStreak, sendToStreak, takeBackFromStreak, undoStreakRemoval, withdrawFromStreak } from '../services/streak/streakService'
+import { closeActiveStreak, loadStreak, removePendingFromStreak, sendToStreak, takeBackFromStreak, undoActiveStreakClose, undoStreakRemoval, withdrawFromStreak } from '../services/streak/streakService'
 import { selectionsForDate, type DaySelections } from '../services/story/selection'
 import type { AiShare, AiVerdict, Highlight, LeagueTable, LeagueTableSnapshot, Match, MatchNote, MatchResult, Pick, SharedPick, TeamAlias, Thresholds } from '../types'
 import { todayInAppZone } from '../utils/date'
@@ -69,6 +69,10 @@ interface AppState {
   /** Yayınlanmış bekleyen adımı maç başlamadan geri çeker (geri çekildi); kayıt durur */
   withdrawFromStreak: (id: string) => Promise<StreakRefusal | null>
   undoStreakRemoval: (id: string) => Promise<StreakRefusal | null>
+  /** Aktif seriyi bu noktada elle kapatır; bekleyen adım varsa reddeder */
+  closeActiveStreak: () => Promise<StreakRefusal | null>
+  /** Son geçmiş serinin elle kapatılmasını geri alır; yeni adım eklendiyse reddeder */
+  undoActiveStreakClose: () => Promise<StreakRefusal | null>
   /** Yapıştırılan lig tabloları ve takım adı eşleştirmeleri; yalnızca kartta gösterim içindir */
   leagueTables: LeagueTable[]
   /** Yapıştırma geçmişi: karttaki form satırları maçtan önceki son görüntüden okunur */
@@ -201,6 +205,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const removePendingFromStreakAction = useCallback((id: string) => streakAction(removePendingFromStreak, id), [streakAction])
   const withdrawFromStreakAction = useCallback((id: string) => streakAction(withdrawFromStreak, id), [streakAction])
   const undoStreakRemovalAction = useCallback((id: string) => streakAction(undoStreakRemoval, id), [streakAction])
+  const closeActiveStreakAction = useCallback(async () => {
+    const reason = await closeActiveStreak()
+    setStreak(await loadStreak())
+    return reason
+  }, [])
+  const undoActiveStreakCloseAction = useCallback(async () => {
+    const reason = await undoActiveStreakClose()
+    setStreak(await loadStreak())
+    return reason
+  }, [])
 
   const saveThresholds = useCallback(async (next: Thresholds) => {
     setThresholds(next)
@@ -367,6 +381,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removePendingFromStreak: removePendingFromStreakAction,
     withdrawFromStreak: withdrawFromStreakAction,
     undoStreakRemoval: undoStreakRemovalAction,
+    closeActiveStreak: closeActiveStreakAction,
+    undoActiveStreakClose: undoActiveStreakCloseAction,
     leagueTables,
     teamAliases,
     leagueSnapshots,

@@ -334,6 +334,8 @@ export interface MemberStreakRun {
   /** YYYY-MM-DD */
   ended: string
   last: { home: string; away: string; league: string | null; categoryId: CategoryId }
+  /** Yalnızca elle bitirilen seriler için; kayıpla bitenlerde ve eski paketlerde bulunmaz */
+  manuallyClosed?: boolean
 }
 
 export interface MemberStreakTotals {
@@ -633,7 +635,11 @@ function streakOf(input: MemberStreakInput): MemberStreak {
   return {
     status: input.status,
     steps: input.steps.slice(-MEMBER_STREAK_LIMITS.steps).map((s) => ({ date: s.date, home: s.home, away: s.away, league: s.league, time: s.time, categoryId: s.categoryId, state: s.state, step: s.step })),
-    past: input.past.slice(0, MEMBER_STREAK_LIMITS.past).map((r) => ({ length: r.length, ended: r.ended, last: { home: r.last.home, away: r.last.away, league: r.last.league, categoryId: r.last.categoryId } })),
+    past: input.past.slice(0, MEMBER_STREAK_LIMITS.past).map((r) => {
+      const run: MemberStreakRun = { length: r.length, ended: r.ended, last: { home: r.last.home, away: r.last.away, league: r.last.league, categoryId: r.last.categoryId } }
+      if (r.manuallyClosed) run.manuallyClosed = true
+      return run
+    }),
     totals: { longest: input.totals.longest, current: input.totals.current, count: input.totals.count, mean: input.totals.mean, won: input.totals.won, lost: input.totals.lost, lowSample: input.totals.lowSample },
   }
 }

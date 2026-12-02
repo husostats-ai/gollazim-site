@@ -131,7 +131,7 @@ export function streakInputOf(view: StreakView, matches: readonly Match[]): Memb
     past: [...view.past].reverse().map((run) => {
       const { record } = run.steps[run.steps.length - 1]
       const { home, away, league } = names(record)
-      return { length: run.length, ended: record.date, last: { home, away, league, categoryId: record.categoryId } }
+      return { length: run.length, ended: record.date, last: { home, away, league, categoryId: record.categoryId }, ...(run.manuallyClosed && { manuallyClosed: true }) }
     }),
     totals: { longest: view.totals.longest, current: view.totals.current, count: view.totals.count, mean: view.totals.mean, won: view.totals.won, lost: view.totals.lost, lowSample: view.totals.lowSample },
   }

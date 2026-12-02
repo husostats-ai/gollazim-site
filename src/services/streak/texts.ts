@@ -29,6 +29,8 @@ export const STREAK_REFUSAL_TEXTS: Record<StreakRefusal, string> = {
   'not-last': 'Yalnızca son adımın kaldırılması geri alınabilir.',
   'removal-published': 'Kaldırma üyelere yayınlandı; geri alınamaz.',
   'not-published': 'Bu adım yayınlanmadı; “Geri al” ile silinebilir.',
+  'no-active': 'Aktif seri yok.',
+  'not-closed': 'Son geçmiş seri elle kapatılmamış.',
 }
 
 export const STREAK_BUTTON_TEXTS = {
@@ -76,4 +78,10 @@ export const STREAK_PANEL_TEXTS = {
   matchMissing: 'maç verisi silinmiş; kayıttan gösteriliyor',
   runLength: (length: number) => `${length} adım tuttu`,
   runEnded: 'Seriyi bitiren maç',
+  manuallyClosed: 'Elle bitirildi',
+  close: 'Seriyi bitir',
+  closeConfirm: (n: number) => `Seri ${n} adımda bitirilecek. Tuttu ve tutmadı sayıları değişmez; bu seri geçmişe "Elle bitirildi" olarak geçer. Bir sonraki "Seriye gönder" yeni seriyi 1. adımdan başlatır. Emin misiniz?`,
+  closeBlocked: 'Bekleyen adım sonuçlanmadan seri bitirilemez.',
+  undoClose: 'Bitirmeyi geri al',
+  undoCloseConfirm: 'Son geçmiş serinin elle bitirilmesi geri alınacak; seri yeniden aktif olacak. Emin misiniz?',
 } as const

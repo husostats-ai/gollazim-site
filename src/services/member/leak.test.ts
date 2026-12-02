@@ -60,6 +60,8 @@ const collect = (value: unknown) => {
 
 /** Yalnızca eski paketlerde geçerli anahtarlar: şema eski paketler için tanır ama güncel pakette bulunamazlar */
 const OLD_ONLY_KEYS = ['htScoreless']
+/** Şemada izinli ama her pakette bulunması zorunlu olmayan anahtarlar (koşullu alanlar) */
+const OPTIONAL_KEYS = ['manuallyClosed']
 const ALLOWED_KEYS = new Set<string>(Object.values(MEMBER_KEYS).flat().filter((key) => !OLD_ONLY_KEYS.includes(key)))
 
 /** Maç kaydında CSV'den gelen kimlik metinleri; pakete takım, lig ve saat olarak girerler */
@@ -163,8 +165,11 @@ describe('yayın paketi: ham veri sızıntısı', () => {
       expect(keys.has(key), `yasak anahtar: ${key}`).toBe(false)
       expect(ALLOWED_KEYS.has(key), `yasak anahtar izinli listede: ${key}`).toBe(false)
     }
-    // İzinli listenin tamamı kullanılıyor: listede ölü anahtar yok.
-    for (const key of ALLOWED_KEYS) expect(keys.has(key), `kullanılmayan izinli anahtar: ${key}`).toBe(true)
+    // İzinli listenin tamamı kullanılıyor (koşullu anahtarlar hariç): listede ölü anahtar yok.
+    for (const key of ALLOWED_KEYS) {
+      if (OPTIONAL_KEYS.includes(key)) continue
+      expect(keys.has(key), `kullanılmayan izinli anahtar: ${key}`).toBe(true)
+    }
     // Yalnızca eski sürümde geçerli anahtar güncel pakette bulunamaz.
     for (const key of OLD_ONLY_KEYS) expect(keys.has(key), `güncel pakette eski anahtar: ${key}`).toBe(false)
   })
@@ -176,6 +181,7 @@ describe('yayın paketi: ham veri sızıntısı', () => {
       streak: ['status', 'steps', 'past', 'totals'],
       streakStep: ['date', 'home', 'away', 'league', 'time', 'categoryId', 'state', 'step'],
       streakRun: ['length', 'ended', 'last'],
+      streakRunOptional: ['manuallyClosed'],
       streakLast: ['home', 'away', 'league', 'categoryId'],
       streakTotals: ['longest', 'current', 'count', 'mean', 'won', 'lost', 'lowSample'],
       texts: ['disclaimer', 'account'],
@@ -254,9 +260,12 @@ describe('yayın paketi: şema denetimi fazladan ya da eksik alanı reddeder', (
       node.sizinti = { Odds_Home_Win: 1.737 }
     })
     expect(variants.length).toBeGreaterThan(200)
-    // Küçük paket her nesne türünü içeriyor.
+    // Küçük paket her nesne türünü içeriyor (koşullu anahtarlar hariç).
     const kinds = collect(small).keys
-    for (const key of ALLOWED_KEYS) expect(kinds.has(key), `küçük pakette yok: ${key}`).toBe(true)
+    for (const key of ALLOWED_KEYS) {
+      if (OPTIONAL_KEYS.includes(key)) continue
+      expect(kinds.has(key), `küçük pakette yok: ${key}`).toBe(true)
+    }
     for (const variant of variants) expect(() => assertMemberPayload(variant)).toThrow(MemberPayloadError)
   })
 
@@ -1025,7 +1034,7 @@ describe('yayın paketi: seri takibi (sürüm 8)', () => {
     expect(rejects((s) => void (s.steps[0].step = null))).toThrow(MemberPayloadError)
     // Sayılar birbiriyle ve adımlarla tutarlıdır.
     expect(rejects((s) => void (s.status = 'idle'))).toThrow('adımlarla tutarlı olmalı')
-    expect(rejects((s) => void (s.totals.lost = 0))).toThrow('biten seri sayısına eşit olmalı')
+    expect(rejects((s) => void (s.totals.lost = 2))).toThrow('biten seri sayısını aşamaz')
     expect(rejects((s) => void (s.totals.lowSample = false))).toThrow('biten seri sayısıyla tutarlı olmalı')
     expect(rejects((s) => void (s.totals.mean = 3.5))).toThrow('sayılarla tutarlı olmalı')
     expect(rejects((s) => void (s.totals.mean = null))).toThrow('sayılarla tutarlı olmalı')
@@ -1034,6 +1043,19 @@ describe('yayın paketi: seri takibi (sürüm 8)', () => {
     expect(rejects((s) => void (s.past[0].length = 9))).toThrow(MemberPayloadError)
     expect(rejects((s) => void s.past.push(s.past[0]))).toThrow('biten seri sayısından fazla olamaz')
     expect(rejects((s) => void (s.steps = Array.from({ length: 101 }, () => s.steps[1])))).toThrow('en fazla 100 öğe olabilir')
+  })
+
+  it('manuallyClosed: yok / true / false geçerli; başka tür reddedilir', () => {
+    // yok: eski paket veya kayıpla biten seri — geçerli
+    expect(rejects((s) => void (s.past[0] = { length: 1, ended: s.past[0].ended, last: s.past[0].last }))).not.toThrow()
+    // true: elle bitirilen seri — geçerli; lost < count olabilir
+    expect(rejects((s) => { s.past[0] = { length: 1, ended: s.past[0].ended, last: s.past[0].last, manuallyClosed: true }; s.totals.lost = 0 })).not.toThrow()
+    // false: geçerli
+    expect(rejects((s) => void (s.past[0] = { length: 1, ended: s.past[0].ended, last: s.past[0].last, manuallyClosed: false }))).not.toThrow()
+    // string: geçersiz
+    expect(rejects((s) => void ((s.past[0] as unknown as Record<string, unknown>).manuallyClosed = 'evet'))).toThrow('doğru/yanlış bekleniyor')
+    // number: geçersiz
+    expect(rejects((s) => void ((s.past[0] as unknown as Record<string, unknown>).manuallyClosed = 1))).toThrow('doğru/yanlış bekleniyor')
   })
 
   it('sürüm 7 paket (bu alan olmadan) hâlâ açılır; sürümler karıştırılamaz', () => {

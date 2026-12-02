@@ -105,6 +105,7 @@ export const MEMBER_STREAK_TEXTS = {
   step: (step: number) => `${step}. adım`,
   runLength: (length: number) => `${length} adım tuttu`,
   runEnded: 'Seriyi bitiren maç',
+  runEndedManual: 'Elle bitirildi · son tutan maç',
   note: 'İstatistik takibidir, bahis tavsiyesi değildir. 18+',
 } as const
 

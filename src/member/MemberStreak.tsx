@@ -114,7 +114,7 @@ export default function MemberStreak({ streak }: { streak: Streak }) {
                   <span className="text-xs text-muted">{formatDay(run.ended)}</span>
                 </p>
                 <p className="mt-0.5 text-[11px] break-words text-muted">
-                  {T.runEnded}: <span className="text-white">{run.last.home} – {run.last.away}</span>
+                  {run.manuallyClosed ? T.runEndedManual : T.runEnded}: <span className="text-white">{run.last.home} – {run.last.away}</span>
                   {' · '}
                   <span className="font-bold text-brand">{categoryLabel(run.last.categoryId)}</span>
                   {run.last.league && ` · ${run.last.league}`}

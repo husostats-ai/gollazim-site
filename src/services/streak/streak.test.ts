@@ -8,6 +8,8 @@ import { MEMBER_STREAK_LOW_SAMPLE } from '../member/schema'
 import {
   addStreakStep,
   buildStreak,
+  closeStreak,
+  closeUndoBlock,
   deleteStreakStep,
   deletionBlock,
   markStreakPublished,
@@ -19,6 +21,7 @@ import {
   streakStepId,
   syncStepSchedule,
   undoBlock,
+  undoCloseStreak,
   undoRemoval,
   withdrawalBlock,
   withdrawPendingStep,
@@ -595,6 +598,242 @@ describe('yedek', () => {
     expect(clean[0]).toEqual(good)
     expect(Object.keys(clean[1]).sort()).toEqual(['addedAt', 'away', 'categoryId', 'date', 'home', 'id', 'matchId', 'seq', 'time'])
     expect(normalizeStreakSteps('x', isCategoryId)).toEqual([])
+  })
+})
+
+describe('elle bitirme (closeStreak)', () => {
+  it('aktif seri bekleyensiz varken bitirilebilir; son adıma closedAt eklenir', () => {
+    const world = new World()
+    world.play('WW')
+    const view = world.view()
+    expect(view.current).not.toBeNull()
+    const result = closeStreak(view, BEFORE)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.record.closedAt).toBe(BEFORE.toISOString())
+    // Son adımın id'si ile eşleşmeli
+    const lastStep = view.current!.steps[view.current!.steps.length - 1]
+    expect(result.record.id).toBe(lastStep.record.id)
+  })
+
+  it('1 adımda da bitirilebilir; adım sayısına kısıtlama yok', () => {
+    const world = new World()
+    world.play('W')
+    const result = closeStreak(world.view(), BEFORE)
+    expect(result).toMatchObject({ ok: true })
+  })
+
+  it('4 adımda ve 6 adımda bitirilebilir', () => {
+    for (const n of [4, 6]) {
+      const world = new World()
+      world.play('W'.repeat(n))
+      const result = closeStreak(world.view(), BEFORE)
+      expect(result, `${n} adım`).toMatchObject({ ok: true })
+    }
+  })
+
+  it('bekleyen adım varken bitirilemez (blocker)', () => {
+    const world = new World()
+    world.play('W')
+    world.add('Bekleyen')   // pending adım
+    const result = closeStreak(world.view(), BEFORE)
+    expect(result).toEqual({ ok: false, reason: 'blocked' })
+  })
+
+  it('aktif seri yokken bitirilemez', () => {
+    const world = new World()
+    expect(closeStreak(world.view(), BEFORE)).toEqual({ ok: false, reason: 'no-active' })
+  })
+
+  it('aktif seri yokken (tutmadı ile bitti) bitirilemez', () => {
+    const world = new World()
+    world.play('WL')
+    expect(world.view().current).toBeNull()
+    expect(closeStreak(world.view(), BEFORE)).toEqual({ ok: false, reason: 'no-active' })
+  })
+
+  it('bitirme sonrasi: seri past dizisine girer, current null, manuallyClosed=true', () => {
+    const world = new World()
+    world.play('WW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    expect(closeResult.ok).toBe(true)
+    if (!closeResult.ok) return
+    world.put([closeResult.record])
+    const view = world.view()
+    expect(view.current).toBeNull()
+    expect(view.past).toHaveLength(1)
+    expect(view.past[0].manuallyClosed).toBe(true)
+    expect(view.past[0].ended).toBe(false)
+    expect(view.past[0].length).toBe(2)
+  })
+
+  it('bitirilen seri ulaştığı uzunlukla geçmişe girer; kazanç sayısı değişmez', () => {
+    const world = new World()
+    world.play('WWW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+    const view = world.view()
+    expect(view.totals.won).toBe(3)
+    expect(view.totals.lost).toBe(0)   // tutmadı yok
+    expect(view.totals.count).toBe(1)  // biten seri: 1
+    expect(view.past[0].length).toBe(3)
+  })
+
+  it('sonraki Seriye gönder yeni seriyi 1. adımdan başlatır', () => {
+    const world = new World()
+    world.play('WW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+
+    // Yeni adım ekle
+    const newResult = world.add('Yeni', BEFORE)
+    expect(newResult.ok).toBe(true)
+    const view = world.view()
+    expect(view.current).not.toBeNull()
+    // İlk sayılan adım 1. adım olmalı
+    const firstCounted = view.current!.steps.find(s => s.step !== null)
+    expect(firstCounted?.step).toBe(1)
+  })
+
+  it('totals.lost: tutmadı ile biten seriler sayılır; elle bitirilen sayılmaz', () => {
+    const world = new World()
+    world.play('WL')   // tutmadı ile biten seri
+    world.play('WW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+    const view = world.view()
+    expect(view.totals.lost).toBe(1)   // yalnızca WL serisi
+    expect(view.totals.count).toBe(2)  // WL + elle bitirilen WW
+  })
+
+  it('en uzun seri elle bitirilen serinin uzunluğunu da içerir', () => {
+    const world = new World()
+    world.play('WL')   // uzunluk 1
+    world.play('WWWW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+    const view = world.view()
+    expect(view.totals.longest).toBe(4)
+  })
+
+  it('istatistik: won ve lost adım sayıları değişmez', () => {
+    const world = new World()
+    world.play('WWL')   // 2 won, 1 lost adım
+    world.play('WW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+    const view = world.view()
+    // Adım bazlı kazanma sayısı: 2+2 = 4; kaybeden adım: 1
+    expect(view.totals.won).toBe(4)
+    // past[0] = ilk seri (WWL uzunluk=2 ended=true), past[1] = elle bitirilen (WW uzunluk=2 manuallyClosed=true)
+    const lostEndedRuns = view.past.filter(r => r.ended)
+    expect(lostEndedRuns).toHaveLength(1)
+  })
+
+  it('normalizeStreakSteps closedAt alanını okur ve yazar', () => {
+    const world = new World()
+    world.play('WW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+    const steps = world.steps
+    const normalized = normalizeStreakSteps(steps, isCategoryId)
+    const closedStep = normalized.find(s => s.closedAt !== undefined)
+    expect(closedStep).toBeDefined()
+    expect(closedStep!.closedAt).toBe(BEFORE.toISOString())
+  })
+
+  it('closedAt olmayan eski kayıtlar bozulmaz', () => {
+    const world = new World()
+    world.play('WL')
+    const normalized = normalizeStreakSteps(world.steps, isCategoryId)
+    expect(normalized.every(s => s.closedAt === undefined)).toBe(true)
+    // Aynı seri tekrar hesaplanabilmeli
+    const view = buildStreak(normalized, factsFrom({ matches: [...world.matches].map(id => ({ id })), results: [...world.results.values()], picks: world.picks }))
+    expect(view.past[0].ended).toBe(true)
+    expect(view.past[0].manuallyClosed).toBeUndefined()
+  })
+})
+
+describe('bitirmeyi geri alma (undoCloseStreak)', () => {
+  it('son geçmiş seri elle kapatılmışsa ve mevcut seri boşsa geri alınabilir', () => {
+    const world = new World()
+    world.play('WW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+    expect(closeUndoBlock(world.view())).toBeNull()
+  })
+
+  it('geri alma sonrasi: past dizisinden cikar, seri yeniden aktif olur', () => {
+    const world = new World()
+    world.play('WW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+
+    const undoResult = undoCloseStreak(world.view(), BEFORE)
+    expect(undoResult.ok).toBe(true)
+    if (!undoResult.ok) return
+    expect(undoResult.record.closedAt).toBeUndefined()
+    world.put([undoResult.record])
+
+    const view = world.view()
+    expect(view.current).not.toBeNull()
+    expect(view.current!.length).toBe(2)
+    expect(view.past).toHaveLength(0)
+  })
+
+  it('son geçmiş seri tutmadı ile bitmişse (ended=true) geri alınamaz', () => {
+    const world = new World()
+    world.play('WL')
+    expect(closeUndoBlock(world.view())).toBe('not-closed')
+  })
+
+  it('geçmiş seri elle kapatıldı ama mevcut seride yeni adım varsa geri alınamaz', () => {
+    const world = new World()
+    world.play('WW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+    world.add('YeniAdim')
+    expect(closeUndoBlock(world.view())).toBe('not-last')
+  })
+
+  it('geçmiş seri yoksa geri alınamaz', () => {
+    const world = new World()
+    world.add('T1')
+    expect(closeUndoBlock(world.view())).toBe('not-closed')
+  })
+})
+
+describe('üye şeması: lost <= count kısıtı', () => {
+  it('elle bitirme sonrası: streakInputOf doğru totals üretir (lost < count)', () => {
+    // Bu test streakInputOf'u doğrudan çağırmaz; buildStreak çıktısını kontrol eder
+    const world = new World()
+    world.play('WL')   // tutmadı ile biten seri: lost=1
+    world.play('WW')
+    const closeResult = closeStreak(world.view(), BEFORE)
+    if (!closeResult.ok) throw new Error('expected ok')
+    world.put([closeResult.record])
+    const view = world.view()
+    // lost < count: lost=1 (tutmadı), count=2 (tutmadı + elle bitirilen)
+    expect(view.totals.lost).toBe(1)
+    expect(view.totals.count).toBe(2)
+    expect(view.totals.lost).toBeLessThanOrEqual(view.totals.count)
+  })
+
+  it('tüm seriler tutmadı ile bitiyorsa lost === count (eski davranış korunur)', () => {
+    const world = new World()
+    world.play('WL')
+    world.play('WL')
+    const view = world.view()
+    expect(view.totals.lost).toBe(view.totals.count)
   })
 })
 

@@ -17,6 +17,7 @@ export const MEMBER_KEYS = {
   streak: ['status', 'steps', 'past', 'totals'],
   streakStep: ['date', 'home', 'away', 'league', 'time', 'categoryId', 'state', 'step'],
   streakRun: ['length', 'ended', 'last'],
+  streakRunOptional: ['manuallyClosed'],
   streakLast: ['home', 'away', 'league', 'categoryId'],
   streakTotals: ['longest', 'current', 'count', 'mean', 'won', 'lost', 'lowSample'],
   texts: ['disclaimer', 'account'],
@@ -428,7 +429,7 @@ function streak(value: unknown, path: string, version: number): void {
   const current = integer(t.current, `${path}.totals.current`, 0, longest)
   const count = integer(t.count, `${path}.totals.count`, 0, COUNT_MAX)
   const won = integer(t.won, `${path}.totals.won`, current, COUNT_MAX)
-  if (integer(t.lost, `${path}.totals.lost`, 0, COUNT_MAX) !== count) fail(`${path}.totals.lost`, 'biten seri sayısına eşit olmalı')
+  if (integer(t.lost, `${path}.totals.lost`, 0, COUNT_MAX) > count) fail(`${path}.totals.lost`, 'biten seri sayısını aşamaz')
   if (t.lowSample !== count < MEMBER_STREAK_LOW_SAMPLE) fail(`${path}.totals.lowSample`, 'biten seri sayısıyla tutarlı olmalı')
   const mean = count === 0 ? null : Math.round(((won - current) / count) * 10) / 10
   if (t.mean !== mean) fail(`${path}.totals.mean`, 'sayılarla tutarlı olmalı')
@@ -439,7 +440,7 @@ function streak(value: unknown, path: string, version: number): void {
   if (past.length > count) fail(`${path}.past`, 'biten seri sayısından fazla olamaz')
   past.forEach((entry, i) => {
     const p = `${path}.past[${i}]`
-    const run = object(entry, p, MEMBER_KEYS.streakRun)
+    const run = object(entry, p, MEMBER_KEYS.streakRun, MEMBER_KEYS.streakRunOptional)
     integer(run.length, `${p}.length`, 0, longest)
     text(run.ended, `${p}.ended`, 10, DATE)
     const last = object(run.last, `${p}.last`, MEMBER_KEYS.streakLast)
@@ -447,6 +448,7 @@ function streak(value: unknown, path: string, version: number): void {
     text(last.away, `${p}.last.away`, MAX_NAME)
     nullable(last.league, (v) => text(v, `${p}.last.league`, MAX_NAME))
     categoryKey(last.categoryId, `${p}.last.categoryId`)
+    if ('manuallyClosed' in run && typeof run.manuallyClosed !== 'boolean') fail(`${p}.manuallyClosed`, 'doğru/yanlış bekleniyor')
   })
 }
 

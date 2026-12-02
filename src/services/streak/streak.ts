@@ -64,6 +64,8 @@ export interface StreakRun {
   length: number
   /** Seri bir "tutmadı" ile bitti */
   ended: boolean
+  /** Seri admin tarafından elle kapatıldı (tutmadı değil) */
+  manuallyClosed?: boolean
 }
 
 export interface StreakTotals {
@@ -71,11 +73,12 @@ export interface StreakTotals {
   longest: number
   /** Mevcut (bitmemiş) serinin uzunluğu */
   current: number
-  /** Biten seri sayısı */
+  /** Biten seri sayısı (tutmadı + elle kapatılan) */
   count: number
   /** Biten serilerde seri başına tutan adım (bir ondalık); biten seri yoksa null */
   mean: number | null
   won: number
+  /** "Tutmadı" ile biten seri sayısı; elle kapatılan seriler bu sayıya GİRMEZ */
   lost: number
   lowSample: boolean
 }
@@ -114,12 +117,18 @@ export function buildStreak(records: readonly StreakStep[], factsOf: (record: St
       runs.push(run)
       run = { steps: [], length: 0, ended: false }
       number = 0
+    } else if (record.closedAt) {
+      run.manuallyClosed = true
+      runs.push(run)
+      run = { steps: [], length: 0, ended: false }
+      number = 0
     }
   }
   const current = run.steps.length > 0 ? run : null
   const past = runs
   const won = steps.filter((s) => s.state === 'won').length
   const finishedWon = past.reduce((sum, r) => sum + r.length, 0)
+  const lostCount = past.filter((r) => r.ended).length
   return {
     steps,
     current,
@@ -130,7 +139,7 @@ export function buildStreak(records: readonly StreakStep[], factsOf: (record: St
       count: past.length,
       mean: past.length > 0 ? round1(finishedWon / past.length) : null,
       won,
-      lost: past.length,
+      lost: lostCount,
       lowSample: past.length < STREAK_LOW_SAMPLE_LIMIT,
     },
     blocker: steps.find((s) => s.state === 'pending') ?? null,
@@ -145,7 +154,7 @@ export interface StreakCandidate {
 
 type Pick_<T, K extends keyof T> = { [P in K]: T[P] }
 
-export type StreakRefusal = 'blocked' | 'locked' | 'published' | 'no-time' | 'exists' | 'missing' | 'not-pending' | 'played' | 'not-removed' | 'not-last' | 'removal-published' | 'not-published'
+export type StreakRefusal = 'blocked' | 'locked' | 'published' | 'no-time' | 'exists' | 'missing' | 'not-pending' | 'played' | 'not-removed' | 'not-last' | 'removal-published' | 'not-published' | 'no-active' | 'not-closed'
 
 export type StepResult = { ok: true; record: StreakStep } | { ok: false; reason: StreakRefusal }
 
@@ -254,6 +263,39 @@ export function undoRemoval(view: StreakView, id: string, now: Date): StepResult
 }
 
 /**
+ * Aktif seriyi elle kapatır: seri bu noktada biter, sonraki "Seriye gönder" yeni seri başlatır.
+ * Bekleyen adım varsa reddeder (blocker).
+ */
+export function closeStreak(view: StreakView, now: Date): StepResult {
+  if (!view.current || view.current.steps.length === 0) return { ok: false, reason: 'no-active' }
+  if (view.blocker) return { ok: false, reason: 'blocked' }
+  const lastStep = view.current.steps[view.current.steps.length - 1]
+  return { ok: true, record: { ...lastStep.record, closedAt: now.toISOString() } }
+}
+
+/**
+ * Elle kapatmanın geri alınıp alınamayacağını kontrol eder. Yalnızca son geçmiş seri elle
+ * kapatılmışsa ve mevcut aktif seride henüz adım yoksa geri alınabilir.
+ */
+export function closeUndoBlock(view: StreakView): 'not-closed' | 'not-last' | null {
+  const lastPast = view.past[view.past.length - 1]
+  if (!lastPast?.manuallyClosed) return 'not-closed'
+  if (view.current && view.current.steps.length > 0) return 'not-last'
+  return null
+}
+
+/** Elle kapatmayı geri alır: son geçmiş seri yeniden aktif olur. */
+export function undoCloseStreak(view: StreakView, now: Date): StepResult {
+  void now
+  const block = closeUndoBlock(view)
+  if (block) return { ok: false, reason: block }
+  const lastPast = view.past[view.past.length - 1]
+  const lastStep = lastPast.steps[lastPast.steps.length - 1]
+  const { closedAt: _closedAt, ...record } = lastStep.record
+  return { ok: true, record }
+}
+
+/**
  * Kesin sonucu kayda işler (maç verisi silinirse sonuç buradan okunur). Daha önce görülen kesin
  * sonuç değiştiyse adım "düzeltildi" olarak işaretlenir. Değişmesi gereken kayıtları döner.
  */
@@ -296,7 +338,7 @@ export function normalizeStreakSteps(value: unknown, isCategory: (id: string) =>
   const byId = new Map<string, StreakStep>()
   for (const row of value as Partial<StreakStep>[]) {
     if (typeof row !== 'object' || row === null) continue
-    const { matchId, categoryId, seq, addedAt, date, home, away, time, league, publishedAt, removed, lastOutcome, revisedAt } = row
+    const { matchId, categoryId, seq, addedAt, date, home, away, time, league, publishedAt, removed, lastOutcome, revisedAt, closedAt } = row
     if (typeof matchId !== 'string' || matchId === '' || typeof categoryId !== 'string' || !isCategory(categoryId)) continue
     if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 1 || isoOrNull(addedAt) === null) continue
     if (typeof date !== 'string' || !DATE.test(date) || typeof time !== 'string' || !TIME.test(time)) continue
@@ -321,6 +363,7 @@ export function normalizeStreakSteps(value: unknown, isCategory: (id: string) =>
       ...(removal && { removed: removal }),
       ...((lastOutcome === 'won' || lastOutcome === 'lost') && { lastOutcome }),
       ...(isoOrNull(revisedAt) !== null && { revisedAt }),
+      ...(isoOrNull(closedAt) !== null && { closedAt }),
     })
   }
   return [...byId.values()].sort(bySeq)

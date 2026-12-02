@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getCategory } from '../config/categories'
-import { deletionBlock, removalReasonOf, STREAK_LOW_SAMPLE_LIMIT, undoBlock, withdrawalBlock, type ResolvedStep, type StepState, type StreakRun } from '../services/streak/streak'
+import { closeUndoBlock, deletionBlock, removalReasonOf, STREAK_LOW_SAMPLE_LIMIT, undoBlock, withdrawalBlock, type ResolvedStep, type StepState, type StreakRun } from '../services/streak/streak'
 import { STREAK_NOTE, STREAK_PANEL_TEXTS as T, STREAK_REFUSAL_TEXTS, STREAK_STATE_LABELS, STREAK_TITLE } from '../services/streak/texts'
 import { useApp } from '../state/AppContext'
 import { useNow } from '../state/useNow'
@@ -36,7 +36,7 @@ const meanText = (mean: number | null): string => (mean === null ? '—' : mean.
  * burada yeni hesap yapılmaz. Bekleyen adımın kaldırılması (oynanmadı) ve geri çekilmesi yalnızca buradan yapılır.
  */
 export default function StreakPanel() {
-  const { streak, takeBackFromStreak, removePendingFromStreak, withdrawFromStreak, undoStreakRemoval } = useApp()
+  const { streak, takeBackFromStreak, removePendingFromStreak, withdrawFromStreak, undoStreakRemoval, closeActiveStreak, undoActiveStreakClose } = useApp()
   const now = useNow()
   const [refusal, setRefusal] = useState<string | null>(null)
   if (!streak) return null
@@ -120,20 +120,47 @@ export default function StreakPanel() {
 
   const pastRow = (run: StreakRun, index: number) => {
     const last = run.steps[run.steps.length - 1]
+    const isLastPast = index === 0
+    const canUndoClose = run.manuallyClosed && isLastPast && closeUndoBlock(streak) === null
     return (
-      <li key={last.record.id} className="py-2" data-testid="streak-past" data-length={run.length}>
+      <li key={last.record.id} className="py-2" data-testid="streak-past" data-length={run.length} data-manually-closed={run.manuallyClosed ? 'true' : undefined}>
         <details>
           <summary className="cursor-pointer text-sm select-none">
             <span className="font-extrabold">{T.runLength(run.length)}</span>
-            <span className="text-muted">
-              {' · '}
-              {formatDay(last.record.date)} · {T.runEnded}: {last.record.home} – {last.record.away} ({getCategory(last.record.categoryId).label})
-            </span>
+            {run.manuallyClosed && (
+              <span className={`${PILL} ml-1.5 border-navy-500 bg-navy-600 text-muted`} data-testid="streak-manually-closed">
+                {T.manuallyClosed}
+              </span>
+            )}
+            {!run.manuallyClosed && (
+              <span className="text-muted">
+                {' · '}
+                {formatDay(last.record.date)} · {T.runEnded}: {last.record.home} – {last.record.away} ({getCategory(last.record.categoryId).label})
+              </span>
+            )}
+            {run.manuallyClosed && (
+              <span className="text-muted">
+                {' · '}
+                {formatDay(last.record.date)}
+              </span>
+            )}
           </summary>
           <ul className="mt-1 divide-y divide-line pl-2" data-testid={`streak-past-steps-${index}`}>
             {run.steps.map((step) => row(step, false))}
           </ul>
         </details>
+        {canUndoClose && (
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(T.undoCloseConfirm)) void undoActiveStreakClose().then(report)
+            }}
+            className={`mt-1 ${ACTION}`}
+            data-testid="streak-undo-close"
+          >
+            {T.undoClose}
+          </button>
+        )}
       </li>
     )
   }
@@ -165,9 +192,25 @@ export default function StreakPanel() {
 
       <h3 className="mt-4 text-sm font-extrabold tracking-wide">{T.active}</h3>
       {current ? (
-        <ul className="mt-1 divide-y divide-line" data-testid="streak-active">
-          {current.steps.map((step) => row(step, true))}
-        </ul>
+        <>
+          <ul className="mt-1 divide-y divide-line" data-testid="streak-active">
+            {current.steps.map((step) => row(step, true))}
+          </ul>
+          <div className="mt-2">
+            <button
+              type="button"
+              disabled={!!streak.blocker}
+              title={streak.blocker ? T.closeBlocked : undefined}
+              onClick={() => {
+                if (window.confirm(T.closeConfirm(current.length))) void closeActiveStreak().then(report)
+              }}
+              className={`${ACTION} disabled:opacity-40 disabled:cursor-not-allowed`}
+              data-testid="streak-close"
+            >
+              {T.close}
+            </button>
+          </div>
+        </>
       ) : (
         <p className="mt-2 rounded-xl border border-navy-600 px-3 py-2.5 text-sm text-muted" data-testid="streak-empty">
           {streak.steps.length === 0 ? T.empty : T.noActive}

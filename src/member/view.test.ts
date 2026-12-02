@@ -857,6 +857,17 @@ describe('seri takibi sayfası', () => {
     expect(past).toContain('Seriyi bitiren maç: Doğu Gençlik –')
   })
 
+  it('elle bitirilen seri "Elle bitirildi · son tutan maç:" etiketi; kayıpla biten seri "Seriyi bitiren maç:" etiketi', () => {
+    const manualRun = { length: 2, ended: '2026-10-01', manuallyClosed: true as const, last: { home: 'Manuel Ev', away: 'Manuel Dep', league: null, categoryId: 'over25' as const } }
+    const mixed = { ...streak, past: [streak.past[0], manualRun], totals: { ...streak.totals, count: 2, lost: 1 } }
+    const mixedText = textOf(html(createElement(MemberStreak, { streak: mixed })))
+    expect(mixedText).toContain('Seriyi bitiren maç:')
+    expect(mixedText).toContain('Elle bitirildi · son tutan maç:')
+    expect(mixedText).toContain('Manuel Ev')
+    // Yeni etiket yasak sözcük içermiyor
+    expect(mixedText.replace(MEMBER_STREAK_TEXTS.note, '').toLocaleLowerCase('tr')).not.toMatch(/güvenilirlik|oran|tutar|kupon|kasa|bahis|katla|rolling|kazanç|ortalama/)
+  })
+
   it('yüzde, yıldız, skor ve yasak sözcükler yazmaz', () => {
     expect(text).not.toContain('%')
     expect(text).not.toMatch(/[★☆]/)

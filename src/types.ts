@@ -323,6 +323,8 @@ export interface StreakStep {
   lastOutcome?: 'won' | 'lost'
   /** Kesin sonuç sonradan değişti (skor düzeltildi): değişikliğin görüldüğü an (ISO) */
   revisedAt?: string
+  /** Seri bu adımın sonrasında admin tarafından elle kapatıldı; sonraki "Seriye gönder" yeni seriyi başlatır */
+  closedAt?: string
 }
 
 /** Yapıştırılan lig tablosundan saklanan satır (yalnızca gösterim içindir) */

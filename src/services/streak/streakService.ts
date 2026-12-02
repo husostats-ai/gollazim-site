@@ -1,6 +1,6 @@
 import type { StreakStep } from '../../types'
 import { matchesRepo, picksRepo, resultsRepo, streakRepo } from '../data'
-import { addStreakStep, buildStreak, deleteStreakStep, observeOutcomes, removePendingStep, undoRemoval, withdrawPendingStep, type StreakCandidate, type StreakRefusal, type StreakView } from './streak'
+import { addStreakStep, buildStreak, closeStreak, deleteStreakStep, observeOutcomes, removePendingStep, undoCloseStreak, undoRemoval, withdrawPendingStep, type StreakCandidate, type StreakRefusal, type StreakView } from './streak'
 import { factsFrom } from './streakFacts'
 
 // Seri takibinin veri deposuyla çalışan kısmı: adımları ve sonuçlarının okunduğu kayıtları
@@ -54,6 +54,18 @@ export async function withdrawFromStreak(id: string): Promise<StreakRefusal | nu
 
 export async function undoStreakRemoval(id: string): Promise<StreakRefusal | null> {
   const result = undoRemoval(await loadStreak(), id, new Date())
+  if (result.ok) await streakRepo.putMany([result.record])
+  return result.ok ? null : result.reason
+}
+
+export async function closeActiveStreak(): Promise<StreakRefusal | null> {
+  const result = closeStreak(await loadStreak(), new Date())
+  if (result.ok) await streakRepo.putMany([result.record])
+  return result.ok ? null : result.reason
+}
+
+export async function undoActiveStreakClose(): Promise<StreakRefusal | null> {
+  const result = undoCloseStreak(await loadStreak(), new Date())
   if (result.ok) await streakRepo.putMany([result.record])
   return result.ok ? null : result.reason
 }
