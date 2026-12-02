@@ -15,6 +15,7 @@ import LowSampleBadge from '../components/stats/LowSampleBadge'
 import PeriodSuccess from '../components/stats/PeriodSuccess'
 import RateBars from '../components/stats/RateBars'
 import StatsTable from '../components/stats/StatsTable'
+import YesterdaySummaryCard from '../components/stats/YesterdaySummaryCard'
 import { CATEGORIES, getCategory } from '../config/categories'
 import { MAIN_SCOPE_NOTE, onlyMainCategories } from '../config/mainCategories'
 import { DATA_LABELS } from '../services/analysis/reliability'
@@ -162,6 +163,13 @@ export default function StatsPage() {
       <PageTitle
         title="İSTATİSTİK"
         subtitle="Yalnızca skoru girilip dondurulmuş öneriler sayılır. Başarı oranı = kazanan / (kazanan + kaybeden)."
+      />
+      <YesterdaySummaryCard
+        picks={picks}
+        verdicts={verdicts}
+        shared={shared}
+        legacyMatches={legacyMatches}
+        today={today}
       />
       {months.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="stats-month">
