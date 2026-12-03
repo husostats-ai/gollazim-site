@@ -116,7 +116,7 @@ describe('üye sayfasının içe aktarma sınırı', () => {
   })
 
   it('veri deposu, ham veri, analiz, yapay zekâ, görsel ve uygulama durumu modüllerinin hiçbirine ulaşılmaz', () => {
-    const forbidden = [/^src\/services\/(data|csv|ai|analysis|results|stats|story|image|league|daily|referans)\//, /^src\/state\//, /^src\/pages\//, /^src\/services\/member\/payload\.ts$/, /columnAliases|storyTexts|dexie/, /^src\/App\.tsx$|^src\/AdminRoot\.tsx$/]
+    const forbidden = [/^src\/services\/(data|csv|ai|analysis|results|stats|story|image|league|daily|referans|teamLists)\//, /^src\/state\//, /^src\/pages\//, /^src\/services\/member\/payload\.ts$/, /columnAliases|storyTexts|dexie/, /^src\/App\.tsx$|^src\/AdminRoot\.tsx$/]
     expect(files.filter((f) => forbidden.some((p) => p.test(f)))).toEqual([])
   })
 

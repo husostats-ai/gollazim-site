@@ -110,6 +110,12 @@ const FORBIDDEN_KEYS = [
   'removed',
   'lastOutcome',
   'revisedAt',
+  // Takım listeleri (yalnızca admin)
+  'teamLists',
+  'teamListAliases',
+  'teamListsAtFreeze',
+  'teamNotesAtFreeze',
+  'teamNoteConflict',
 ]
 
 describe('yayın paketi: ham veri sızıntısı', () => {
