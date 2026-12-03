@@ -9,6 +9,8 @@ import { aliasId } from '../../league/matching'
 import { selectionId } from '../../story/selection'
 import { sharedId } from '../../story/shared'
 import { streakStepId } from '../../streak/streak'
+import { teamListId } from '../../teamLists/types'
+import { teamListsRepo } from './teamListsRepo'
 import { assembleBackup } from '../backupFormat'
 import Dexie from 'dexie'
 import { backupRepo } from './backupRepo'
@@ -25,6 +27,8 @@ const DAY = '2026-10-15'
 const NOTE_IMAGE = { dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQqzgBRww4OQA4KhBpUsYmbgAAAABJRU5ErkJggg==', w: 4, h: 3 }
 const MATCH = `${DAY}|aston-villa|viking`
 const LEAGUE = 'Europe · UEFA Champions League'
+const PL = 'England · Premier League'
+const LIST_AT = '2026-10-14T08:00:00.000Z'
 const row = (team: string, rank: number): LeagueTableRow => ({ team, rank, played: 2, points: 6 - rank, ppg: (6 - rank) / 2, won: 2, drawn: 0, lost: 0, goalsFor: 5, goalsAgainst: 1, goalDiff: 4, last5: 'WW', cs: 50 })
 
 function fullBackup(): BackupFile {
@@ -55,6 +59,11 @@ function fullBackup(): BackupFile {
       highlights: [{ id: highlightId(DAY, MATCH, 'over25'), date: DAY, matchId: MATCH, categoryId: 'over25', addedAt: '2026-10-15T09:30:00.000Z', home: 'Aston Villa', away: 'Viking', time: '22:00', league: LEAGUE, percent: 100, reliability: 'low', publishedAt: '2026-10-15T10:00:00.000Z' }],
       aiShares: [{ id: MATCH, matchId: MATCH, date: DAY, firstN: 1, firstAt: '2026-10-15T10:00:00.000Z', lastN: 2, lastAt: '2026-10-15T12:00:00.000Z', votes: AI_PROVIDERS.map((p) => ({ provider: p.id, decision: 'strong' as const })), count: AI_PROVIDERS.length, decision: 'strong' }],
       matchNotes: [{ matchId: MATCH, text: 'Kadro açıklandı.\nİki oyuncu yok.', image: NOTE_IMAGE, publish: false, updatedAt: '2026-10-15T09:50:00.000Z' }],
+      teamLists: [
+        { id: teamListId('cleanSheet', PL, LIST_AT), type: 'cleanSheet', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [{ line: 3, text: 'Bozuk satır', message: 'yüzde okunamadı' }], rows: [{ team: 'Arsenal', hits: 9, total: 10, percent: 90, nextMatch: '2026-10-18', nextMatchRaw: '18/10' }] },
+        { id: teamListId('shotsOnTarget', PL, LIST_AT), type: 'shotsOnTarget', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [], rows: [{ team: 'Arsenal', played: 7, shots: 36, goals: 14 }] },
+      ],
+      teamListAliases: [{ id: aliasId(PL, 'Arsenal FC'), league: PL, csvTeam: 'Arsenal FC', tableTeam: 'Arsenal' }],
       streakSteps: [{ id: streakStepId(MATCH, 'over25'), matchId: MATCH, categoryId: 'over25', seq: 1, addedAt: '2026-10-15T09:45:00.000Z', date: DAY, home: 'Aston Villa', away: 'Viking', time: '22:00', league: LEAGUE, publishedAt: '2026-10-15T10:00:00.000Z', lastOutcome: 'won' }],
     },
     new Date('2026-10-16T06:00:00.000Z'),
@@ -78,7 +87,7 @@ describe('yedek gidiş-dönüş (gerçek Dexie şeması, bellekte IndexedDB)', (
     const original = fullBackup()
     // Fikstür gerçekten her alanı dolduruyor: boş bir tablo gidiş-dönüşü sınamaz.
     for (const [key, value] of Object.entries(original)) if (Array.isArray(value)) expect(value.length, key).toBeGreaterThan(0)
-    expect(Object.keys(original).sort()).toEqual(['aiPrompts', 'aiShares', 'aiVerdicts', 'app', 'exportedAt', 'highlights', 'leagueTableSnapshots', 'leagueTables', 'marketConflictLimit', 'matchNotes', 'matches', 'picks', 'results', 'sharedPicks', 'storySelections', 'storyTexts', 'streakSteps', 'teamAliases', 'thresholds', 'uploads', 'version'])
+    expect(Object.keys(original).sort()).toEqual(['aiPrompts', 'aiShares', 'aiVerdicts', 'app', 'exportedAt', 'highlights', 'leagueTableSnapshots', 'leagueTables', 'marketConflictLimit', 'matchNotes', 'matches', 'picks', 'results', 'sharedPicks', 'storySelections', 'storyTexts', 'streakSteps', 'teamAliases', 'teamListAliases', 'teamLists', 'thresholds', 'uploads', 'version'])
 
     await backupRepo.importAll(original)
     const first = await backupRepo.exportAll()
@@ -117,7 +126,7 @@ describe('yedek gidiş-dönüş (gerçek Dexie şeması, bellekte IndexedDB)', (
   })
 
   it('isteğe bağlı alanları olmayan eski bir yedek de açılır; eksik tablolar boş gelir', async () => {
-    const { aiVerdicts: _a, aiPrompts: _p, storySelections: _s, sharedPicks: _sh, leagueTables: _l, teamAliases: _t, leagueTableSnapshots: _ls, highlights: _h, aiShares: _as, streakSteps: _st, matchNotes: _n, storyTexts: _tx, marketConflictLimit: _m, ...old } = fullBackup()
+    const { aiVerdicts: _a, aiPrompts: _p, storySelections: _s, sharedPicks: _sh, leagueTables: _l, teamAliases: _t, leagueTableSnapshots: _ls, highlights: _h, aiShares: _as, streakSteps: _st, matchNotes: _n, teamLists: _tl, teamListAliases: _ta, storyTexts: _tx, marketConflictLimit: _m, ...old } = fullBackup()
     // Ölçüm kayıt alanlarından önce dondurulmuş öneri
     const oldPicks = old.picks.map(({ sampleAtFreeze: _sa, rankAtFreeze: _r, appCommit: _c, statsUploadedAt: _u, ...pick }) => pick)
     // Oran geçmişinden önce yüklenmiş maç
@@ -128,8 +137,9 @@ describe('yedek gidiş-dönüş (gerçek Dexie şeması, bellekte IndexedDB)', (
     expect(exported.picks).toEqual(oldPicks)
     for (const key of ['sampleAtFreeze', 'rankAtFreeze', 'appCommit', 'statsUploadedAt']) expect(key in exported.picks[0], key).toBe(false)
     for (const key of ['aiVerdicts', 'aiPrompts', 'storySelections', 'sharedPicks', 'leagueTables', 'teamAliases'] as const) expect(exported[key], key).toEqual([])
-    for (const key of ['leagueTableSnapshots', 'highlights', 'aiShares', 'streakSteps', 'matchNotes'] as const) expect(exported[key], key).toBeUndefined()
+    for (const key of ['leagueTableSnapshots', 'highlights', 'aiShares', 'streakSteps', 'matchNotes', 'teamLists', 'teamListAliases'] as const) expect(exported[key], key).toBeUndefined()
     expect(await db.matchNotes.count()).toBe(0)
+    expect(await db.teamLists.count()).toBe(0)
   })
 
   it('maç notu: önceki notlar silinir; maçı yedekte olmayan ya da bozuk not alınmaz', async () => {
@@ -137,6 +147,40 @@ describe('yedek gidiş-dönüş (gerçek Dexie şeması, bellekte IndexedDB)', (
     const backup = fullBackup()
     await backupRepo.importAll({ ...backup, matchNotes: [...backup.matchNotes!, { matchId: 'silinmis|x|y', text: 'yetim', publish: true, updatedAt: '2026-10-01T00:00:00.000Z' }, { matchId: MATCH, text: 'ikinci kayıt', publish: true, updatedAt: '2026-10-01T00:00:00.000Z' }] })
     expect(await db.matchNotes.toArray()).toEqual(backup.matchNotes)
+  })
+})
+
+describe('takım listeleri: yedek ve depo', () => {
+  it('önceki listeler silinir; bozuk kayıt, bozuk satır ve beş lig dışı liste alınmaz', async () => {
+    await db.teamLists.put({ ...fullBackup().teamLists![0], id: 'eski', pastedAt: '2026-09-01T00:00:00.000Z' })
+    const backup = fullBackup()
+    const [good] = backup.teamLists!
+    await backupRepo.importAll({
+      ...backup,
+      teamLists: [
+        ...backup.teamLists!,
+        { ...good, pastedAt: '2026-10-13T08:00:00.000Z', rows: [...good.rows, { team: 'Bozuk', hits: 11, total: 10, percent: 110, nextMatch: '2026-10-18', nextMatchRaw: '18/10' }] },
+        { ...good, league: 'Europe · UEFA Champions League', pastedAt: '2026-10-12T08:00:00.000Z' },
+        { ...good, type: 'bilinmeyen', pastedAt: '2026-10-11T08:00:00.000Z' },
+        'çöp',
+      ] as BackupFile['teamLists'],
+    })
+    const lists = await db.teamLists.toArray()
+    expect(lists.map((l) => l.pastedAt).sort()).toEqual(['2026-10-13T08:00:00.000Z', LIST_AT, LIST_AT])
+    expect(lists.find((l) => l.pastedAt === '2026-10-13T08:00:00.000Z')!.rows.map((r) => r.team)).toEqual(['Arsenal'])
+  })
+
+  it('yeni yapıştırma eskisini silmez; takma adlar lig tablosununkilerden ayrıdır', async () => {
+    const [list] = fullBackup().teamLists!
+    await teamListsRepo.save(list)
+    await teamListsRepo.save({ ...list, id: teamListId(list.type, PL, '2026-10-15T08:00:00.000Z'), pastedAt: '2026-10-15T08:00:00.000Z' })
+    expect(await teamListsRepo.list()).toHaveLength(2)
+    const alias = { id: aliasId(PL, 'Arsenal FC'), league: PL, csvTeam: 'Arsenal FC', tableTeam: 'The Gunners' }
+    await teamListsRepo.saveAliases([alias])
+    expect(await teamListsRepo.listAliases()).toEqual([alias])
+    expect(await db.teamAliases.count()).toBe(0)
+    await teamListsRepo.removeAlias(alias.id)
+    expect(await teamListsRepo.listAliases()).toEqual([])
   })
 })
 
@@ -171,13 +215,13 @@ describe('maç notu: maç ve yükleme silinince not da silinir', () => {
   })
 })
 
-describe('Dexie sürüm 12 yükseltmesi', () => {
-  it('sürüm 11 veritabanı açılınca eski kayıtlar aynen kalır, not tablosu boş gelir', async () => {
+describe('Dexie sürüm 12 ve 13 yükseltmesi', () => {
+  it.each([11, 12])('sürüm %i veritabanı açılınca eski kayıtlar aynen kalır, yeni tablolar boş gelir', async (from) => {
     db.close()
     await Dexie.delete('gollazim')
     // Sürüm 11 şeması (db.ts'teki ilk 11 sürümün birleşimi)
     const old = new Dexie('gollazim')
-    old.version(11).stores({
+    old.version(from).stores({
       uploads: 'id, uploadedAt',
       matches: 'id, date, uploadId',
       results: 'matchId',
@@ -196,6 +240,7 @@ describe('Dexie sürüm 12 yükseltmesi', () => {
       aiShares: 'id, date',
       streakSteps: 'id, seq',
       leagueTableSnapshots: 'id, league, pastedAt',
+      ...(from >= 12 && { matchNotes: 'matchId' }),
     })
     const backup = fullBackup()
     await old.open()
@@ -206,13 +251,15 @@ describe('Dexie sürüm 12 yükseltmesi', () => {
     old.close()
 
     await db.open()
-    expect(db.verno).toBe(12)
+    expect(db.verno).toBe(13)
     expect(await db.matches.toArray()).toEqual(backup.matches)
     expect(await db.results.toArray()).toEqual(backup.results)
     expect(await db.picks.toArray()).toEqual(backup.picks)
     expect(await db.streakSteps.toArray()).toEqual(backup.streakSteps)
     expect(await db.matchNotes.count()).toBe(0)
+    expect(await db.teamLists.count()).toBe(0)
+    expect(await db.teamListAliases.count()).toBe(0)
     const exported = await backupRepo.exportAll()
-    expect('matchNotes' in exported).toBe(false)
+    for (const key of ['matchNotes', 'teamLists', 'teamListAliases']) expect(key in exported, key).toBe(false)
   })
 })

@@ -17,9 +17,9 @@ import { homedir, tmpdir } from 'node:os'
 import { extname, join, normalize, resolve } from 'node:path'
 
 /** Denenen geçiş: eski sürümün Dexie sürümü ve tablo sayısı, yeni sürümde eklenen tablo (geçiş değişince güncellenir) */
-const OLD_VERSION = 11
-const OLD_TABLE_COUNT = 18
-const NEW_TABLE = 'matchNotes'
+const OLD_VERSION = 12
+const OLD_TABLE_COUNT = 19
+const NEW_TABLES = ['teamLists', 'teamListAliases']
 const oldDist = resolve(process.env.ESKI_DIST ?? '')
 const newDist = resolve(process.env.YENI_DIST ?? 'dist')
 const backupFile = resolve(process.env.UYE_BACKUP ?? '')
@@ -176,15 +176,15 @@ try {
   }
   step(`eski ${oldTables.length} tablonun kayıt sayısı, içerik özeti, anahtarı ve indeksleri birebir aynı`, same && oldTables.length === OLD_TABLE_COUNT, report.tablolar.map((t) => `${t.tablo} ${t.kayit}`).join(' · '))
   const added = Object.keys(after.raw.tables).filter((n) => !oldTables.includes(n))
-  // Sürüm 12: yeni tablo (maç notları) boş gelir; eski kayıtlardan hiçbir şey kopyalanmaz.
-  step(`bir yeni tablo eklendi (${NEW_TABLE}) ve boş`, added.join() === NEW_TABLE && after.raw.tables[NEW_TABLE].count === 0, `${added.join(', ')}: ${after.raw.tables[NEW_TABLE]?.count} kayıt`)
+  // Sürüm 13: yeni tablolar (takım listeleri, takma adları) boş gelir; eski kayıtlardan hiçbir şey kopyalanmaz.
+  step(`yeni tablolar eklendi (${NEW_TABLES.join(', ')}) ve boş`, added.sort().join() === [...NEW_TABLES].sort().join() && NEW_TABLES.every((t) => after.raw.tables[t].count === 0), added.map((t) => `${t}: ${after.raw.tables[t]?.count} kayıt`).join(', '))
   step('dondurulmuş öneriler birebir aynı', before.tables.picks.json === after.raw.tables.picks.json, `${before.tables.picks.count} öneri`)
   step('istatistik sayfası dolu', /^%\d/.test(after.rate), after.rate)
 
   // Dışa aktarılan yedek özgün yedekle aynı mı (dışa aktarma anı dışında)
   const exportedBackup = JSON.parse(after.exported)
   // Not yokken yedeğe yeni alan yazılmaz: her alan özgün yedekle aynı olmalıdır.
-  step(`yedekte ${NEW_TABLE} alanı yok (hiç not yok)`, !(NEW_TABLE in exportedBackup))
+  step(`yedekte ${NEW_TABLES.join(', ')} alanı yok (hiç liste yok)`, NEW_TABLES.every((t) => !(t in exportedBackup)))
   const normalized = JSON.stringify({ ...exportedBackup, exportedAt: originalBackup.exportedAt })
   // Eski sürümün içe aktarması lig tablosu geçmişinde anahtar sırasını değiştirebilir (lastSeenAt): içerik, anahtarlar sıralanarak karşılaştırılır.
   const canonical = (value) => JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v))

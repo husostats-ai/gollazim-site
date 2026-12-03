@@ -13,7 +13,7 @@ export const isBackupFile = (data: unknown): data is BackupFile => {
     ['uploads', 'matches', 'results', 'picks'].every((k) => Array.isArray(d[k])) &&
     typeof d.thresholds === 'object' &&
     d.thresholds !== null &&
-    ['aiVerdicts', 'aiPrompts', 'storySelections', 'sharedPicks', 'leagueTables', 'teamAliases', 'leagueTableSnapshots', 'highlights', 'aiShares', 'streakSteps', 'matchNotes'].every((k) => d[k] === undefined || Array.isArray(d[k])) &&
+    ['aiVerdicts', 'aiPrompts', 'storySelections', 'sharedPicks', 'leagueTables', 'teamAliases', 'leagueTableSnapshots', 'highlights', 'aiShares', 'streakSteps', 'matchNotes', 'teamLists', 'teamListAliases'].every((k) => d[k] === undefined || Array.isArray(d[k])) &&
     (d.storyTexts === undefined || (typeof d.storyTexts === 'object' && d.storyTexts !== null)) &&
     (d.marketConflictLimit === undefined || typeof d.marketConflictLimit === 'number')
   )
@@ -49,4 +49,7 @@ export const assembleBackup = (content: BackupContent, now: Date): BackupFile =>
   ...(content.streakSteps && content.streakSteps.length > 0 && { streakSteps: content.streakSteps }),
   // Maç notları görselleriyle birlikte yedeğe girer (hiç not yoksa alan yazılmaz).
   ...(content.matchNotes && content.matchNotes.length > 0 && { matchNotes: content.matchNotes }),
+  // Takım listeleri ve takma adları (hiç kayıt yoksa alan yazılmaz).
+  ...(content.teamLists && content.teamLists.length > 0 && { teamLists: content.teamLists }),
+  ...(content.teamListAliases && content.teamListAliases.length > 0 && { teamListAliases: content.teamListAliases }),
 })

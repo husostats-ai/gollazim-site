@@ -4,6 +4,7 @@ import type { AiPromptBatch, AiShare, AiVerdict, Highlight, LeagueTable, LeagueT
 import { assessReliability } from '../../analysis/reliability'
 import { seedSnapshots } from '../../league/history'
 import type { MemberRecord, PublicationRecord } from '../../memberAdmin/types'
+import type { TeamList } from '../../teamLists/types'
 
 export interface SettingRow {
   key: string
@@ -30,6 +31,8 @@ export const db = new Dexie('gollazim') as Dexie & {
   streakSteps: EntityTable<StreakStep, 'id'>
   leagueTableSnapshots: EntityTable<LeagueTableSnapshot, 'id'>
   matchNotes: EntityTable<MatchNote, 'matchId'>
+  teamLists: EntityTable<TeamList, 'id'>
+  teamListAliases: EntityTable<TeamAlias, 'id'>
 }
 
 db.version(1).stores({
@@ -116,4 +119,11 @@ db.version(11)
 // dokunmaz; görseller maç kaydının dışında tutulur ki analiz için okunan maçlar büyümesin.
 db.version(12).stores({
   matchNotes: 'matchId',
+})
+
+// v13: elle yapıştırılan takım listeleri (her yapıştırma ayrı kayıt) ve onların takma adları. Yalnızca
+// admin; analize ve üye paketine girmez. Mevcut tablolara dokunmaz, yeni tablolar boş başlar.
+db.version(13).stores({
+  teamLists: 'id, type, league, pastedAt',
+  teamListAliases: 'id, league',
 })

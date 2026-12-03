@@ -21,6 +21,7 @@ import type {
   Upload,
 } from '../../types'
 import type { MemberMeta, MemberRecord, MemberSnapshot, PublicationRecord } from '../memberAdmin/types'
+import type { TeamList } from '../teamLists/types'
 
 // Uygulamanın geri kalanı sadece bu arayüzleri bilir. Supabase'e geçiş:
 // bu arayüzleri uygulayan yeni dosyalar yazıp index.ts'te değiştirmek.
@@ -136,6 +137,18 @@ export interface StreakRepo {
 }
 
 /** Maç kartlarındaki özel notlar: maç başına bir kayıt */
+/**
+ * Takım listeleri (yalnızca admin). Her yapıştırma ayrı kayıttır; yeni yapıştırma eskisini silmez
+ * (dondurmada maçtan önceki son liste gerekir). Takma adlar lig tablosununkilerden ayrıdır.
+ */
+export interface TeamListsRepo {
+  list(): Promise<TeamList[]>
+  save(list: TeamList): Promise<void>
+  listAliases(): Promise<TeamAlias[]>
+  saveAliases(aliases: TeamAlias[]): Promise<void>
+  removeAlias(id: string): Promise<void>
+}
+
 export interface MatchNotesRepo {
   /** Verilen maçlardan notu olanlar */
   listByMatchIds(matchIds: string[]): Promise<MatchNote[]>

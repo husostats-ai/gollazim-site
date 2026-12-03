@@ -2,6 +2,7 @@ import type { AiDecision, AiPromptVersion, AiProvider } from './config/ai'
 import type { CategoryId } from './config/categories'
 import type { StoryTexts } from './config/storyTexts'
 import type { ReliabilityLevel } from './services/analysis/types'
+import type { TeamList } from './services/teamLists/types'
 
 export type StatValue = number | string | null
 
@@ -458,4 +459,7 @@ export interface BackupFile {
   streakSteps?: StreakStep[]
   /** Maç kartlarındaki özel notlar (görseller dahil); eski yedeklerde ve hiç not yokken bulunmaz */
   matchNotes?: MatchNote[]
+  /** Elle yapıştırılan takım listeleri (geçmiş dahil) ve onların takma adları; yalnızca admin, eski yedeklerde ve hiç liste yokken bulunmaz */
+  teamLists?: TeamList[]
+  teamListAliases?: TeamAlias[]
 }
