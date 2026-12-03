@@ -37,7 +37,8 @@ npm run preview    # derlenmiş sürümü yerelde aç: http://localhost:4173/gol
 4. **Skor Girişi:** Maç bitince ilk yarı ve maç skorunu (isteğe bağlı korner ve kart) girip "Tamamlandı" olarak kaydedin. Öneriler o anki yüzde ve eşikle dondurulur, kazandı/kaybetti otomatik hesaplanır.
 5. **İstatistik:** Dondurulmuş öneriler üzerinden genel, kategori, güvenilirlik, günlük, haftalık ve aylık başarı. Sayfanın üstündeki **ay seçici** (“Tümü” + verisi olan aylar, listesi veriden türer) bütün kartları ve “Analiz için özet” metnini (CSV dahil) o aya göre yeniden hesaplar; ay, önerinin maç günüdür (Türkiye takvim günü, “Günlük sonuçlar” ile aynı alan). Seçim adreste durur (`#/istatistik?ay=2026-11`). Günlük görsel ve paylaşım kayıtları süzülmez. Yalnızca admin sitesindedir; üye sitesi paketteki hazır sayıları gösterdiği için ay seçicisi yoktur.
 6. **AI Analizi (isteğe bağlı):** ChatGPT, Gemini ya da Claude'a yapıştırılacak hazır prompt üretir. Karar **kategori bazındadır** ve yalnızca dört liste için alınır: 2.5 ÜST, İLK YARI 0.5 ÜST, KG VAR, 2.5 ÜST & KG VAR. Prompta yalnızca bu listelerden en az birinde ilk 15'te olan maçlar girer; her maçın altındaki “Değerlendir” satırı o maç için hangi kategorilerin sorulduğunu gösterir. Site hiçbir veriyi kendiliğinden göndermez ve API anahtarı kullanmaz: prompt'u kopyalayıp kendi uygulamanıza yapıştırır, cevabı (`#numara | KATEGORİ: KARAR ; KATEGORİ: KARAR | gerekçe | risk | SKOR: ev-deplasman`) sayfaya geri yapıştırırsınız. Cevap maçlara yalnızca numarayla bağlanır; kategori adları büyük/küçük harf ve Türkçe karakter farkına bakılmadan okunur. Cevapta olmayan kategoride o yapay zekâ “cevapsız” sayılır; sorulmayan kategoriye yazılan karar yok sayılır; okunamayan parça maç ve kategori adıyla gösterilir. Eski biçimli cevap (maç başına tek karar) reddedilir. Karar özeti her kategori için ayrı hesaplanır ve ortalama değil çoğunluktur (“3/3 aynı”, “2/3 çoğunluk”, “3 farklı”). Kategori bazlı karara geçilmeden önce kaydedilmiş kararlar silinmez: admin'de “maç geneli (eski)” olarak görünür, kategori kararına çevrilmez ve üyeye gitmez. İstatistik sayfasında kategori bazlı kararlar ile eski maç geneli kararlar iki ayrı tabloda ölçülür. “HAM VERİ” promptu aynı maç listesini ve numaraları kullanır.
-7. **Admin → VERİ YEDEĞİ:** Düzenli olarak "Veriyi dışa aktar (JSON)" ile yedek alın.
+7. **Admin → TAKIM LİSTELERİ YAPIŞTIR (isteğe bağlı):** Beş büyük lig için takım tablolarını yapıştırın; kartta yalnızca bilgi notu olarak görünür. Ayrıntı: [Takım listeleri](#takım-listeleri-yalnızca-admin).
+8. **Admin → VERİ YEDEĞİ:** Düzenli olarak "Veriyi dışa aktar (JSON)" ile yedek alın.
 
 ## Veri nerede saklanır
 
@@ -108,6 +109,28 @@ Site adresi: **https://husostats-ai.github.io/gollazim-site/**
 - Derlemede base yolu repo adıdır (`vite.config.ts` içindeki `REPO_NAME`). Repo adı değişirse orası da değişmelidir.
 - Site arama motorlarında listelenmesin diye `index.html`'de `noindex` etiketi ve `public/robots.txt` (`Disallow: /`) vardır. Not: arama motorları `robots.txt`'yi yalnızca alan adının kökünde arar; bu site bir alt dizinde yayınlandığı için asıl etkili olan `noindex` etiketidir. Bunlar gizlilik sağlamaz, yalnızca listelenmeyi önler.
 - **Yayındaki sitede veri, yereldekinden ayrıdır.** `localhost` ile `github.io` tarayıcı açısından farklı sitelerdir. Yereldeki verinizi yayındaki siteye taşımak için Admin sayfasından JSON olarak dışa aktarıp yayındaki sitede içe aktarın.
+
+## Takım listeleri (yalnızca admin)
+
+Üçüncü taraf istatistik sitesinden elle kopyalanan takım tabloları. **Yalnızca admin kartında bilgi notudur:** analize, yüzdeye, eşiğe, yıldıza, sıralamaya, istatistiğe, AI prompt'una, Story/paylaşım metinlerine, üye paketine ve üye sitesine girmez (testlerle kilitli: `src/services/teamLists/isolation.test.ts`, `leak.test.ts`, `recordFields.test.ts`, üye derleme çıktısı denetimi).
+
+- **Yapıştırma:** Admin → GÜNLÜK → TAKIM LİSTELERİ YAPIŞTIR. Tür ve lig (yalnızca beş büyük lig) seçilir, kaynak adı serbest metindir. Ligin tamamını içeren üç tablo okunur: *Kalesini gole kapattığı maç* (gol yememe: Takım, O, sayı, %), *2.5 ÜST biten maç* (Takım, O, sayı, %) ve *Maç başı şut* (Takımlar sekmesi: Takım, O, Şutlar, Goller; Şutlar = Ev + Dep denetlenir). 2.5 ALT ayrı liste değildir: O − 2.5 ÜST. Ev/Deplasman sütunları okunur ama saklanmaz ve gösterilmez.
+- **Ayrıştırıcı:** düz tablo kopyası (sekme / 2+ boşluk), sohbet/markdown kopyası (`[Ad](bağlantı)`, ad tekrarı, "Ad LogoAd") ve tek boşluklu kopya. Başlık satırındaki sözcüklere bakılmaz. Bozuk satır atlanır; satır numarası, ham metin ve nedeniyle hem önizlemede hem kayıtlı listede görünür.
+- **Eşleşme:** lig + takım adı, lig tablosuyla aynı kural (takma ad, tam eşleşme, tek anlamlı normalize eşleşme; FC/AFC farkı tolere edilir). Takma adlar lig tablosununkilerden ayrı tabloda tutulur. Eşleşmeyen satırlar iki nedenle listelenir: "takım adı bulunamadı" ve "birden çok aday var (belirsiz)".
+- **Geçmiş:** her yapıştırma ayrı kayıttır, yenisi eskisini silmez. Kart ve dondurma **maçın başlama anından önce yapıştırılmış son** listeyi kullanır; liste 14 günden eskiyse notta "güncel olmayabilir" yazar.
+- **Kart notları** (yalnızca beş büyük lig; 2.5 ÜST, KG VAR, 2.5 ÜST & KG VAR, İY 0.5 ÜST kartları; sabit eşikler, O ≥ 8):
+
+  | Bilgi | KG VAR | 2.5 ÜST, 2.5 ÜST & KG VAR | İY 0.5 ÜST |
+  |---|---|---|---|
+  | Kalesini gole kapattığı maç ≥ %50 | Çelişki | Çelişki | nötr |
+  | 2.5 ÜST ≤ %40 (2.5 ALT gösterilir) | — | Çelişki | nötr |
+  | 2.5 ÜST ≥ %60 | — | Aynı yönde | nötr |
+  | Maç başı şut (Şutlar ÷ O) | nötr | nötr | nötr |
+
+  Çelişki amber renk, ⚠ ve "Çelişki:" metniyle; "Aynı yönde" nötr mavi-gri (yeşil yok). Ham sayı önce ("7/13"), yüzde parantezde; her notun altında "bilgi notu, tahmin değildir". Kartta en çok 3 satır açık (çelişki, aynı yönde, şut sırasıyla), kalanı "+N not daha".
+- **Dondurma:** skor "tamamlandı" kaydedilirken bu dört kategorinin önerisine yalnızca ölçüm için `teamListsAtFreeze` (maçtan önceki listeler ve takımların ham değerleri), `teamNotesAtFreeze` (kartta çıkan notlar) ve `teamNoteConflict` yazılır. Maçın saati bilinmiyorsa ya da maçtan önce liste yoksa yazılmaz. Eski kayıtlara dokunulmaz.
+- **Yedek:** `teamLists` ve `teamListAliases` JSON yedeğine isteğe bağlı alan olarak girer (yedek biçim sürümü 1); listesiz eski yedekler aynen açılır. Veritabanı sürümü 13.
+- **Yayın:** yalnızca admin değişikliğidir, paket biçimi değişmez. [Yayın sırası](#yayın-sırası) 1 → 2 → 3 yeterlidir; 2. adım üye sitesinin içeriğini değiştirmez, yalnızca Admin "Yayınla" ekranındaki sürüm uyarısını kaldırır. Paket yayını gerekmez.
 
 ## Yayın sırası
 
