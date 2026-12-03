@@ -6,8 +6,10 @@ import { isRateType, type RateRow, type ShotsRow, type SkippedLine, type TeamLis
 //
 // Kabul edilen biçimler:
 // - Düz tablo kopyası: sütunlar sekme ya da 2+ boşlukla ayrılır.
-// - Sohbet / markdown kopyası: takım adı "[Ad](https://…)" bağlantısı olarak, bazen ikinci kez düz metin
-//   olarak; şut tablosunda "Ad LogoAd" (logo resminin alt metni) tekrarı.
+// - Sohbet / markdown kopyası ve gerçek sayfa kopyası: takım adı "[Ad](https://…)" bağlantısı olarak, bazen
+//   ikinci kez düz metin olarak; resmin alt metni adın sonunda ya da arasında ("Ad Badge", "Ad LogoAd").
+// Başlık satırı Türkçe ya da İngilizce olabilir (Takım/Team, O/MP, GYM%/CS%, 2.5 Üst/Over 2.5, Şutlar/Shots…);
+// tanınır ve atlanır ama tür tahmini için kullanılmaz: sütunlar seçilen türe göre sırayla okunur.
 // Satır biçimi: [sıra] takım [takım tekrarı] sayılar…
 // - Oran listesi: O, sayı, yüzde (ev/deplasman yüzdeleri okunur ama saklanmaz)
 // - Şut: O, Şutlar, Goller (ev/deplasman varsa Ev + Dep = Şutlar denetlenir, saklanmaz)
@@ -28,15 +30,57 @@ const MAX_TEXT = 140
 const isNumber = (cell: string): boolean => NUMBER.test(cell)
 const toNumber = (cell: string): number => Number(cell.replace('%', '').replace(',', '.'))
 
-/** "Brighton & Hove Albion LogoBrighton & Hove Albion" -> "Brighton & Hove Albion" */
+/**
+ * Takım adının yanına yapışan resim alt metni sözcükleri (sayfa diline/sürümüne göre değişir).
+ * Yeni bir ek görülürse buraya küçük harfle eklenir.
+ */
+export const IMAGE_ALT_WORDS = ['logo', 'badge', 'crest', 'emblem', 'rozet', 'amblem', 'arma', 'logosu', 'wappen', 'escudo', 'stemma', 'blason']
+
+/** İki ad aynı takım mı: normalize hâlleri eşit ya da biri diğerinin sözcük sınırında ön eki */
+export function sameTeamName(a: string, b: string): boolean {
+  const [x, y] = [normalizeTeam(a), normalizeTeam(b)]
+  if (x === '' || y === '') return false
+  return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `)
+}
+const longer = (a: string, b: string) => (normalizeTeam(b).length > normalizeTeam(a).length ? b : a)
+
+/**
+ * "Brighton & Hove Albion LogoBrighton & Hove Albion" -> "Brighton & Hove Albion",
+ * "Arsenal FC Badge" -> "Arsenal FC". Ek sözcük yalnızca ayrı bir sözcükse ya da ardından büyük harfle yeni
+ * ad başlıyorsa ("LogoArsenal") ve iki yanı aynı takımı gösteriyorsa (ya da bir yanı boşsa) silinir.
+ */
 export function cleanTeamName(cell: string): string {
   const text = cell.replace(LINK, '$1').replace(URL, '').replace(/\s+/g, ' ').trim()
-  const logo = /^(.*?)\s*Logo\s*(.*)$/.exec(text)
-  if (logo) {
-    const [, before, after] = logo
-    if (after === '' || normalizeTeam(before) === normalizeTeam(after)) return (before || after).trim()
+  const words = text.split(' ')
+  for (let i = 0; i < words.length; i++) {
+    const lower = words[i].toLocaleLowerCase('tr')
+    const alt = IMAGE_ALT_WORDS.find((w) => lower.startsWith(w) && (lower.length === w.length || /\p{Lu}/u.test(words[i][w.length])))
+    if (!alt) continue
+    const before = words.slice(0, i).join(' ')
+    const after = [words[i].slice(alt.length), ...words.slice(i + 1)].join(' ').trim()
+    if (before === '' && after === '') continue
+    if (after === '') return before
+    if (before === '') return after
+    if (sameTeamName(before, after)) return longer(before, after)
   }
   return text
+}
+
+/** Başlık satırı sözcükleri (Türkçe ve İngilizce); küçük harf, sondaki % atılarak karşılaştırılır */
+const HEADER_WORDS = new Set(
+  (
+    '# sıra rank pos takım takimlar takımlar team teams club kulüp oyuncu player o mp gp p played maç ' +
+    'clean sheets sheet cs gol yememeden gym kalesini kapattığı over under üst ust alt 2.5 kg var btts both teams to score ' +
+    'şutlar sutlar şut shots shot goller goals gol ev sahibi home deplasman dep away toplam total % ratio oran'
+  ).split(' '),
+)
+const HEADER_STOP = new Set(['#', '%', '2.5', 'o', 'p'])
+
+/** Yalnızca başlık sözcüklerinden oluşan satır (en az bir anlamlı başlık sözcüğüyle) */
+export function isHeaderLine(line: string): boolean {
+  const tokens = line.replace(LINK, '$1').toLocaleLowerCase('tr').split(/\s+/).filter(Boolean)
+  const words = tokens.map((t) => (t.length > 1 ? t.replace(/%$/, '') : t))
+  return words.length > 0 && words.every((w) => HEADER_WORDS.has(w)) && words.some((w) => !HEADER_STOP.has(w))
 }
 
 /** Satırı hücrelere böler: önce sekme / 2+ boşluk; tek hücre kalırsa (tek boşluklu kopya) sözcüklere */
@@ -69,7 +113,13 @@ function readLine(line: string): LineResult {
   const numbers = cells.slice(i)
   if (numbers.length === 0) return { kind: 'header' }
   if (numbers.some((c) => !isNumber(c))) return { kind: 'error', message: 'sayı sütunları arasında metin var' }
-  const distinct = [...new Map(names.map(cleanTeamName).filter(Boolean).map((n) => [normalizeTeam(n), n])).values()]
+  // Aynı takımın iki yazımı (düz metin + bağlantı, ek sözcüklü/eksiz, FC'li/FC'siz) tek ad sayılır.
+  const distinct: string[] = []
+  for (const name of names.map(cleanTeamName).filter(Boolean)) {
+    const at = distinct.findIndex((d) => sameTeamName(d, name))
+    if (at === -1) distinct.push(name)
+    else distinct[at] = longer(distinct[at], name)
+  }
   if (distinct.length === 0) return { kind: 'error', message: 'takım adı yok' }
   if (distinct.length > 1) return { kind: 'error', message: `birden çok ad: ${distinct.join(' / ')}` }
   return { kind: 'row', team: distinct[0], numbers }
@@ -109,6 +159,11 @@ export function parseTeamList(text: string, type: TeamListType): ParsedTeamList 
     const line = raw.trim()
     if (line === '') return
     const at = { line: index + 1, text: line.length > MAX_TEXT ? `${line.slice(0, MAX_TEXT)}…` : line }
+    // Tanınan başlık satırı (Türkçe/İngilizce) her yerde sessizce geçilir; ilki raporlanır.
+    if (isHeaderLine(line)) {
+      if (headerLine === null) headerLine = index + 1
+      return
+    }
     const read = readLine(line)
     if (read.kind === 'header') {
       // Veri satırlarından önceki ilk sayısız satır başlıktır; sonrakiler hata.
