@@ -64,3 +64,28 @@ export const teamListId = (type: TeamListType, league: string, pastedAt: string)
 export const RATIO_ROW_LIMIT = 15
 /** Şut listesi bu kadar günden eskiyse notun yanında "güncel olmayabilir" yazar */
 export const TEAM_LIST_STALE_DAYS = 14
+
+/** Dondurulan öneride bir not: listedeki takım adı ve değerler, işaret ve listenin yapıştırılma anı */
+export interface FrozenTeamNote {
+  type: TeamListType
+  side: 'home' | 'away'
+  team: string
+  listPastedAt: string
+  signal: 'conflict' | 'support' | 'neutral'
+  hits?: number
+  total?: number
+  percent?: number
+  perGame?: number
+  played?: number
+  stale?: boolean
+}
+
+/** Dondurulan öneriye yazılan takım listesi alanları (yalnızca admin; ölçüm için) */
+export interface FrozenTeamListsFields {
+  /** Maçtan önce yapıştırılmış, bu maç için kullanılabilen listeler (kapsam) */
+  teamListsAtFreeze: { type: TeamListType; pastedAt: string }[]
+  /** Kartta çıkan notlar; liste vardı ama takım yoktuysa [] */
+  teamNotesAtFreeze: FrozenTeamNote[]
+  /** En az bir çelişki notu var mı */
+  teamNoteConflict: boolean
+}

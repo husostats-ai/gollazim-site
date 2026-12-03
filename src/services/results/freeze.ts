@@ -3,6 +3,7 @@ import type { Match, MatchResult, Pick, Thresholds } from '../../types'
 import { analyzeDay } from '../analysis/engine'
 import { estimateSampleSize } from '../analysis/reliability'
 import type { MarketInfo } from '../analysis/market'
+import type { FrozenTeamListsFields } from '../teamLists/types'
 import { evaluatePick } from './evaluator'
 
 interface FreezeInput {
@@ -26,6 +27,8 @@ export interface FreezeRecord {
   appCommit: string
   /** Maçın verisini getiren CSV'nin yüklenme anı (ISO); bilinmiyorsa null */
   statsUploadedAt: string | null
+  /** Kategori için takım listesi alanları; null ya da verilmezse alanlar yazılmaz */
+  teamLists?: (categoryId: Pick['categoryId']) => FrozenTeamListsFields | null
 }
 
 /** Öneriye yazılan piyasa alanları; oran yoksa null ya da 0 değil, açıkça 'none' */
@@ -88,6 +91,7 @@ export function buildPicksForResult({
         rankAtFreeze: predictions.indexOf(prediction) + 1,
         appCommit: record.appCommit,
         ...(record.statsUploadedAt !== null && { statsUploadedAt: record.statsUploadedAt }),
+        ...record.teamLists?.(category.id),
       }),
     })
   }

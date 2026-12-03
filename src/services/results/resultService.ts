@@ -1,6 +1,7 @@
 import type { MatchResult, MatchStatus, Pick } from '../../types'
-import { aiRepo, matchesRepo, picksRepo, resultsRepo, settingsRepo, uploadsRepo } from '../data'
+import { aiRepo, matchesRepo, picksRepo, resultsRepo, settingsRepo, teamListsRepo, uploadsRepo } from '../data'
 import { snapshotToSave } from '../analysis/scoreForecast'
+import { frozenTeamNotes } from '../teamLists/freeze'
 import { buildPicksForResult } from './freeze'
 import { parseScores, type ScoreDraft } from './validation'
 
@@ -23,16 +24,23 @@ export async function saveResult(matchId: string, draft: ScoreDraft, status: Mat
 
   const now = new Date().toISOString()
   const result: MatchResult = { matchId, status, ...parsed.scores, updatedAt: now }
-  const [dayMatches, thresholds, existing, marketConflictLimit, uploads] = await Promise.all([
+  const [dayMatches, thresholds, existing, marketConflictLimit, uploads, teamLists, teamListAliases] = await Promise.all([
     matchesRepo.listByDate(match.date),
     settingsRepo.getThresholds(),
     picksRepo.listByMatch(matchId),
     settingsRepo.getMarketConflictLimit(),
     uploadsRepo.list(),
+    teamListsRepo.list(),
+    teamListsRepo.listAliases(),
   ])
   // Ölçüm kaydı (davranışı etkilemez). Elle düzenlenmiş maçın değerleri CSV'den gelmediği için yükleme anı yazılmaz.
   const statsUploadedAt = match.edited ? null : (uploads.find((u) => u.id === match.uploadId)?.uploadedAt ?? null)
-  const record = { appCommit: __APP_COMMIT__, statsUploadedAt }
+  // Takım notları: maçtan önce yapıştırılmış son listelerden, kartla aynı kural (yalnızca admin ölçümü).
+  const record = {
+    appCommit: __APP_COMMIT__,
+    statsUploadedAt,
+    teamLists: (categoryId: Pick['categoryId']) => frozenTeamNotes(categoryId, match, dayMatches, teamLists, teamListAliases, new Date(now)),
+  }
   const picks = buildPicksForResult({ match, dayMatches, thresholds, result, existing, now, marketConflictLimit, record })
 
   await resultsRepo.save(result)

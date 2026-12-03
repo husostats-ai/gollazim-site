@@ -1,13 +1,13 @@
 import type { CategoryId } from '../../config/categories'
 import type { Match, TeamAlias } from '../../types'
 import { listCutoff, matchListing, type MatchListing } from './matching'
-import { isRatioType, TEAM_LIST_STALE_DAYS, TEAM_LIST_TYPES, type RatioRow, type ShotsRow, type TeamList, type TeamListType } from './types'
+import { isRatioType, TEAM_LIST_STALE_DAYS, TEAM_LIST_TYPES, type RatioRow, type ShotsRow, type FrozenTeamNote, type TeamList, type TeamListType } from './types'
 
 // Admin kartındaki "Takım notları": yalnızca olgu (sayı, yüzde, maç sayısı). Bahis ya da tavsiye dili
 // kullanılmaz; çelişki işareti renk, simge ve metinle birlikte verilir (renk tek başına anlam taşımaz).
 
 /** conflict: öneriyle ters yönde bilgi. support: aynı yönde bilgi (nötr gösterilir). neutral: yalnızca bilgi. */
-export type NoteSignal = 'conflict' | 'support' | 'neutral'
+export type NoteSignal = FrozenTeamNote['signal']
 
 /** Notların çıktığı kartlar (yalnızca beş büyük lig maçlarında) */
 export const TEAM_NOTE_CATEGORIES: readonly CategoryId[] = ['over25', 'btts', 'over25btts', 'ht05']

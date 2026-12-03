@@ -2,7 +2,7 @@ import type { AiDecision, AiPromptVersion, AiProvider } from './config/ai'
 import type { CategoryId } from './config/categories'
 import type { StoryTexts } from './config/storyTexts'
 import type { ReliabilityLevel } from './services/analysis/types'
-import type { TeamList } from './services/teamLists/types'
+import type { FrozenTeamListsFields, TeamList } from './services/teamLists/types'
 
 export type StatValue = number | string | null
 
@@ -144,6 +144,14 @@ export interface Pick {
   appCommit?: string
   /** Maçın verisini (yüzdeler, oranlar) getiren CSV'nin yüklenme anı: ISO, UTC ("Z"); Europe/Istanbul'a gösterirken çevrilir */
   statsUploadedAt?: string
+  /**
+   * Takım listeleri (yalnızca beş büyük lig; 2.5 ÜST, KG VAR, 2.5 ÜST & KG VAR, İY 0.5 ÜST): maçtan önce
+   * yapıştırılmış listeler (kapsam), kartta çıkan notların ham kaydı ve çelişki işareti. Liste yoksa,
+   * maçın saati bilinmiyorsa ya da bu özellikten önce dondurulduysa alanlar yoktur. Yalnızca admin ölçümü.
+   */
+  teamListsAtFreeze?: FrozenTeamListsFields['teamListsAtFreeze']
+  teamNotesAtFreeze?: FrozenTeamListsFields['teamNotesAtFreeze']
+  teamNoteConflict?: boolean
 }
 
 /**

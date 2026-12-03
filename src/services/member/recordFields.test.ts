@@ -53,6 +53,41 @@ describe('dondurulan önerinin ölçüm kayıt alanları yalnızca admin verisin
   })
 })
 
+// Takım listeleri (dondurulan öneri): yalnızca admin ölçümü. Üye paketine, istatistiğe, görsellere,
+// Story'ye ve AI prompt'una girmez.
+const TEAM_CANARY = 'Kanarya Takımı FC'
+const TEAM_LIST_KEYS = ['teamListsAtFreeze', 'teamNotesAtFreeze', 'teamNoteConflict'] as const
+const withTeamNotes = (picks: Pick[]): Pick[] =>
+  picks.map((p) => ({
+    ...p,
+    teamListsAtFreeze: [{ type: 'cleanSheet', pastedAt: '2026-10-04T04:04:04.000Z' }],
+    teamNotesAtFreeze: [{ type: 'cleanSheet', side: 'home', team: TEAM_CANARY, listPastedAt: '2026-10-04T04:04:04.000Z', signal: 'conflict', hits: 7, total: 13, percent: 54 }],
+    teamNoteConflict: true,
+  }))
+
+describe('dondurulan önerinin takım listesi alanları yalnızca admin verisinde kalır', () => {
+  it('üye paketi alanlarla ve alanlarsız birebir aynı; ad ve değerler geçmez', () => {
+    const plain = buildMemberPayload(memberInput())
+    const recorded = buildMemberPayload(memberInput({ picks: withTeamNotes(PICKS) }))
+    expect(recorded).toEqual(plain)
+    const text = JSON.stringify(recorded)
+    for (const value of [...TEAM_LIST_KEYS, TEAM_CANARY, 'cleanSheet', '2026-10-04T04:04:04']) expect(text, value).not.toContain(value)
+  })
+
+  it('istatistik ve yıldız istatistiği alanlardan etkilenmez', () => {
+    expect(buildStats(withTeamNotes(PICKS))).toEqual(buildStats(PICKS))
+    expect(buildStarStats(withTeamNotes(PICKS))).toEqual(buildStarStats(PICKS))
+  })
+
+  it('görsel, Story, AI, istatistik, analiz ve üye kodu alanları okumaz; yazanlar yalnızca kayıt noktaları', () => {
+    for (const dir of ['src/services/image', 'src/services/story', 'src/services/ai', 'src/services/stats', 'src/services/member', 'src/member', 'src/services/highlights', 'src/services/streak', 'src/services/analysis']) {
+      for (const [file, text] of sources(dir)) for (const key of TEAM_LIST_KEYS) expect(text.includes(key), `${file}: ${key}`).toBe(false)
+    }
+    const writers = sources('src').filter(([, text]) => TEAM_LIST_KEYS.some((k) => text.includes(k))).map(([file]) => file).sort()
+    expect(writers).toEqual(['src/services/referans/canonical.ts', 'src/services/teamLists/freeze.ts', 'src/services/teamLists/types.ts', 'src/types.ts'])
+  })
+})
+
 // Oran geçmişi (maç) ve prompt türü (AI cevabı): yalnızca admin verisi; analize, istatistiğe, üye paketine,
 // görsellere ve AI prompt'una girmez.
 const ODDS_CANARY = 7.77
