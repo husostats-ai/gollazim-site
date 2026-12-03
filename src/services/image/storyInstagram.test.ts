@@ -560,12 +560,21 @@ describe('açıklama metni üretimi', () => {
     expect(text).not.toContain('#')
   })
 
-  it('boş ayarın satırı yazılmaz; uyarı boşsa varsayılan not kullanılır; varsayılanda hashtag yoktur', () => {
+  it('boş ayarın satırı yazılmaz; uyarı boşsa varsayılan not ve 18+ kullanılır; varsayılanda hashtag yoktur', () => {
     const bare = build('instagram', { telegram: '', instagram: '', disclaimer: '', hashtags: '' })
     expect(bare).not.toContain('Telegram')
-    expect(bare).toContain(STORY_NOTE)
-    expect(bare.endsWith(STORY_NOTE)).toBe(true)
+    expect(bare.endsWith(`${STORY_NOTE} ${AGE_NOTE}`)).toBe(true)
     expect(build('instagram', DEFAULT_STORY_TEXTS)).not.toContain('#')
+  })
+
+  it('altyazıda 18+ görsellerdeki kuralla yazılır: boş uyarıda yedek not + 18+, ek uyarıya 18+ eklenir, tekrar edilmez', () => {
+    for (const target of ['instagram', 'telegram'] as const) {
+      const bare = build(target, { telegram: '', instagram: '', disclaimer: '   ', hashtags: '' })
+      expect(bare, target).toContain(`${STORY_NOTE} ${AGE_NOTE}`)
+      expect(build(target, { ...DEFAULT_STORY_TEXTS, disclaimer: 'Ek uyarı.' }), target).toContain(`Ek uyarı. ${AGE_NOTE}`)
+      // Varsayılan uyarıda 18+ zaten var
+      expect(build(target, DEFAULT_STORY_TEXTS).match(/18\+/g), target).toHaveLength(1)
+    }
   })
 
   it('varsayılan şablonda bahis dili yoktur', () => {
