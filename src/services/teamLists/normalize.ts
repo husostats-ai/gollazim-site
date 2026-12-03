@@ -6,19 +6,21 @@ import { isRateType, teamListId, TEAM_LIST_TYPES, type RateRow, type ShotsRow, t
 
 const isInt = (v: unknown, min: number): v is number => Number.isInteger(v) && (v as number) >= min
 const isTeam = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
+/** Alt metin adı yalnızca geçerliyse taşınır (eski kayıtlarda yoktur) */
+const altOf = (v: unknown): { altTeam?: string } => (isTeam(v) ? { altTeam: v } : {})
 
 function rateRow(raw: unknown): RateRow | null {
   if (typeof raw !== 'object' || raw === null) return null
   const r = raw as Partial<RateRow>
   if (!isTeam(r.team) || !isInt(r.played, 1) || !isInt(r.hits, 0) || r.hits > r.played || !isInt(r.percent, 0) || r.percent > 100) return null
-  return { team: r.team, played: r.played, hits: r.hits, percent: r.percent }
+  return { team: r.team, ...altOf(r.altTeam), played: r.played, hits: r.hits, percent: r.percent }
 }
 
 function shotsRow(raw: unknown): ShotsRow | null {
   if (typeof raw !== 'object' || raw === null) return null
   const r = raw as Partial<ShotsRow>
   if (!isTeam(r.team) || !isInt(r.played, 1) || !isInt(r.shots, 0) || !isInt(r.goals, 0)) return null
-  return { team: r.team, played: r.played, shots: r.shots, goals: r.goals }
+  return { team: r.team, ...altOf(r.altTeam), played: r.played, shots: r.shots, goals: r.goals }
 }
 
 function skippedLines(raw: unknown): SkippedLine[] {

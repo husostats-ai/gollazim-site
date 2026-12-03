@@ -15,8 +15,14 @@ export const TEAM_LIST_TYPES: readonly TeamListType[] = ['cleanSheet', 'over25',
 export const isRateType = (type: TeamListType): type is RateListType => type !== 'shots'
 
 /** Oran listesi satırı: "Takım | O | sayı | % | Ev % | Dep %" (ev/dep yüzdeleri saklanmaz) */
-export interface RateRow {
+/** Kaynakta görünen takım adı (bağlantı metni) ve varsa resim alt metnindeki farklı yazım (uzun resmî ad) */
+interface RowNames {
   team: string
+  /** Resim alt metni ("… Badge") görünen addan farklıysa; eşleştirmede görünen ad eşleşmezse denenir */
+  altTeam?: string
+}
+
+export interface RateRow extends RowNames {
   /** O: oynanan maç */
   played: number
   /** Koşulun görüldüğü maç sayısı */
@@ -26,8 +32,7 @@ export interface RateRow {
 }
 
 /** Şut satırı: "Takım | O | Şutlar | Goller | Ev | Dep" (ev/dep sütunları saklanmaz) */
-export interface ShotsRow {
-  team: string
+export interface ShotsRow extends RowNames {
   played: number
   /** Toplam şut (ev + deplasman) */
   shots: number

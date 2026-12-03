@@ -44,12 +44,23 @@ export function sameTeamName(a: string, b: string): boolean {
 }
 const longer = (a: string, b: string) => (normalizeTeam(b).length > normalizeTeam(a).length ? b : a)
 
+/** Ad hücresinin okunuşu: resim alt metni (ek sözcükten önce) ve görünen ad (sonra ya da ek yoksa tamamı) */
+export interface TeamCell {
+  /** Ek sözcük ("Badge", "Logo" …) bulundu mu */
+  marked: boolean
+  /** Ek sözcükten önceki yazım (resim alt metni); yoksa null */
+  alt: string | null
+  /** Görünen ad (bağlantı metni); yoksa null */
+  visible: string | null
+}
+
 /**
- * "Brighton & Hove Albion LogoBrighton & Hove Albion" -> "Brighton & Hove Albion",
- * "Arsenal FC Badge" -> "Arsenal FC". Ek sözcük yalnızca ayrı bir sözcükse ya da ardından büyük harfle yeni
- * ad başlıyorsa ("LogoArsenal") ve iki yanı aynı takımı gösteriyorsa (ya da bir yanı boşsa) silinir.
+ * "Real Racing Club de Santander Badge Racing Santander" -> alt "Real Racing Club de Santander",
+ * görünen "Racing Santander"; "Arsenal FC Badge" -> yalnızca alt; "LogoArsenal" -> yalnızca görünen.
+ * Ek sözcük yalnızca ayrı bir sözcükse ya da ardından büyük harfle yeni ad başlıyorsa ("LogoArsenal") sayılır;
+ * ad içindeki benzer harf dizilerine ("Crestwood", "Armavir") dokunulmaz.
  */
-export function cleanTeamName(cell: string): string {
+export function readTeamCell(cell: string): TeamCell {
   const text = cell.replace(LINK, '$1').replace(URL, '').replace(/\s+/g, ' ').trim()
   const words = text.split(' ')
   for (let i = 0; i < words.length; i++) {
@@ -59,11 +70,54 @@ export function cleanTeamName(cell: string): string {
     const before = words.slice(0, i).join(' ')
     const after = [words[i].slice(alt.length), ...words.slice(i + 1)].join(' ').trim()
     if (before === '' && after === '') continue
-    if (after === '') return before
-    if (before === '') return after
-    if (sameTeamName(before, after)) return longer(before, after)
+    return { marked: true, alt: before || null, visible: after || null }
   }
-  return text
+  return { marked: false, alt: null, visible: text || null }
+}
+
+/** Hücredeki tek takım adı: görünen ad; iki yazım normalize hâlde aynıysa uzun olanı */
+export function cleanTeamName(cell: string): string {
+  const { alt, visible } = readTeamCell(cell)
+  if (alt && visible) return normalizeTeam(alt) === normalizeTeam(visible) ? longer(alt, visible) : visible
+  return visible ?? alt ?? ''
+}
+
+/** Aynı takımın yazımlarını birleştirir (uzun yazım kalır) */
+function distinctNames(names: string[]): string[] {
+  const out: string[] = []
+  for (const name of names) {
+    if (name === '') continue
+    const at = out.findIndex((d) => sameTeamName(d, name))
+    if (at === -1) out.push(name)
+    else out[at] = longer(out[at], name)
+  }
+  return out
+}
+
+type NameResult = { team: string; altTeam?: string } | { error: string }
+
+/**
+ * Satırın ad hücrelerinden takım: görünen ad + (farklıysa) resim alt metni. Ek sözcüklü hücrede iki yazım
+ * tek takımdır; "birden çok ad" yalnızca ek sözcük olmadan iki farklı ad (ya da iki farklı görünen ad) varsa.
+ */
+function teamOf(cells: string[]): NameResult {
+  const read = cells.map(readTeamCell)
+  const visibles = distinctNames(read.map((c) => c.visible ?? ''))
+  const alts = distinctNames(read.map((c) => c.alt ?? ''))
+  if (visibles.length > 1) return { error: `birden çok ad: ${visibles.join(' / ')}` }
+  if (visibles.length === 0) {
+    if (alts.length === 0) return { error: 'takım adı yok' }
+    if (alts.length > 1) return { error: `birden çok ad: ${alts.join(' / ')}` }
+    return { team: alts[0] }
+  }
+  const visible = visibles[0]
+  // Alt metin görünen adla normalize hâlde aynıysa tek yazım (uzunu kalır); farklıysa (ön ek olsa bile:
+  // "Real Betis Balompié" / "Real Betis") görünen ad takım, alt metin ikinci yazım olarak saklanır.
+  const same = (a: string) => normalizeTeam(a) === normalizeTeam(visible)
+  const others = alts.filter((a) => !same(a))
+  const team = alts.filter(same).reduce(longer, visible)
+  if (others.length > 1) return { error: `birden çok ad: ${[visible, ...others].join(' / ')}` }
+  return others.length === 1 ? { team, altTeam: others[0] } : { team }
 }
 
 /** Başlık satırı sözcükleri (Türkçe ve İngilizce); küçük harf, sondaki % atılarak karşılaştırılır */
@@ -101,7 +155,8 @@ function cellsOf(line: string): string[] {
   return [...words.slice(0, start), ...(deduped ? [deduped] : []), ...words.slice(end)]
 }
 
-type LineResult = { kind: 'row'; team: string; numbers: string[] } | { kind: 'header' } | { kind: 'error'; message: string }
+type Names = { team: string; altTeam?: string }
+type LineResult = ({ kind: 'row'; numbers: string[] } & Names) | { kind: 'header' } | { kind: 'error'; message: string }
 
 function readLine(line: string): LineResult {
   const cells = cellsOf(line)
@@ -113,21 +168,15 @@ function readLine(line: string): LineResult {
   const numbers = cells.slice(i)
   if (numbers.length === 0) return { kind: 'header' }
   if (numbers.some((c) => !isNumber(c))) return { kind: 'error', message: 'sayı sütunları arasında metin var' }
-  // Aynı takımın iki yazımı (düz metin + bağlantı, ek sözcüklü/eksiz, FC'li/FC'siz) tek ad sayılır.
-  const distinct: string[] = []
-  for (const name of names.map(cleanTeamName).filter(Boolean)) {
-    const at = distinct.findIndex((d) => sameTeamName(d, name))
-    if (at === -1) distinct.push(name)
-    else distinct[at] = longer(distinct[at], name)
-  }
-  if (distinct.length === 0) return { kind: 'error', message: 'takım adı yok' }
-  if (distinct.length > 1) return { kind: 'error', message: `birden çok ad: ${distinct.join(' / ')}` }
-  return { kind: 'row', team: distinct[0], numbers }
+  // Aynı takımın iki yazımı (düz metin + bağlantı, alt metin + görünen ad, FC'li/FC'siz) tek takımdır.
+  const named = teamOf(names)
+  if ('error' in named) return { kind: 'error', message: named.error }
+  return { kind: 'row', ...named, numbers }
 }
 
 const isInt = (n: number, min: number) => Number.isInteger(n) && n >= min
 
-function rateRow(team: string, numbers: string[]): RateRow | string {
+function rateRow(names: Names, numbers: string[]): RateRow | string {
   if (numbers.length < 3) return 'O, sayı ve yüzde sütunları eksik'
   const [o, n, p] = numbers
   if (o.endsWith('%') || n.endsWith('%')) return 'O ya da sayı sütunu yüzde; tür yanlış seçilmiş olabilir'
@@ -136,10 +185,10 @@ function rateRow(team: string, numbers: string[]): RateRow | string {
   if (!isInt(hits, 0) || hits > played) return `sayı geçersiz: ${n} / ${o}`
   if (!isInt(percent, 0) || percent > 100) return `yüzde geçersiz: ${p}; tür yanlış seçilmiş olabilir`
   if (Math.abs(Math.round((hits / played) * 100) - percent) > 1) return `yüzde tutmuyor: ${hits}/${played} ≠ %${percent}`
-  return { team, played, hits, percent }
+  return { ...names, played, hits, percent }
 }
 
-function shotsRow(team: string, numbers: string[]): ShotsRow | string {
+function shotsRow(names: Names, numbers: string[]): ShotsRow | string {
   if (numbers.length < 3) return 'O, Şutlar ve Goller sütunları eksik'
   if (numbers.some((c) => c.endsWith('%'))) return 'yüzde sütunu var; tür yanlış seçilmiş olabilir'
   const values = numbers.map(toNumber)
@@ -147,7 +196,7 @@ function shotsRow(team: string, numbers: string[]): ShotsRow | string {
   if (!isInt(played, 1)) return `O geçersiz: ${numbers[0]}`
   if (!isInt(shots, 0) || !isInt(goals, 0)) return 'şut ya da gol geçersiz'
   if (values.length >= 5 && values[3] + values[4] !== shots) return `Ev + Deplasman (${values[3]} + ${values[4]}) Şutlar (${shots}) ile tutmuyor`
-  return { team, played, shots, goals }
+  return { ...names, played, shots, goals }
 }
 
 export function parseTeamList(text: string, type: TeamListType): ParsedTeamList {
@@ -172,7 +221,8 @@ export function parseTeamList(text: string, type: TeamListType): ParsedTeamList 
       return
     }
     if (read.kind === 'error') return void skipped.push({ ...at, message: read.message })
-    const row = isRateType(type) ? rateRow(read.team, read.numbers) : shotsRow(read.team, read.numbers)
+    const names: Names = read.altTeam ? { team: read.team, altTeam: read.altTeam } : { team: read.team }
+    const row = isRateType(type) ? rateRow(names, read.numbers) : shotsRow(names, read.numbers)
     if (typeof row === 'string') return void skipped.push({ ...at, message: row })
     const key = normalizeTeam(row.team)
     if (seen.has(key)) return void skipped.push({ ...at, message: 'aynı takım ikinci kez' })

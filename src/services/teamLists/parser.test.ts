@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeMatch } from '../analysis/testUtils'
+import { BIG3_NAMES } from './__fixtures__/big3Names'
 import { CLEAN_SHEET_PL, CLEAN_SHEET_PL_EN_20, CLEAN_SHEET_PL_EN_REAL, OVER25_PL, PL_CSV_TEAMS, SHOTS_PL } from './__fixtures__/premierLeague'
 import { matchListing, rowMatches } from './matching'
 import { noteLine, teamNotes } from './notes'
@@ -260,8 +261,13 @@ describe('ad temizliği ve aynı takım kuralı', () => {
     expect(sameTeamName('Manchester City', 'Manchester United')).toBe(false)
     const one = parseTeamList('1    Tottenham    [Tottenham Hotspur FC](https://x/y)    12    6    50%', 'cleanSheet')
     expect(one.rows).toEqual([{ team: 'Tottenham Hotspur FC', played: 12, hits: 6, percent: 50 }])
-    const two = parseTeamList('1    Arsenal FC Badge    [Chelsea FC](https://x/y)    13    7    54%', 'cleanSheet')
+    // Ek sözcük olmadan iki farklı ad: "birden çok ad"
+    const two = parseTeamList('1    Arsenal FC    [Chelsea FC](https://x/y)    13    7    54%', 'cleanSheet')
     expect(two.skipped[0].message).toBe('birden çok ad: Arsenal FC / Chelsea FC')
+    // Ek sözcüklü hücre: alt metin + görünen ad tek takımın iki yazımı; farklı takımlara uyarsa eşleşmede belirsiz
+    const marked = parseTeamList('1    Arsenal FC Badge    [Chelsea FC](https://x/y)    13    7    54%', 'cleanSheet')
+    expect(marked).toMatchObject({ skipped: [], rows: [{ team: 'Chelsea FC', altTeam: 'Arsenal FC' }] })
+    expect(rowMatches(toList('cleanSheet', '1    Arsenal FC Badge    [Chelsea FC](https://x/y)    13    7    54%'), ['Arsenal', 'Chelsea'], [])).toEqual([{ team: 'Chelsea FC', csvTeam: null, reason: 'ambiguous' }])
   })
 })
 
@@ -294,5 +300,70 @@ describe('başlık satırı: Türkçe ve İngilizce tanınır, tür tahmini yap�
   it('tür başlıktan çıkarılmaz: şut başlığıyla gelen oran satırları "cleanSheet" seçilince oran olarak okunur', () => {
     const parsed = parseTeamList('#    Team    MP    Shots    Goals\n1    Arsenal    13    7    54%', 'cleanSheet')
     expect(parsed.rows).toEqual([{ team: 'Arsenal', played: 13, hits: 7, percent: 54 }])
+  })
+})
+
+describe('La Liga: alt metin uzun resmî ad, görünen ad kısa ad ("Real Racing Club de Santander Badge Racing Santander")', () => {
+  const LL = 'Spain · La Liga'
+  const names = BIG3_NAMES[LL]
+  /** Kullanıcının verdiği 5 satır, aynen (tek boşluklu kopya) */
+  const FIVE = [
+    'Real Racing Club de Santander Badge Racing Santander 14 12 86% 100% 71%',
+    'Club Atlético de Madrid Badge Atlético Madrid 15 11 73% 67% 78%',
+    'Reial Club Deportiu Espanyol Badge RCD Espanyol 14 6 43% 43% 43%',
+    'Real Club Celta de Vigo Badge Celta de Vigo 14 6 43% 50% 33%',
+    'Real Club Deportivo de La Coruña Badge Deportivo La Coruña 14 6 43% 43% 43%',
+  ]
+  const split = (line: string) => /^(.+?) Badge (.+?) (\d+ .*)$/.exec(line)!
+  /** Sekmeli düz kopya ("Uzun Ad Badge<TAB>Kısa Ad<TAB>…") */
+  const tabbed = FIVE.map((l, i) => {
+    const [, alt, visible, rest] = split(l)
+    return [String(i + 1), `${alt} Badge`, visible, ...rest.split(' ')].join('\t')
+  })
+  /** Markdown kopya ("Uzun Ad Badge    [Kısa Ad](bağlantı)    …") */
+  const markdown = FIVE.map((l, i) => {
+    const [, alt, visible, rest] = split(l)
+    return [String(i + 1), `${alt} Badge`, `[${visible}](https://footystats.org/clubs/x-${i})`, ...rest.split(' ')].join('    ')
+  })
+  const expected = [
+    { team: 'Racing Santander', altTeam: 'Real Racing Club de Santander', played: 14, hits: 12, percent: 86 },
+    { team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 15, hits: 11, percent: 73 },
+    { team: 'RCD Espanyol', altTeam: 'Reial Club Deportiu Espanyol', played: 14, hits: 6, percent: 43 },
+    { team: 'Celta de Vigo', altTeam: 'Real Club Celta de Vigo', played: 14, hits: 6, percent: 43 },
+    { team: 'Deportivo La Coruña', altTeam: 'Real Club Deportivo de La Coruña', played: 14, hits: 6, percent: 43 },
+  ]
+
+  for (const [label, lines] of [['tek boşluklu', FIVE], ['sekmeli', tabbed], ['markdown bağlantılı', markdown]] as const) {
+    it(`${label}: 5 satır okunur, uyarı yok, verideki 5 takıma eşleşir (takma adsız ve eski takma adlarla)`, () => {
+      const parsed = parseTeamList(lines.join('\n'), 'cleanSheet')
+      expect(parsed.skipped).toEqual([])
+      expect(parsed.rows).toEqual(expected)
+      const list = { league: LL, rows: parsed.rows }
+      const csvOf = (aliases: Parameters<typeof rowMatches>[2]) => rowMatches(list, names.csv, aliases).map((m) => m.csvTeam)
+      const want = ['Racing Santander', 'Atlético Madrid', 'RCD Espanyol', 'Celta de Vigo', 'Deportivo La Coruña']
+      expect(csvOf([])).toEqual(want)
+      expect(csvOf(names.aliases.map(([csvTeam, tableTeam]) => ({ id: `${LL}|${csvTeam}`, league: LL, csvTeam, tableTeam })))).toEqual(want)
+    })
+  }
+
+  it('görünen ad eşleşmezse alt metin adı denenir; ikisi de eşleşmezse "takım adı bulunamadı"', () => {
+    const rows = parseTeamList(['Club Atlético de Madrid Badge Atleti 15 11 73%', 'Kulüp Yok Badge Hiç Yok 15 11 73%'].join('\n'), 'cleanSheet').rows
+    const aliases = [{ id: `${LL}|Atlético Madrid`, league: LL, csvTeam: 'Atlético Madrid', tableTeam: 'Club Atlético de Madrid' }]
+    expect(rowMatches({ league: LL, rows }, names.csv, aliases)).toEqual([
+      { team: 'Atleti', csvTeam: 'Atlético Madrid', kind: 'alias' },
+      { team: 'Hiç Yok', csvTeam: null, reason: 'no-team' },
+    ])
+  })
+
+  it('20 satır aynı biçimde (alt metin: yedekteki gol yememe yazımı, görünen ad: verideki ad): 20/20 okunur ve eşleşir', () => {
+    const aliasOf = new Map(names.aliases.map(([csvTeam, tableTeam]) => [tableTeam, csvTeam]))
+    const visible = (long: string) => aliasOf.get(long) ?? names.csv.find((c) => rowMatches({ league: LL, rows: [{ team: long, played: 1, hits: 0, percent: 0 }] }, [c], []).some((m) => m.csvTeam)) ?? long
+    const lines = names.cleanSheet.map((long, i) => `${i + 1} ${long} Badge ${visible(long)} 14 6 43% 43% 43%`)
+    const parsed = parseTeamList(lines.join('\n'), 'cleanSheet')
+    expect(parsed.skipped).toEqual([])
+    expect(parsed.rows).toHaveLength(20)
+    const matched = rowMatches({ league: LL, rows: parsed.rows }, names.csv, [])
+    expect(matched.filter((m) => !m.csvTeam)).toEqual([])
+    expect(new Set(matched.map((m) => m.csvTeam))).toEqual(new Set(names.csv))
   })
 })

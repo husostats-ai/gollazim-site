@@ -6,7 +6,8 @@ import { type RateRow, type ShotsRow, type TeamList, type TeamListType, TEAM_LIS
 
 // Takım listesi satırlarını maçlara bağlar: lig + takım adı (listeler ligin tamamını içerir, tarih yoktur).
 // Eşleştirme sırası her liste türünde aynıdır ve bir listenin yazımı diğerini etkilemez:
-//   1) satırdaki ad verideki (CSV) bir takımla tam ya da tek anlamlı normalize eşleşiyorsa o takım
+//   1) satırdaki ad (önce görünen ad, sonra varsa resim alt metnindeki yazım) verideki (CSV) bir takımla
+//      tam ya da tek anlamlı normalize eşleşiyorsa o takım (iki yazım farklı takımlara uyarsa belirsiz)
 //      (FC/AFC, aksan, kesme işareti farkı normalizasyonla tolere edilir);
 //   2) eşleşmiyorsa takma ad: "kaynaktaki yazım -> CSV takımı" (lig içinde); hedef de 1. adımdan geçer;
 //   3) yoksa eşleşmez, nedeni yazılır.
@@ -106,21 +107,25 @@ const RANK: Record<RowMatchKind, number> = { exact: 0, normalized: 1, alias: 2 }
  * kullanır). Verideki bir takıma en çok bir satır bağlanır: çakışmada daha güçlü eşleşme kalır, eşitse
  * hiçbiri bağlanmaz ("shared").
  */
-export function resolveRows<R extends { team: string }>(league: string, csvTeams: readonly string[], rows: readonly R[], aliases: readonly TeamAlias[]): ResolvedRow<R>[] {
+export function resolveRows<R extends { team: string; altTeam?: string }>(league: string, csvTeams: readonly string[], rows: readonly R[], aliases: readonly TeamAlias[]): ResolvedRow<R>[] {
   const direct = directResolver(csvTeams)
   const leagueAliases = aliases.filter((a) => a.league === league && a.csvTeam !== NOT_IN_TABLE)
   const resolved: ResolvedRow<R>[] = rows.map((row) => {
-    const first = direct(row.team)
-    if (first.csvTeam) return { row, ...first }
+    // Görünen ad önce, resim alt metnindeki yazım (varsa) sonra; ikisi farklı takımlara uyarsa belirsiz.
+    const spellings = row.altTeam ? [row.team, row.altTeam] : [row.team]
+    const directs = spellings.map(direct)
+    const found = [...new Set(directs.flatMap((d) => (d.csvTeam ? [d.csvTeam] : [])))]
+    if (found.length === 1) return { row, ...directs.find((d) => d.csvTeam)! }
+    if (found.length > 1) return { row, csvTeam: null, reason: 'ambiguous' }
     const targets = new Set<string>()
     for (const alias of leagueAliases) {
-      if (!sameSpelling(alias.tableTeam, row.team)) continue
+      if (!spellings.some((name) => sameSpelling(alias.tableTeam, name))) continue
       const target = direct(alias.csvTeam).csvTeam
       if (target) targets.add(target)
     }
     if (targets.size === 1) return { row, csvTeam: [...targets][0], kind: 'alias' }
     if (targets.size > 1) return { row, csvTeam: null, reason: 'ambiguous' }
-    return { row, csvTeam: null, reason: first.reason }
+    return { row, csvTeam: null, reason: directs.some((d) => d.reason === 'ambiguous') ? 'ambiguous' : 'no-team' }
   })
   const claims = new Map<string, number[]>()
   resolved.forEach((r, i) => r.csvTeam && claims.set(r.csvTeam, [...(claims.get(r.csvTeam) ?? []), i]))
