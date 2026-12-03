@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { matchesRepo, teamListsRepo } from '../services/data'
-import { aliasId } from '../services/league/matching'
 import { tableAgeText } from '../services/league/standing'
-import { listFor, rowMatches, TEAM_LIST_LEAGUES, UNMATCHED_TEXT, type RowMatch, type UnmatchedReason } from '../services/teamLists/matching'
+import { listFor, rowMatches, sameSpelling, TEAM_LIST_LEAGUES, teamListAliasId, UNMATCHED_REASONS, UNMATCHED_TEXT, type RowMatch } from '../services/teamLists/matching'
 import { TEAM_LIST_LABELS } from '../services/teamLists/notes'
 import { parseTeamList, type ParsedTeamList } from '../services/teamLists/parser'
 import { isRateType, TEAM_LIST_STALE_DAYS, TEAM_LIST_TYPES, teamListId, type RateRow, type ShotsRow, type SkippedLine, type TeamList, type TeamListType } from '../services/teamLists/types'
@@ -42,7 +41,7 @@ function SkippedList({ skipped, testId }: { skipped: readonly SkippedLine[]; tes
 
 function MatchSummary({ matches, testId, onPick, csvOptions }: { matches: RowMatch[]; testId: string; onPick?: (team: string, csvTeam: string) => void; csvOptions?: string[] }) {
   const matched = matches.filter((m) => m.csvTeam !== null)
-  const groups = (['no-team', 'ambiguous'] as UnmatchedReason[]).map((reason) => [reason, matches.filter((m) => m.reason === reason)] as const)
+  const groups = UNMATCHED_REASONS.map((reason) => [reason, matches.filter((m) => m.reason === reason)] as const)
   return (
     <div className="mt-3 text-xs" data-testid={testId}>
       <p className="text-sm" data-testid={`${testId}-summary`}>
@@ -110,9 +109,9 @@ export default function TeamListsPanel() {
   const stored = listFor(teamLists, type, league)
   const history = teamLists.filter((l) => l.type === type && l.league === league).length
   const aliases: TeamAlias[] = useMemo(() => {
-    const drafted = Object.entries(draft).map(([tableTeam, csvTeam]) => ({ id: aliasId(league, csvTeam), league, csvTeam, tableTeam }))
-    const draftedIds = new Set(drafted.map((a) => a.id))
-    return [...teamListAliases.filter((a) => a.league === league && !draftedIds.has(a.id)), ...drafted]
+    // Takma ad: kaynaktaki yazım -> CSV takımı. Taslaktaki seçim, aynı yazımın kayıtlı takma adının yerini alır.
+    const drafted = Object.entries(draft).map(([tableTeam, csvTeam]) => ({ id: teamListAliasId(league, tableTeam), league, csvTeam, tableTeam }))
+    return [...teamListAliases.filter((a) => a.league === league && !drafted.some((d) => sameSpelling(d.tableTeam, a.tableTeam))), ...drafted]
   }, [teamListAliases, league, draft])
 
   const previewMatches = useMemo(() => (preview ? rowMatches({ league, rows: preview.rows }, csvTeams, aliases) : []), [preview, league, csvTeams, aliases])

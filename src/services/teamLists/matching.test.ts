@@ -99,14 +99,30 @@ describe('matchListing: lig + takım adı (tarih yok)', () => {
 describe('rowMatches: yapıştırma ekranında eşleşenler ve eşleşmeyenler', () => {
   const csvTeams = ['Arsenal', 'Hull City', 'Liverpool', 'Everton']
 
-  it('eşleşen satır CSV adıyla; eşleşmeyen iki ayrı nedenle', () => {
+  it('eşleşen satır CSV adıyla; eşleşmeyenin nedeni gerçek nedeni', () => {
     const l = list('cleanSheet', [rate('Arsenal FC'), rate('Bilinmeyen Kulüp'), rate('Liverpool FC'), rate('Liverpool AFC'), rate('Everton')])
     expect(rowMatches(l, csvTeams, [])).toEqual([
-      { team: 'Arsenal FC', csvTeam: 'Arsenal' },
+      { team: 'Arsenal FC', csvTeam: 'Arsenal', kind: 'normalized' },
       { team: 'Bilinmeyen Kulüp', csvTeam: null, reason: 'no-team' },
-      { team: 'Liverpool FC', csvTeam: null, reason: 'ambiguous' },
-      { team: 'Liverpool AFC', csvTeam: null, reason: 'ambiguous' },
-      { team: 'Everton', csvTeam: 'Everton' },
+      // İki satır da verideki tek "Liverpool"a uyuyor: belirsiz değil, aynı takıma iki satır
+      { team: 'Liverpool FC', csvTeam: null, reason: 'shared' },
+      { team: 'Liverpool AFC', csvTeam: null, reason: 'shared' },
+      { team: 'Everton', csvTeam: 'Everton', kind: 'exact' },
+    ])
+  })
+
+  it('belirsiz: ad verideki birden çok takıma uyuyor', () => {
+    const l = list('cleanSheet', [rate('Everton AFC')])
+    expect(rowMatches(l, ['Everton', 'Everton FC'], [])).toEqual([{ team: 'Everton AFC', csvTeam: null, reason: 'ambiguous' }])
+  })
+
+  it('aynı takıma iki satır: tam eşleşme normalize eşleşmeye, o da takma ada üstün gelir', () => {
+    const l = list('cleanSheet', [rate('Liverpool FC'), rate('Liverpool'), rate('The Reds')])
+    const alias = { id: 'x', league: PL, csvTeam: 'Liverpool', tableTeam: 'The Reds' }
+    expect(rowMatches(l, csvTeams, [alias]).map((m) => [m.team, m.csvTeam, m.reason ?? m.kind])).toEqual([
+      ['Liverpool FC', null, 'shared'],
+      ['Liverpool', 'Liverpool', 'exact'],
+      ['The Reds', null, 'shared'],
     ])
   })
 

@@ -9,6 +9,7 @@ import { aliasId } from '../../league/matching'
 import { selectionId } from '../../story/selection'
 import { sharedId } from '../../story/shared'
 import { streakStepId } from '../../streak/streak'
+import { teamListAliasId } from '../../teamLists/matching'
 import { teamListId } from '../../teamLists/types'
 import { teamListsRepo } from './teamListsRepo'
 import { assembleBackup } from '../backupFormat'
@@ -181,6 +182,23 @@ describe('takım listeleri: yedek ve depo', () => {
     expect(await db.teamAliases.count()).toBe(0)
     await teamListsRepo.removeAlias(alias.id)
     expect(await teamListsRepo.listAliases()).toEqual([])
+  })
+
+  it('takma ad bir yazım içindir: aynı yazımın eski kaydı (eski kimlik biçimi) yenisiyle değişir, diğerleri kalır', async () => {
+    const SA = 'Italy · Serie A'
+    const old = [
+      { id: aliasId(SA, 'Roma'), league: SA, csvTeam: 'Roma', tableTeam: 'AS Roma' },
+      { id: aliasId(SA, 'Lazio'), league: SA, csvTeam: 'Lazio', tableTeam: 'SS Lazio' },
+      { id: aliasId(PL, 'Roma'), league: PL, csvTeam: 'Roma', tableTeam: 'AS Roma' },
+    ]
+    await teamListsRepo.saveAliases(old)
+    const fresh = { id: teamListAliasId(SA, 'as roma'), league: SA, csvTeam: 'AS Roma Calcio', tableTeam: 'as roma' }
+    await teamListsRepo.saveAliases([fresh])
+    expect((await teamListsRepo.listAliases()).map((a) => a.id).sort()).toEqual([aliasId(PL, 'Roma'), aliasId(SA, 'Lazio'), fresh.id].sort())
+    // Aynı CSV takımının ikinci yazımı ilkini silmez
+    const second = { id: teamListAliasId(SA, 'Società Sportiva Lazio'), league: SA, csvTeam: 'Lazio', tableTeam: 'Società Sportiva Lazio' }
+    await teamListsRepo.saveAliases([second])
+    expect((await teamListsRepo.listAliases()).filter((a) => a.csvTeam === 'Lazio')).toHaveLength(2)
   })
 })
 
