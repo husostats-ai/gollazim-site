@@ -43,10 +43,11 @@ export function ageGroup(name: string): string | null {
 /** alias: kullanıcı seçti; exact: adlar aynı; normalized: ekler atılınca aynı; none: eşleşme yok */
 export type MatchKind = 'alias' | 'exact' | 'normalized' | 'none'
 
-export interface TeamMatch {
+/** R: eşleştirilen satırın tipi; eşleşme yalnızca satırın takım adını (team) okur */
+export interface TeamMatch<R extends { team: string } = LeagueTableRow> {
   csvTeam: string
   /** Eşleşen tablo satırı; yoksa null */
-  row: LeagueTableRow | null
+  row: R | null
   kind: MatchKind
   /** Eşleşme yoksa nedeni: kullanıcı "tabloda yok" dedi, birden çok aday var ya da aday yok */
   reason?: 'declared-absent' | 'ambiguous' | 'no-candidate' | 'alias-missing' | 'age-mismatch'
@@ -58,14 +59,14 @@ const sameText = (a: string, b: string): boolean => a.trim().toLocaleLowerCase('
  * Bir ligin CSV takımlarını tablo satırlarıyla eşleştirir. Normalize eşleşme iki yönde de
  * tek olmalıdır: aynı anahtara düşen iki tablo takımı ya da iki CSV takımı varsa eşleştirilmez.
  */
-export function matchTeams(league: string, csvTeams: string[], rows: LeagueTableRow[], aliases: TeamAlias[]): TeamMatch[] {
+export function matchTeams<R extends { team: string } = LeagueTableRow>(league: string, csvTeams: string[], rows: R[], aliases: TeamAlias[]): TeamMatch<R>[] {
   const aliasByTeam = new Map(aliases.filter((a) => a.league === league).map((a) => [a.csvTeam, a.tableTeam]))
   // Karşılaştırma anahtarı adın yanında yaş grubunu da taşır: "X U21" ile "X" ayrı takımlardır.
   const keyOf = (name: string) => `${normalizeTeam(name)}|${ageGroup(name) ?? ''}`
   const csvKeyCount = new Map<string, number>()
   for (const team of csvTeams) csvKeyCount.set(keyOf(team), (csvKeyCount.get(keyOf(team)) ?? 0) + 1)
 
-  return csvTeams.map((csvTeam): TeamMatch => {
+  return csvTeams.map((csvTeam): TeamMatch<R> => {
     const alias = aliasByTeam.get(csvTeam)
     if (alias !== undefined) {
       if (alias === NOT_IN_TABLE) return { csvTeam, row: null, kind: 'none', reason: 'declared-absent' }

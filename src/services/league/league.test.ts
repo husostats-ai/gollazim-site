@@ -262,6 +262,14 @@ describe('takım adı eşleştirme', () => {
 
   const match = (csvTeams: string[], aliases: TeamAlias[] = []) => matchTeams(LEAGUE, csvTeams, rows, aliases).map((m) => [m.csvTeam, m.kind, m.row?.team ?? null, m.reason ?? null])
 
+  it('yalnızca takım adı olan satırlarla da aynı sonucu verir (satır tipi genel)', () => {
+    const csvTeams = ['güney spor afc', 'Kuzey Yıldızı', 'Doğu and Batı Birliği']
+    const bare = rows.map((r, i) => ({ team: r.team, sira: i }))
+    expect(matchTeams(LEAGUE, csvTeams, bare, []).map((m) => [m.csvTeam, m.kind, m.row?.team ?? null, m.row?.sira ?? null])).toEqual(
+      matchTeams(LEAGUE, csvTeams, rows, []).map((m) => [m.csvTeam, m.kind, m.row?.team ?? null, m.row ? rows.indexOf(m.row) : null]),
+    )
+  })
+
   it('önce tam eşleşme, sonra normalize eşleşme', () => {
     expect(match(['güney spor afc', 'Kuzey Yıldızı', 'Doğu and Batı Birliği'])).toEqual([
       ['güney spor afc', 'exact', 'Güney Spor AFC', null],
