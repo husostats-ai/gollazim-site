@@ -1,0 +1,33 @@
+# Sürekli denetim: her push ve pull request'te tip denetimi ve birim testleri.
+#
+# Yalnızca denetler; derleme çıktısı üretmez ve HİÇBİR ŞEY YAYINLAMAZ.
+# Yayın ayrı ve elle başlatılır (deploy.yml, npm run uye-yayinla, npm run yayinla).
+# Gerçek veri isteyen testler (samples/ altındaki yedekler) burada bulunmadığı için atlanır.
+
+name: Denetim
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  denetim:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Tip denetimi
+        run: npx tsc --noEmit
+      - name: Birim testleri
+        run: npx vitest run
