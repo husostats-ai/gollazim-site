@@ -23,18 +23,18 @@ describe('admin sekmeleri', () => {
     for (const tab of ADMIN_TABS) expect(parseAdminTab(new URLSearchParams(adminTabPath(tab.id).split('?')[1] ?? '').get('sekme'))).toBe(tab.id)
   })
 
-  it('16 bölümün her biri tam bir sekmededir; boş sekme yoktur', () => {
-    expect(ADMIN_SECTIONS).toHaveLength(16)
-    expect(new Set(ADMIN_SECTIONS.map((section) => section.id)).size).toBe(16)
-    expect(new Set(ADMIN_SECTIONS.map((section) => section.title)).size).toBe(16)
+  it('17 bölümün her biri tam bir sekmededir; boş sekme yoktur', () => {
+    expect(ADMIN_SECTIONS).toHaveLength(17)
+    expect(new Set(ADMIN_SECTIONS.map((section) => section.id)).size).toBe(17)
+    expect(new Set(ADMIN_SECTIONS.map((section) => section.title)).size).toBe(17)
     const placed = ADMIN_TABS.flatMap((tab) => sectionsOfTab(tab.id))
     expect([...placed].sort()).toEqual(ADMIN_SECTIONS.map((section) => section.id).sort())
     for (const tab of ADMIN_TABS) expect(sectionsOfTab(tab.id).length).toBeGreaterThan(0)
     for (const section of ADMIN_SECTIONS) expect(ADMIN_TABS.some((tab) => tab.id === section.tab)).toBe(true)
   })
 
-  it('yerleşim: GÜNLÜK 5, ÜYELER 4, AI ARAŞTIRMA 1, VERİ-YEDEK 5 kart; lig tablosu GÜNLÜK’te, CSV’nin hemen altında', () => {
-    expect(sectionsOfTab('gunluk')).toEqual(['upload', 'league', 'highlights', 'streak', 'story'])
+  it('yerleşim: GÜNLÜK 6, ÜYELER 5, AI ARAŞTIRMA 1, VERİ-YEDEK 5 kart; lig tablosu GÜNLÜK’te, CSV’nin hemen altında, takım listeleri onun altında', () => {
+    expect(sectionsOfTab('gunluk')).toEqual(['upload', 'league', 'teamLists', 'highlights', 'streak', 'story'])
     expect(sectionsOfTab('uyeler')).toEqual(['publish', 'members', 'keyBackup', 'memberTexts', 'sample'])
     expect(sectionsOfTab('ai')).toEqual(['rawCompare'])
     expect(sectionsOfTab('veri')).toEqual(['backup', 'matchEdit', 'thresholds', 'marketLimit', 'storyTexts'])

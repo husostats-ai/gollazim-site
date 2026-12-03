@@ -37,7 +37,7 @@ const puppeteer = createRequire(join(resolve(process.env.PUPPETEER_DIR ?? join(h
 
 // Bölüm başlıkları ve sekmeleri (src/config/adminTabs.ts ile aynı olmalı; fark bu denemeyi düşürür).
 const TABS = {
-  gunluk: { label: 'GÜNLÜK', titles: ['CSV YÜKLE', 'LİG TABLOSU YAPIŞTIR', 'GÜNÜN ÖNE ÇIKANLARI', 'SERİ TAKİBİ', 'GÖRSEL OLUŞTUR'] },
+  gunluk: { label: 'GÜNLÜK', titles: ['CSV YÜKLE', 'LİG TABLOSU YAPIŞTIR', 'TAKIM LİSTELERİ YAPIŞTIR', 'GÜNÜN ÖNE ÇIKANLARI', 'SERİ TAKİBİ', 'GÖRSEL OLUŞTUR'] },
   uyeler: { label: 'ÜYELER', titles: ['ÜYE SAYFASI: YAYINLA', 'ÜYE SAYFASI: ÜYELER', 'ÜYE SAYFASI: ÜYE ANAHTAR YEDEĞİ', 'AYARLAR: ÜYE SAYFASI METİNLERİ'] },
   ai: { label: 'AI ARAŞTIRMA', titles: ['HAM VERİ KARŞILAŞTIRMA'] },
   veri: { label: 'VERİ-YEDEK', titles: ['VERİ YEDEĞİ', 'MAÇLARI DÜZENLE', 'EŞİK DEĞERLERİ', 'AYARLAR: PİYASA ÇELİŞKİSİ SINIRI', 'AYARLAR: GÖRSEL VE AÇIKLAMA METİNLERİ'] },

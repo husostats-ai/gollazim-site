@@ -17,6 +17,7 @@ export const ADMIN_TAB_PARAM = 'sekme'
 export type AdminSectionId =
   | 'upload'
   | 'league'
+  | 'teamLists'
   | 'highlights'
   | 'streak'
   | 'story'
@@ -36,6 +37,7 @@ export type AdminSectionId =
 export const ADMIN_SECTIONS: { id: AdminSectionId; tab: AdminTabId; title: string }[] = [
   { id: 'upload', tab: 'gunluk', title: 'CSV YÜKLE' },
   { id: 'league', tab: 'gunluk', title: 'LİG TABLOSU YAPIŞTIR' },
+  { id: 'teamLists', tab: 'gunluk', title: 'TAKIM LİSTELERİ YAPIŞTIR' },
   { id: 'highlights', tab: 'gunluk', title: 'GÜNÜN ÖNE ÇIKANLARI' },
   { id: 'streak', tab: 'gunluk', title: 'SERİ TAKİBİ' },
   { id: 'story', tab: 'gunluk', title: 'GÖRSEL OLUŞTUR' },

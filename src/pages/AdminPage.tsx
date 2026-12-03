@@ -8,6 +8,7 @@ import BackupReminder from '../components/BackupReminder'
 import HighlightsPanel from '../components/HighlightsPanel'
 import StreakPanel from '../components/StreakPanel'
 import LeagueTablePanel from '../components/LeagueTablePanel'
+import TeamListsPanel from '../components/TeamListsPanel'
 import MarketLimitPanel from '../components/MarketLimitPanel'
 import MatchEditPanel from '../components/MatchEditPanel'
 import MemberAdminSection from '../components/member/MemberAdminSection'
@@ -68,6 +69,7 @@ export default function AdminPage() {
   const views: Record<AdminSectionId, ReactNode> = {
     upload: <UploadPanel />,
     league: <LeagueTablePanel />,
+    teamLists: <TeamListsPanel />,
     highlights: <HighlightsPanel />,
     streak: <StreakPanel />,
     story: <StoryPanel />,
