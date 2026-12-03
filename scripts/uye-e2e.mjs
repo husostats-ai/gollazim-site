@@ -473,6 +473,9 @@ try {
   await page.click(marketToggle)
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
   // Değeri olmayan kart: satır, düğme ve boşluk yok (oransız listeler; oranlı listede değeri olmayan kart varsa o da)
+  // Sayfa üstüne dön: yukarıdaki adımlar sayfayı kaydırdığında sekme satırı yapışkan başlığın altında kalır ve
+  // koordinatla tıklama başlıktaki menü bağlantısına (ör. İstatistik) düşer. Kullanıcı da sekmeyi görmek için yukarı kaydırır.
+  await page.evaluate(() => window.scrollTo(0, 0))
   const bareCards = []
   for (const chip of await page.$$eval('[data-testid^="member-category-"]', (els) => els.map((el) => el.dataset.testid))) {
     await page.click(sel(chip))
@@ -484,6 +487,7 @@ try {
     bareCards.length > 0 && bareCards.every((c) => c.toggles === 0 && c.gap === 6 && c.prev !== 'member-market'),
     `${bareCards.length} kart · ${[...new Set(bareCards.map((c) => c.chip.replace('member-category-', '')))].join(', ')} · boşluk ${[...new Set(bareCards.map((c) => c.gap))].join('/')} px`,
   )
+  await page.evaluate(() => window.scrollTo(0, 0))
   await page.click(sel((await page.$$eval('[data-testid^="member-category-"]', (els) => els.map((el) => el.dataset.testid)))[0]))
 
   // Yüzde çubuğu: yalnızca kartta yazan değerler; her noktanın bir etiketi var, noktalar çubuğun içinde
