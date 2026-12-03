@@ -35,8 +35,8 @@ describe('pickRecord (dondurulmuş öneri dökümü)', () => {
   })
 
   it('kayıtlı değerler değiştirilmeden yazılır: sayı, false ve 0 korunur', () => {
-    const record = pickRecord({ ...base, reliability: 'medium', secondPercent: 0, modelSource: 'xg', conflict: false, marketPercent: 64, marketConflict: false, stars: 3, modelDrift: false })
-    expect(record).toMatchObject({ secondPercent: 0, conflict: false, marketPercent: 64, marketConflict: false, stars: 3, modelDrift: false })
+    const record = pickRecord({ ...base, reliability: 'medium', secondPercent: 0, modelSource: 'xg', conflict: false, marketPercent: 64, marketConflict: false, stars: 3, modelDrift: false, sampleAtFreeze: null, rankAtFreeze: 1, appCommit: 'abc1234', statsUploadedAt: '2026-12-01T08:00:00.000Z' })
+    expect(record).toMatchObject({ secondPercent: 0, conflict: false, marketPercent: 64, marketConflict: false, stars: 3, modelDrift: false, sampleAtFreeze: null, rankAtFreeze: 1, appCommit: 'abc1234', statsUploadedAt: '2026-12-01T08:00:00.000Z' })
     expect(Object.values(record)).not.toContain(ABSENT)
   })
 

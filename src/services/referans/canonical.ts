@@ -22,6 +22,11 @@ export const PICK_FIELDS: (keyof Pick)[] = [
   'marketConflict',
   'stars',
   'modelDrift',
+  // Yalnızca sonradan ölçüm için tutulan dondurma alanları (bkz. src/types.ts)
+  'sampleAtFreeze',
+  'rankAtFreeze',
+  'appCommit',
+  'statsUploadedAt',
 ]
 
 /** Anahtarları sıralı, girintili JSON. Olmayan alan yazılmaz; null ve 'none' olduğu gibi kalır. */

@@ -48,7 +48,8 @@ describe('dondurulan önerinin ölçüm kayıt alanları yalnızca admin verisin
       for (const [file, text] of sources(dir)) for (const key of PICK_RECORD_KEYS) expect(text.includes(key), `${file}: ${key}`).toBe(false)
     }
     const writers = sources('src').filter(([, text]) => /rankAtFreeze|sampleAtFreeze|statsUploadedAt/.test(text)).map(([file]) => file).sort()
-    expect(writers).toEqual(['src/services/results/freeze.ts', 'src/services/results/resultService.ts', 'src/types.ts'])
+    // Referans dökümü (geliştirme aracı) dondurulan öneriyi alanlarıyla birlikte yerel samples/ref'e yazar; yayına girmez.
+    expect(writers).toEqual(['src/services/referans/canonical.ts', 'src/services/results/freeze.ts', 'src/services/results/resultService.ts', 'src/types.ts'])
   })
 })
 
