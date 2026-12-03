@@ -315,6 +315,122 @@ try {
   await page.setViewport({ width: 1280, height: 900 })
   await smoke(page, 'yedek yüklü')
 
+  // A2) TAKIM LİSTELERİ: Premier Lig örnekleri yapıştırılır, önizlenir, kaydedilir; kartta notlar dar ekranda taşmaz.
+  {
+    const fixtures = Object.fromEntries([...readFileSync('src/services/teamLists/__fixtures__/premierLeague.ts', 'utf8').matchAll(/export const (\w+) = `([\s\S]*?)`/g)].map((m) => [m[1], m[2]]))
+    const PL = 'England · Premier League'
+    await go(page, '/admin')
+    await page.waitForSelector(sel('teamlists-panel'))
+    const fillText = (value) =>
+      page.$eval(
+        sel('teamlists-text'),
+        (el, v) => {
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, v)
+          el.dispatchEvent(new Event('input', { bubbles: true }))
+        },
+        value,
+      )
+    for (const [type, name] of [['cleanSheet', 'CLEAN_SHEET_PL'], ['over25', 'OVER25_PL'], ['shots', 'SHOTS_PL']]) {
+      await page.select(sel('teamlists-type'), type)
+      await page.select(sel('teamlists-league'), PL)
+      await fillText(fixtures[name])
+      await tap(page, 'teamlists-preview')
+      await page.waitForSelector(sel('teamlists-preview-summary'))
+      const summary = await text(page, 'teamlists-preview-summary')
+      const matchSummary = (await page.$(sel('teamlists-match-summary'))) ? await text(page, 'teamlists-match-summary') : 'eşleşme yok'
+      step(`takım listeleri (${type}): önizleme 20 satır, atlanan yok, 20 takım eşleşti`, summary.startsWith('20 satır okundu · 0 satır atlandı') && matchSummary.startsWith('20 satırdan 20 tanesi'), `${summary} | ${matchSummary}`)
+      await tap(page, 'teamlists-save')
+      await page.waitForSelector(sel('teamlists-message'))
+      step(`takım listeleri (${type}): kaydedildi`, (await text(page, 'teamlists-message')).startsWith('20 satırlık liste kaydedildi'))
+    }
+    await page.select(sel('teamlists-type'), 'cleanSheet')
+    await fillText(['#    Takım    O    Gol yememeden    GYM%', '1    Arsenal FC    13    7    54%', '2    Chelsea FC    13    15    54%', '3    Bilinmeyen Kulüp FC    13    2    15%'].join('\n'))
+    await tap(page, 'teamlists-preview')
+    await page.waitForSelector(sel('teamlists-skipped'))
+    const skippedText = await text(page, 'teamlists-skipped')
+    const noTeam = (await page.$(sel('teamlists-match-no-team'))) ? await text(page, 'teamlists-match-no-team') : ''
+    step('takım listeleri: bozuk satır nedeniyle listelenir, eşleşmeyen takım ayrı görünür', skippedText.includes('Satır 3: sayı geçersiz') && noTeam.includes('Bilinmeyen Kulüp FC'), `${skippedText.slice(0, 60)} | ${noTeam.slice(0, 60)}`)
+    const readLists = () =>
+      page.evaluate(
+        () =>
+          new Promise((done) => {
+            const open = indexedDB.open('gollazim')
+            open.onsuccess = () => {
+              const req = open.result.transaction('teamLists').objectStore('teamLists').getAll()
+              req.onsuccess = () => done(req.result)
+            }
+          }),
+      )
+    const saved = await readLists()
+    step('takım listeleri: veritabanında 3 liste; ev/dep sütunları saklanmadı', saved.length === 3 && saved.every((l) => l.rows.length === 20 && !/home|away|ev|dep/i.test(Object.keys(l.rows[0]).join())), saved.map((l) => `${l.type}:${Object.keys(l.rows[0]).sort().join()}`).join(' | '))
+    // Kart taşma denetimi: beş ligin tamamı için, yedekteki takım adlarıyla en uzun not metnini üreten sentetik
+    // listeler (kalesini kapatma 9/13, 2.5 ÜST 3/13 -> 2.5 ALT, şut; kartta 6 not, 3'ü açık). Kart maçtan ÖNCE
+    // yapıştırılmış listeyi kullandığı için tarih eskidir ("güncel olmayabilir" de görünür).
+    const BIG5 = ['England · Premier League', 'Spain · La Liga', 'Germany · Bundesliga', 'Italy · Serie A', 'France · Ligue 1']
+    const backupMatches = JSON.parse(readFileSync(backupFile, 'utf8')).matches.filter((m) => BIG5.includes(m.league) && m.time)
+    const synthetic = BIG5.flatMap((league) => {
+      const teams = [...new Set(backupMatches.filter((m) => m.league === league).flatMap((m) => [m.home, m.away]))]
+      const pastedAt = '2026-01-01T08:00:00.000Z'
+      const base = (type) => ({ id: `${type}|${league}|${pastedAt}`, type, league, source: 'e2e', pastedAt, skipped: [] })
+      return [
+        { ...base('cleanSheet'), rows: teams.map((team) => ({ team, played: 13, hits: 9, percent: 69 })) },
+        { ...base('over25'), rows: teams.map((team) => ({ team, played: 13, hits: 3, percent: 23 })) },
+        { ...base('shots'), rows: teams.map((team) => ({ team, played: 13, shots: 171, goals: 26 })) },
+      ]
+    })
+    await page.evaluate(
+      (lists) =>
+        new Promise((done) => {
+          const open = indexedDB.open('gollazim')
+          open.onsuccess = () => {
+            const tx = open.result.transaction('teamLists', 'readwrite')
+            const store = tx.objectStore('teamLists')
+            store.clear()
+            for (const l of lists) store.put(l)
+            tx.oncomplete = () => done()
+          }
+        }),
+      synthetic,
+    )
+    // Adresin yalnızca # kısmı değişince sayfa yeniden yüklenmez: uygulama listeleri veritabanından yeniden okusun.
+    await page.reload({ waitUntil: 'networkidle0' })
+    // Beş lig maçı olan en son gün seçilir (hızlı gün düğmesi varsa).
+    const big5Day = backupMatches.map((m) => m.date).sort().at(-1)
+    await go(page, '/kategori/2-5-ust')
+    if (big5Day && (await page.$(sel(`date-chip-${big5Day}`)))) await tap(page, `date-chip-${big5Day}`)
+    await sleep(300)
+    const viewport = page.viewport()
+    const cardIssues = []
+    let blocks = 0
+    for (const slug of ['2-5-ust', 'kg-var', '2-5-ust-kg-var', 'iy-0-5-ust']) {
+      await go(page, `/kategori/${slug}`)
+      for (const width of [320, 360, 390]) {
+        await page.setViewport({ width, height: 844, deviceScaleFactor: 1 })
+        await sleep(150)
+        const fit = await page.evaluate(() =>
+          [...document.querySelectorAll('[data-testid="team-notes"]')].map((b) => ({
+            over:
+              b.getBoundingClientRect().right > window.innerWidth + 0.5 ||
+              b.scrollWidth > b.clientWidth + 1 ||
+              [...b.querySelectorAll('[data-testid="team-note"]')].some((li) => li.scrollWidth > li.clientWidth + 1 || li.getBoundingClientRect().right > b.getBoundingClientRect().right + 0.5),
+            lines: b.querySelectorAll('[data-testid="team-note"]').length,
+            disclaimers: [...b.querySelectorAll('[data-testid="team-note"]')].every((li) => li.innerText.includes('bilgi notu, tahmin değildir')),
+            doc: document.documentElement.scrollWidth <= window.innerWidth,
+          })),
+        )
+        blocks += fit.length
+        for (const f of fit) if (f.over || f.lines > 3 || !f.disclaimers || !f.doc) cardIssues.push(`${slug}@${width}: ${JSON.stringify(f)}`)
+      }
+    }
+    step('takım notları: 2.5 ÜST, KG VAR, 2.5 ÜST & KG VAR, İY 0.5 ÜST kartlarında 320/360/390 px taşma yok, en çok 3 satır, her notta ibare', blocks > 0 && cardIssues.length === 0, `${blocks} alan · gün ${big5Day} · ${cardIssues.slice(0, 2).join(' · ')}`)
+    await go(page, '/kategori/2y-0-5-ust')
+    step('takım notları: kapsam dışı kartta (2. YARI 0.5 ÜST) not yok', (await page.$$(sel('team-notes'))).length === 0)
+    await go(page, '/kategori/2-5-ust')
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
+    if (await page.$(sel('team-notes'))) await shot(page, 'team-notes', 'admin-takim-notlari')
+    await page.setViewport(viewport)
+  }
+
   // B) ÜYE YÖNETİMİ
   // Duman testi /admin'de bitti: aynı adrese gitmek sayfayı yeniden yükler (seçili gün varsayılana döner).
   await go(page, '/admin')
@@ -464,7 +580,10 @@ try {
   await page.waitForFunction((s) => document.querySelector(s)?.textContent.includes('Yayın no 2'), { timeout: 20000 }, sel('publish-result'))
   published = join(outDir, 'paket-2.json')
   await takeDownload(published)
-  step('çıkar ve yeniden yayınla: yayın 2, 2 üye', (await text(page, 'publish-result')).includes('Yayın no 2 · 2 üye') && (await page.$eval(sel('member-row-veli'), (el) => el.dataset.active)) === 'false')
+  // Üye listesi yayın sonucundan ayrı yenilenir: satırın pasife dönmesi beklenir (yarış olmasın).
+  const veliInactive = await page.waitForFunction((s) => document.querySelector(s)?.dataset.active === 'false', { timeout: 10000 }, sel('member-row-veli')).then(() => true, () => false)
+  const republished = await text(page, 'publish-result')
+  step('çıkar ve yeniden yayınla: yayın 2, 2 üye', republished.includes('Yayın no 2 · 2 üye') && veliInactive, `${republished.slice(0, 80)} · veli ${veliInactive ? 'pasif' : 'hâlâ aktif'}`)
   const removedLogin = await memberLogin(browser, 'veli', passwords.veli)
   step('çıkarılan üye giremiyor (genel hata)', removedLogin === `hata:${GENERIC}`, removedLogin)
   step('kalan üye yeni yayını açıyor', (await memberLogin(browser, 'ali', passwords.ali)).startsWith('ok:Yayın no 2'))
