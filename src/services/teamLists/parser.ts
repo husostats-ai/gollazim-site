@@ -97,6 +97,29 @@ function distinctNames(names: string[]): string[] {
 type NameResult = { team: string; altTeam?: string } | { error: string }
 
 /**
+ * Kulüp adlarında sık geçen, tek başına takımı göstermeyen sözcükler (normalize hâlde). Ek sözcüğü olmayan
+ * iki adın aynı takım sayılması için ortak sözcük bunlardan biri olamaz ("Real Madrid" / "Real Betis").
+ */
+const GENERIC_WORDS = new Set(
+  (
+    'real club sporting sport sports united city town athletic atletico athletico olympique olympic racing deportivo ' +
+    'union borussia inter internazionale association associazione calcio football futbol fussball verein ' +
+    'ogc ssc fsv tsg vfl vfb rcd the and del della des les los las san santa saint stade stadium royal ' +
+    'national nacional rovers wanderers albion hotspur county'
+  ).split(' '),
+)
+
+/**
+ * Ek sözcüğü kaybolmuş alt metin için ("OGC Nice Côte d" / "Nice", "Angers Sporting Club de l" / "Angers SCO"):
+ * iki ad en az bir ayırt edici sözcüğü (3+ harf, sayı değil, GENERIC_WORDS dışında) paylaşıyor mu.
+ */
+export function shareDistinctiveWord(a: string, b: string): boolean {
+  const words = (name: string) => new Set(normalizeTeam(name).split(' ').filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !GENERIC_WORDS.has(w)))
+  const first = words(a)
+  return [...words(b)].some((w) => first.has(w))
+}
+
+/**
  * Satırın ad hücrelerinden takım: görünen ad + (farklıysa) resim alt metni. Ek sözcüklü hücrede iki yazım
  * tek takımdır; "birden çok ad" yalnızca ek sözcük olmadan iki farklı ad (ya da iki farklı görünen ad) varsa.
  */
@@ -104,6 +127,9 @@ function teamOf(cells: string[]): NameResult {
   const read = cells.map(readTeamCell)
   const visibles = distinctNames(read.map((c) => c.visible ?? ''))
   const alts = distinctNames(read.map((c) => c.alt ?? ''))
+  // Ek sözcük yok ama iki ad ayırt edici bir sözcüğü paylaşıyor: kesilmiş alt metin + görünen ad (son hücre,
+  // bağlantı metni). Eşleştirme önce görünen adı, sonra alt metni dener; farklı takımlara uyarsa belirsiz kalır.
+  if (visibles.length === 2 && alts.length === 0 && shareDistinctiveWord(visibles[0], visibles[1])) return { team: visibles[1], altTeam: visibles[0] }
   if (visibles.length > 1) return { error: `birden çok ad: ${visibles.join(' / ')}` }
   if (visibles.length === 0) {
     if (alts.length === 0) return { error: 'takım adı yok' }

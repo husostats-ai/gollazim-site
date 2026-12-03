@@ -4,7 +4,7 @@ import { BIG3_NAMES } from './__fixtures__/big3Names'
 import { CLEAN_SHEET_PL, CLEAN_SHEET_PL_EN_20, CLEAN_SHEET_PL_EN_REAL, OVER25_PL, PL_CSV_TEAMS, SHOTS_PL } from './__fixtures__/premierLeague'
 import { matchListing, rowMatches } from './matching'
 import { noteLine, teamNotes } from './notes'
-import { cleanTeamName, IMAGE_ALT_WORDS, isHeaderLine, parseTeamList, sameTeamName } from './parser'
+import { cleanTeamName, IMAGE_ALT_WORDS, isHeaderLine, parseTeamList, sameTeamName, shareDistinctiveWord } from './parser'
 import { teamListId, type RateRow, type ShotsRow, type TeamList, type TeamListType } from './types'
 
 const PL = 'England · Premier League'
@@ -365,5 +365,71 @@ describe('La Liga: alt metin uzun resmî ad, görünen ad kısa ad ("Real Racing
     const matched = rowMatches({ league: LL, rows: parsed.rows }, names.csv, [])
     expect(matched.filter((m) => !m.csvTeam)).toEqual([])
     expect(new Set(matched.map((m) => m.csvTeam))).toEqual(new Set(names.csv))
+  })
+})
+
+describe('Ligue 1: ek sözcüğü kesilmiş alt metin ("OGC Nice Côte d" / "Nice")', () => {
+  const L1 = 'France · Ligue 1'
+  /** Yedekteki Ligue 1 takımları (3 Aralık; Lens, Auxerre ve Angers'ın veride maçı yok) */
+  const L1_CSV = ['Brest', 'Le Havre', 'Le Mans', 'Lille', 'Lorient', 'Monaco', 'Nice', 'Olympique Lyonnais', 'Olympique Marseille', 'PSG', 'Paris', 'Rennes', 'Strasbourg', 'Toulouse', 'Troyes']
+  /** Yedekte atlanan satırların ham metni, aynen (sekmeli): alt metin kesme işaretinde kesik, "Badge" yok */
+  const RAW = ['5\tOGC Nice Côte d\tNice\t12\t8\t67%\t71%\t60%', '12\tAngers Sporting Club de l\tAngers SCO\t12\t6\t50%\t43%\t60%']
+  const expected = [
+    { team: 'Nice', altTeam: 'OGC Nice Côte d', played: 12, hits: 8, percent: 67 },
+    { team: 'Angers SCO', altTeam: 'Angers Sporting Club de l', played: 12, hits: 6, percent: 50 },
+  ]
+
+  for (const [label, text] of [['sekmeli (ham)', RAW.join('\n')], ['dört boşluklu', RAW.join('\n').replace(/\t/g, '    ')], ['markdown', RAW.map((l) => l.replace(/\t(Nice|Angers SCO)\t/, '\t[$1](https://footystats.org/clubs/x)\t')).join('\n')]] as const) {
+    it(`${label}: iki satır okunur, uyarı yok; Nice verideki "Nice"a eşleşir`, () => {
+      const parsed = parseTeamList(text, 'over25')
+      expect(parsed.skipped).toEqual([])
+      expect(parsed.rows).toEqual(expected)
+      expect(rowMatches({ league: L1, rows: parsed.rows }, L1_CSV, [])).toEqual([
+        { team: 'Nice', csvTeam: 'Nice', kind: 'exact' },
+        // Angers'ın veride (bu yedekte) maçı yok: okunur ama eşleşecek takım yok
+        { team: 'Angers SCO', csvTeam: null, reason: 'no-team' },
+      ])
+      // Veride Angers olduğunda görünen ad ya da alt metin üzerinden eşleşir
+      expect(rowMatches({ league: L1, rows: parsed.rows }, [...L1_CSV, 'Angers SCO'], [])[1].csvTeam).toBe('Angers SCO')
+      // Verideki ad yalnızca "Angers" ise kendiliğinden eşleşmez (ad farklı); takma ad gerekir ve iki yazımdan biri yeter
+      expect(rowMatches({ league: L1, rows: parsed.rows }, [...L1_CSV, 'Angers'], [])[1]).toEqual({ team: 'Angers SCO', csvTeam: null, reason: 'no-team' })
+      const alias = { id: `${L1}|yazım:Angers Sporting Club de l`, league: L1, csvTeam: 'Angers', tableTeam: 'Angers Sporting Club de l' }
+      expect(rowMatches({ league: L1, rows: parsed.rows }, [...L1_CSV, 'Angers'], [alias])[1]).toEqual({ team: 'Angers SCO', csvTeam: 'Angers', kind: 'alias' })
+    })
+  }
+
+  it('tek boşluklu kopyada ad sınırı bilinmez: "birden çok ad" yerine tek (birleşik) ad okunur, uydurma yapılmaz', () => {
+    const parsed = parseTeamList(RAW.map((l) => l.replace(/\t/g, ' ')).join('\n'), 'over25')
+    expect(parsed.skipped).toEqual([])
+    expect(parsed.rows.map((r) => r.team)).toEqual(['OGC Nice Côte d Nice', 'Angers Sporting Club de l Angers SCO'])
+  })
+
+  it('kesme işaretli tam alt metin ayrıştırıcıda kesilmez', () => {
+    for (const text of ["5\tOGC Nice Côte d'Azur Badge\tNice\t12\t8\t67%", '5 OGC Nice Côte d’Azur Badge Nice 12 8 67%']) {
+      expect(parseTeamList(text, 'over25').rows[0]).toMatchObject({ team: 'Nice', altTeam: expect.stringMatching(/^OGC Nice Côte d['’]Azur$/) })
+    }
+  })
+})
+
+describe('ek sözcüksüz iki ad: yalnızca ayırt edici ortak sözcük varsa tek takım', () => {
+  it('ayırt edici sözcük kuralı', () => {
+    expect(shareDistinctiveWord('OGC Nice Côte d', 'Nice')).toBe(true)
+    expect(shareDistinctiveWord('Angers Sporting Club de l', 'Angers SCO')).toBe(true)
+    expect(shareDistinctiveWord('Arsenal FC', 'Chelsea FC')).toBe(false)
+    expect(shareDistinctiveWord('Real Madrid', 'Real Betis')).toBe(false)
+    expect(shareDistinctiveWord('Olympique Lyonnais', 'Olympique Marseille')).toBe(false)
+    expect(shareDistinctiveWord('Sporting Club de l', 'Club de Foot')).toBe(false)
+  })
+
+  it('gerçekten farklı adlar yine "birden çok ad"', () => {
+    for (const [a, b] of [['Arsenal FC', 'Chelsea FC'], ['Real Madrid', 'Real Betis'], ['Olympique Lyonnais', 'Olympique Marseille']]) {
+      expect(parseTeamList(`1\t${a}\t${b}\t13\t7\t54%`, 'cleanSheet').skipped[0].message, `${a}/${b}`).toBe(`birden çok ad: ${a} / ${b}`)
+    }
+  })
+
+  it('ortak sözcük var ama iki ad verideki iki AYRI takıma uyuyor: okunur, eşleşmede belirsiz', () => {
+    const parsed = parseTeamList('1\tManchester City\tManchester United\t13\t7\t54%', 'cleanSheet')
+    expect(parsed.rows).toEqual([{ team: 'Manchester United', altTeam: 'Manchester City', played: 13, hits: 7, percent: 54 }])
+    expect(rowMatches({ league: 'England · Premier League', rows: parsed.rows }, PL_CSV_TEAMS, [])).toEqual([{ team: 'Manchester United', csvTeam: null, reason: 'ambiguous' }])
   })
 })
