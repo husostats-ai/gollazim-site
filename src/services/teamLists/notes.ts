@@ -1,6 +1,7 @@
 import type { CategoryId } from '../../config/categories'
-import type { MatchListing } from './matching'
-import { isRatioType, TEAM_LIST_STALE_DAYS, TEAM_LIST_TYPES, type RatioRow, type ShotsRow, type TeamListType } from './types'
+import type { Match, TeamAlias } from '../../types'
+import { listCutoff, matchListing, type MatchListing } from './matching'
+import { isRatioType, TEAM_LIST_STALE_DAYS, TEAM_LIST_TYPES, type RatioRow, type ShotsRow, type TeamList, type TeamListType } from './types'
 
 // Admin kartındaki "Takım notları": yalnızca olgu (sayı, yüzde, maç sayısı). Bahis ya da tavsiye dili
 // kullanılmaz; çelişki işareti renk, simge ve metinle birlikte verilir (renk tek başına anlam taşımaz).
@@ -88,6 +89,24 @@ export function teamNotes(categoryId: CategoryId, listing: MatchListing, now: Da
       SIDE_ORDER[a.side] - SIDE_ORDER[b.side] ||
       TEAM_LIST_TYPES.indexOf(a.type) - TEAM_LIST_TYPES.indexOf(b.type),
   )
+}
+
+export interface MatchTeamNotes {
+  listing: MatchListing
+  notes: TeamNote[]
+}
+
+/**
+ * Kartın ve dondurmanın ortak kuralı: maçın başlama anından ÖNCE yapıştırılmış son listeler (saat
+ * bilinmiyorsa en son listeler). Şut listesinin eskiliği, maç başlamışsa başlama anına göre ölçülür.
+ * Kategori kapsam dışındaysa ya da maç beş büyük ligde değilse boş.
+ */
+export function matchTeamNotes(categoryId: CategoryId, match: Match, dayMatches: readonly Match[], lists: readonly TeamList[], aliases: readonly TeamAlias[], now: Date): MatchTeamNotes {
+  if (!TEAM_NOTE_CATEGORIES.includes(categoryId)) return { listing: { lists: [], listed: [] }, notes: [] }
+  const cutoff = listCutoff(match)
+  const listing = matchListing(match, dayMatches, lists, aliases, cutoff ?? undefined)
+  const at = cutoff && cutoff.getTime() < now.getTime() ? cutoff : now
+  return { listing, notes: teamNotes(categoryId, listing, at) }
 }
 
 const decimal = (n: number): string => n.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })

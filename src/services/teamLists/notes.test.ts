@@ -12,6 +12,7 @@ import {
   TEAM_NOTE_STALE_TEXT,
   TEAM_NOTES_DISCLAIMER,
   TEAM_NOTES_TITLE,
+  matchTeamNotes,
   teamNotes,
 } from './notes'
 import { teamListId, TEAM_LIST_TYPES, type RatioRow, type ShotsRow, type TeamList, type TeamListType } from './types'
@@ -87,5 +88,32 @@ describe('metinler', () => {
     const texts = [...Object.values(TEAM_LIST_LABELS), ...Object.values(SIGNAL_PREFIX), TEAM_NOTES_TITLE, TEAM_NOTES_DISCLAIMER, TEAM_NOTE_STALE_TEXT].join(' | ').toLocaleLowerCase('tr')
     expect(texts).not.toMatch(/seri|değerli|kaçırma|kesin|garanti|banko|kazandır|oyna|kupon|tavsiye|doğrulan|güvenli/)
     expect(TEAM_NOTES_DISCLAIMER).toBe('bilgi notu, tahmin değildir')
+  })
+})
+
+describe('matchTeamNotes: kart ve dondurmanın ortak kuralı', () => {
+  const before = list('cleanSheet', [ratio('Arsenal', 9)], '2026-12-06T10:00:00.000Z')
+  const after = list('cleanSheet', [ratio('Arsenal', 6)], '2026-12-06T16:00:00.000Z')
+
+  it('maçtan sonra yapıştırılan liste kullanılmaz (maç 17:00 TSİ = 14:00 UTC)', () => {
+    const { notes, listing } = matchTeamNotes('btts', match, [match], [before, after], [], new Date('2026-12-06T20:00:00.000Z'))
+    expect(listing.lists.map((l) => l.pastedAt)).toEqual([before.pastedAt])
+    expect(notes.map((n) => n.hits)).toEqual([9])
+  })
+
+  it('saat bilinmiyorsa en son liste', () => {
+    const noTime = { ...match, time: undefined }
+    expect(matchTeamNotes('btts', noTime, [noTime], [before, after], [], NOW).notes.map((n) => n.hits)).toEqual([6])
+  })
+
+  it('şutun eskiliği maç başlamışsa başlama anına göre', () => {
+    const s = list('shotsOnTarget', [shots('Arsenal')], '2026-11-22T09:00:00.000Z') // maçtan ~14,2 gün önce
+    expect(matchTeamNotes('ht05', match, [match], [s], [], new Date('2026-12-30T00:00:00.000Z')).notes[0].stale).toBe(true)
+    const fresh = list('shotsOnTarget', [shots('Arsenal')], '2026-11-23T09:00:00.000Z') // ~13,2 gün
+    expect(matchTeamNotes('ht05', match, [match], [fresh], [], new Date('2026-12-30T00:00:00.000Z')).notes[0].stale).toBeUndefined()
+  })
+
+  it('kapsam dışı kategori: liste olsa da boş', () => {
+    expect(matchTeamNotes('sh05', match, [match], [before], [], NOW)).toEqual({ listing: { lists: [], listed: [] }, notes: [] })
   })
 })

@@ -3,11 +3,12 @@ import { defaultThresholds, type CategoryId } from '../config/categories'
 import { analyzeDay, listedCategoriesByMatch, type DayAnalysis } from '../services/analysis/engine'
 import { DEFAULT_MARKET_CONFLICT_LIMIT } from '../services/analysis/market'
 import type { SortMode } from '../services/analysis/types'
-import { leagueRepo, aiRepo, aiSharesRepo, highlightsRepo, matchesRepo, matchNotesRepo, picksRepo, resultsRepo, settingsRepo, sharedRepo, storySelectionsRepo } from '../services/data'
+import { leagueRepo, teamListsRepo, aiRepo, aiSharesRepo, highlightsRepo, matchesRepo, matchNotesRepo, picksRepo, resultsRepo, settingsRepo, sharedRepo, storySelectionsRepo } from '../services/data'
 import { addHighlight, removeHighlight, type HighlightCandidate, type HighlightRefusal } from '../services/highlights/highlights'
 import { applyNoteChange, type NoteChange } from '../services/notes/matchNote'
 import { findActiveShared, recordShare } from '../services/story/shared'
 import type { StreakCandidate, StreakRefusal, StreakView } from '../services/streak/streak'
+import type { TeamList } from '../services/teamLists/types'
 import { closeActiveStreak, loadStreak, removePendingFromStreak, sendToStreak, takeBackFromStreak, undoActiveStreakClose, undoStreakRemoval, withdrawFromStreak } from '../services/streak/streakService'
 import { selectionsForDate, type DaySelections } from '../services/story/selection'
 import type { AiShare, AiVerdict, Highlight, LeagueTable, LeagueTableSnapshot, Match, MatchNote, MatchResult, Pick, SharedPick, TeamAlias, Thresholds } from '../types'
@@ -78,6 +79,9 @@ interface AppState {
   /** Yapıştırma geçmişi: karttaki form satırları maçtan önceki son görüntüden okunur */
   leagueSnapshots: LeagueTableSnapshot[]
   teamAliases: TeamAlias[]
+  /** Elle yapıştırılan takım listeleri (geçmiş dahil) ve takma adları; yalnızca admin kartındaki bilgi notu içindir */
+  teamLists: TeamList[]
+  teamListAliases: TeamAlias[]
   sortMode: SortMode
   setSortMode: (mode: SortMode) => void
   analysis: DayAnalysis
@@ -127,6 +131,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [leagueTables, setLeagueTables] = useState<LeagueTable[]>([])
   const [teamAliases, setTeamAliases] = useState<TeamAlias[]>([])
   const [leagueSnapshots, setLeagueSnapshots] = useState<LeagueTableSnapshot[]>([])
+  const [teamLists, setTeamLists] = useState<TeamList[]>([])
+  const [teamListAliases, setTeamListAliases] = useState<TeamAlias[]>([])
   // Seçim yazmaları sırayla yapılır ki art arda işaretlemelerde son durum kalsın.
   const selectionWrites = useRef<Promise<void>>(Promise.resolve())
   const noteWrites = useRef<Promise<void>>(Promise.resolve())
@@ -139,13 +145,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      const [nextDates, nextThresholds, nextMarketLimit, nextTables, nextAliases, nextSnapshots] = await Promise.all([
+      const [nextDates, nextThresholds, nextMarketLimit, nextTables, nextAliases, nextSnapshots, nextTeamLists, nextTeamListAliases] = await Promise.all([
         matchesRepo.listDates(),
         settingsRepo.getThresholds(),
         settingsRepo.getMarketConflictLimit(),
         leagueRepo.listTables(),
         leagueRepo.listAliases(),
         leagueRepo.listSnapshots(),
+        teamListsRepo.list(),
+        teamListsRepo.listAliases(),
       ])
       if (cancelled) return
       const date = selectedDate && nextDates.includes(selectedDate) ? selectedDate : pickDefaultDate(nextDates, today)
@@ -167,6 +175,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setLeagueTables(nextTables)
       setTeamAliases(nextAliases)
       setLeagueSnapshots(nextSnapshots)
+      setTeamLists(nextTeamLists)
+      setTeamListAliases(nextTeamListAliases)
       setSelectedDate(date)
       setMatches(nextMatches)
       setResults(Object.fromEntries(nextResults.map((r) => [r.matchId, r])))
@@ -386,6 +396,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     leagueTables,
     teamAliases,
     leagueSnapshots,
+    teamLists,
+    teamListAliases,
     sharedPicks,
     recordShared,
     removeShared,

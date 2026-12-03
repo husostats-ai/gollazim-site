@@ -3,6 +3,7 @@ import { marketNotes } from '../services/analysis/market'
 import { statSummary } from '../services/analysis/summary'
 import { FORM_BLOCK_TEXT, matchForms, matchStandings, playedHint, STANDING_BLOCK_TEXT, type TeamForm as TeamFormInfo } from '../services/league/standing'
 import type { Prediction, SortMode } from '../services/analysis/types'
+import { matchTeamNotes } from '../services/teamLists/notes'
 import { useApp } from '../state/AppContext'
 import type { SharedPick } from '../types'
 import { formatScore } from '../utils/score'
@@ -19,6 +20,7 @@ import ReliabilityBadge from './ReliabilityBadge'
 import ScoreOdds from './ScoreOdds'
 import SharedBadge from './SharedBadge'
 import TeamForm, { type TeamFormValue } from './TeamForm'
+import TeamNotes from './TeamNotes'
 import Stars from './Stars'
 import StreakButton from './StreakButton'
 
@@ -41,11 +43,13 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
     prediction
   const category = getCategory(categoryId)
   const summary = statSummary(match, categoryId)
-  const { pickFor, results, marketConflictLimit, matches, leagueTables, leagueSnapshots, teamAliases } = useApp()
+  const { pickFor, results, marketConflictLimit, matches, leagueTables, leagueSnapshots, teamAliases, teamLists, teamListAliases } = useApp()
   // Lig tablosu yalnızca gösterilir; tablo yoksa kartta hiçbir şey değişmez.
   const standings = matchStandings(match, matches, leagueTables, teamAliases, new Date())
   const forms = matchForms(match, matches, leagueSnapshots, teamAliases)
   const gameWeek = (standings.home ?? standings.away)?.detail?.gameWeek
+  // Takım listeleri yalnızca bilgi notudur (beş büyük lig, dört kategori); liste yoksa kartta hiçbir şey değişmez.
+  const { notes: teamNotes } = matchTeamNotes(categoryId, match, matches, teamLists, teamListAliases, new Date())
   const pick = pickFor(match.id, categoryId)
   const score = formatScore(results[match.id])
 
@@ -146,6 +150,8 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
         footer={gameWeek != null ? `CSV turu ${gameWeek} · tablo MP ${[standings.home?.played, standings.away?.played].filter((n) => n !== undefined).join(' / ')}` : null}
         testId="league-form"
       />
+
+      <TeamNotes notes={teamNotes} />
 
       <div className="flex flex-wrap items-center gap-1.5">
         <HighlightButton prediction={prediction} />
