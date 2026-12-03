@@ -1,27 +1,23 @@
 import { isTeamListLeague } from './matching'
-import { isRatioType, RATIO_ROW_LIMIT, teamListId, TEAM_LIST_TYPES, type RatioRow, type ShotsRow, type SkippedLine, type TeamList, type TeamListType } from './types'
+import { isRateType, teamListId, TEAM_LIST_TYPES, type RateRow, type ShotsRow, type SkippedLine, type TeamList, type TeamListType } from './types'
 
 // Yedekten okunan takım listeleri: biçimi bozuk kayıt ya da satır atlanır, eksik alan uydurulmaz.
 // Listesi olmayan eski yedekte hiç liste gelmez.
 
-const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isInt = (v: unknown, min: number): v is number => Number.isInteger(v) && (v as number) >= min
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+const isTeam = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
 
-function ratioRow(raw: unknown): RatioRow | null {
+function rateRow(raw: unknown): RateRow | null {
   if (typeof raw !== 'object' || raw === null) return null
-  const r = raw as Partial<RatioRow>
-  if (typeof r.team !== 'string' || r.team.trim() === '') return null
-  if (!isInt(r.total, 1) || !isInt(r.hits, 0) || r.hits > r.total || !isNum(r.percent) || r.percent < 0 || r.percent > 100) return null
-  if (typeof r.nextMatch !== 'string' || !DAY.test(r.nextMatch) || typeof r.nextMatchRaw !== 'string') return null
-  return { team: r.team, hits: r.hits, total: r.total, percent: r.percent, nextMatch: r.nextMatch, nextMatchRaw: r.nextMatchRaw }
+  const r = raw as Partial<RateRow>
+  if (!isTeam(r.team) || !isInt(r.played, 1) || !isInt(r.hits, 0) || r.hits > r.played || !isInt(r.percent, 0) || r.percent > 100) return null
+  return { team: r.team, played: r.played, hits: r.hits, percent: r.percent }
 }
 
 function shotsRow(raw: unknown): ShotsRow | null {
   if (typeof raw !== 'object' || raw === null) return null
   const r = raw as Partial<ShotsRow>
-  if (typeof r.team !== 'string' || r.team.trim() === '') return null
-  if (!isInt(r.played, 1) || !isInt(r.shots, 0) || !isInt(r.goals, 0)) return null
+  if (!isTeam(r.team) || !isInt(r.played, 1) || !isInt(r.shots, 0) || !isInt(r.goals, 0)) return null
   return { team: r.team, played: r.played, shots: r.shots, goals: r.goals }
 }
 
@@ -45,9 +41,9 @@ export function normalizeTeamLists(raw: unknown): TeamList[] {
     if (typeof r.pastedAt !== 'string' || Number.isNaN(Date.parse(r.pastedAt)) || !Array.isArray(r.rows)) continue
     const league = r.league as string
     const base = { id: teamListId(type, league, r.pastedAt), league, source: typeof r.source === 'string' ? r.source : '', pastedAt: r.pastedAt, skipped: skippedLines(r.skipped) }
-    const list: TeamList = isRatioType(type)
-      ? { ...base, type, rows: r.rows.map(ratioRow).filter((x): x is RatioRow => x !== null).slice(0, RATIO_ROW_LIMIT) }
-      : { ...base, type: 'shotsOnTarget', rows: r.rows.map(shotsRow).filter((x): x is ShotsRow => x !== null) }
+    const list: TeamList = isRateType(type)
+      ? { ...base, type, rows: r.rows.map(rateRow).filter((x): x is RateRow => x !== null) }
+      : { ...base, type: 'shots', rows: r.rows.map(shotsRow).filter((x): x is ShotsRow => x !== null) }
     byId.set(list.id, list)
   }
   return [...byId.values()]

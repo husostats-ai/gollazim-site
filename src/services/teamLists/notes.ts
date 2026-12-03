@@ -1,10 +1,10 @@
 import type { CategoryId } from '../../config/categories'
 import type { Match, TeamAlias } from '../../types'
 import { listCutoff, matchListing, type MatchListing } from './matching'
-import { isRatioType, TEAM_LIST_STALE_DAYS, TEAM_LIST_TYPES, type RatioRow, type ShotsRow, type FrozenTeamNote, type TeamList, type TeamListType } from './types'
+import { isRateType, NOTE_RULES, TEAM_LIST_STALE_DAYS, type FrozenTeamNote, type NoteRule, type RateRow, type ShotsRow, type TeamList } from './types'
 
-// Admin kartındaki "Takım notları": yalnızca olgu (sayı, yüzde, maç sayısı). Bahis ya da tavsiye dili
-// kullanılmaz; çelişki işareti renk, simge ve metinle birlikte verilir (renk tek başına anlam taşımaz).
+// Admin kartındaki "Takım notları": yalnızca olgu (ham sayı önce, yüzde ikinci plan). Bahis ya da tavsiye
+// dili kullanılmaz; çelişki işareti renk, simge ve metinle birlikte verilir (renk tek başına anlam taşımaz).
 
 /** conflict: öneriyle ters yönde bilgi. support: aynı yönde bilgi (nötr gösterilir). neutral: yalnızca bilgi. */
 export type NoteSignal = FrozenTeamNote['signal']
@@ -12,31 +12,23 @@ export type NoteSignal = FrozenTeamNote['signal']
 /** Notların çıktığı kartlar (yalnızca beş büyük lig maçlarında) */
 export const TEAM_NOTE_CATEGORIES: readonly CategoryId[] = ['over25', 'btts', 'over25btts', 'ht05']
 
-export interface TeamNote {
-  type: TeamListType
-  side: 'home' | 'away'
-  /** Listedeki takım adı */
-  team: string
+export interface TeamNote extends FrozenTeamNote {
   /** Maçtaki (CSV) takım adı */
   csvTeam: string
-  listPastedAt: string
-  signal: NoteSignal
-  /** Oran listeleri */
-  hits?: number
-  total?: number
-  percent?: number
-  /** Şut listesi: maç başına kaleyi bulan şut (1 ondalık) ve maç sayısı */
-  perGame?: number
-  played?: number
-  /** Şut listesi TEAM_LIST_STALE_DAYS günden eski */
-  stale?: boolean
 }
 
-export const TEAM_LIST_LABELS: Record<TeamListType, string> = {
+export const TEAM_LIST_LABELS = {
   cleanSheet: 'Kalesini gole kapattığı maç',
   over25: '2.5 ÜST biten maç',
-  under25: '2.5 ALT biten maç',
-  shotsOnTarget: 'Kaleyi bulan şut',
+  shots: 'Maç başı şut',
+} as const
+
+/** Kartta notun etiketi: 2.5 ALT, 2.5 ÜST listesinden türetilir (O − 2.5 ÜST) */
+export const RULE_LABELS: Record<NoteRule, string> = {
+  cleanSheetHigh: TEAM_LIST_LABELS.cleanSheet,
+  overHigh: TEAM_LIST_LABELS.over25,
+  overLow: '2.5 ALT biten maç',
+  shots: TEAM_LIST_LABELS.shots,
 }
 
 export const TEAM_NOTES_TITLE = 'Takım notları'
@@ -48,46 +40,54 @@ export const SIGNAL_PREFIX: Record<NoteSignal, string> = { conflict: 'Çelişki'
 /** Kartta açık görünen en fazla satır; kalanlar "+N not daha" ile açılır */
 export const TEAM_NOTES_VISIBLE = 3
 
-/** Gol beklentisi olan öneriler: kalesini kapatma ya da 2.5 ALT listesi bunlarla ters yöndedir */
-const GOAL_CATEGORIES: readonly CategoryId[] = ['over25', 'btts', 'over25btts']
-/** 2.5 ÜST listesinin aynı yönde sayıldığı öneriler */
-const OVER_CATEGORIES: readonly CategoryId[] = ['over25', 'over25btts']
+/** Bir oran satırının tetiklediği kural (eşikler sabit, O ≥ 8); eşik altındaysa null */
+export function rateRule(type: 'cleanSheet' | 'over25', row: RateRow): Exclude<NoteRule, 'shots'> | null {
+  if (row.played < NOTE_RULES.minPlayed) return null
+  if (type === 'cleanSheet') return row.percent >= NOTE_RULES.cleanSheetHigh ? 'cleanSheetHigh' : null
+  if (row.percent <= NOTE_RULES.overLow) return 'overLow'
+  if (row.percent >= NOTE_RULES.overHigh) return 'overHigh'
+  return null
+}
 
-/** Bir liste türünün bir öneri kategorisindeki işareti. İY 0.5 ÜST ve şut listesi her zaman nötr. */
-export function signalFor(categoryId: CategoryId, type: TeamListType): NoteSignal {
-  if (type === 'shotsOnTarget' || categoryId === 'ht05') return 'neutral'
-  if ((type === 'cleanSheet' || type === 'under25') && GOAL_CATEGORIES.includes(categoryId)) return 'conflict'
-  if (type === 'over25' && OVER_CATEGORIES.includes(categoryId)) return 'support'
-  return 'neutral'
+/**
+ * Bir kuralın bir kategori kartındaki işareti; null: bu kartta not çıkmaz.
+ * - Kalesini kapatma ≥ %50: KG VAR, 2.5 ÜST, 2.5 ÜST & KG VAR'da çelişki
+ * - 2.5 ÜST ≤ %40: 2.5 ÜST ve 2.5 ÜST & KG VAR'da çelişki
+ * - 2.5 ÜST ≥ %60: 2.5 ÜST ve 2.5 ÜST & KG VAR'da aynı yönde
+ * - İY 0.5 ÜST: aynı bilgiler nötr. Şut: dört kartta nötr.
+ */
+export function signalFor(categoryId: CategoryId, rule: NoteRule): NoteSignal | null {
+  if (!TEAM_NOTE_CATEGORIES.includes(categoryId)) return null
+  if (rule === 'shots' || categoryId === 'ht05') return 'neutral'
+  if (rule === 'cleanSheetHigh') return 'conflict'
+  if (categoryId === 'btts') return null
+  return rule === 'overLow' ? 'conflict' : 'support'
 }
 
 const SIGNAL_ORDER: Record<NoteSignal, number> = { conflict: 0, support: 1, neutral: 2 }
+const RULE_ORDER: Record<NoteRule, number> = { cleanSheetHigh: 0, overLow: 1, overHigh: 2, shots: 3 }
 const SIDE_ORDER = { home: 0, away: 1 } as const
-
 const DAY_MS = 86_400_000
 
 /**
- * Bir kategori kartındaki notlar, gösterim sırasıyla: önce çelişki, sonra aynı yönde, sonra nötr;
- * aynı işarette ev takımı önce, sonra liste türü sırası. Kategori kapsam dışındaysa boş.
- * now: şut listesinin eskiliği bu ana göre (dondurmada maçın başlama anı).
+ * Bir kategori kartındaki notlar, gösterim sırasıyla: çelişki, aynı yönde, (İY 0.5 ÜST'te nötr bilgiler),
+ * şut; aynı düzeyde ev takımı önce. Kategori kapsam dışındaysa boş.
+ * now: listenin eskiliği bu ana göre (maç başlamışsa başlama anı).
  */
 export function teamNotes(categoryId: CategoryId, listing: MatchListing, now: Date): TeamNote[] {
-  if (!TEAM_NOTE_CATEGORIES.includes(categoryId)) return []
-  const notes = listing.listed.map(({ side, csvTeam, list, row }): TeamNote => {
-    const base = { type: list.type, side, team: row.team, csvTeam, listPastedAt: list.pastedAt, signal: signalFor(categoryId, list.type) }
-    if (isRatioType(list.type)) {
-      const r = row as RatioRow
-      return { ...base, hits: r.hits, total: r.total, percent: r.percent }
-    }
-    const r = row as ShotsRow
-    const age = (now.getTime() - Date.parse(list.pastedAt)) / DAY_MS
-    return { ...base, perGame: Math.round((r.shots / r.played) * 10) / 10, played: r.played, ...(age > TEAM_LIST_STALE_DAYS && { stale: true }) }
-  })
+  const notes: TeamNote[] = []
+  for (const { side, csvTeam, list, row } of listing.listed) {
+    const rule: NoteRule | null = isRateType(list.type) ? rateRule(list.type, row as RateRow) : 'shots'
+    if (!rule) continue
+    const signal = signalFor(categoryId, rule)
+    if (!signal) continue
+    const stale = (now.getTime() - Date.parse(list.pastedAt)) / DAY_MS > TEAM_LIST_STALE_DAYS
+    const base = { rule, side, team: row.team, csvTeam, played: row.played, listPastedAt: list.pastedAt, signal, ...(stale && { stale: true }) }
+    notes.push(rule === 'shots' ? { ...base, shots: (row as ShotsRow).shots } : { ...base, hits: (row as RateRow).hits, percent: (row as RateRow).percent })
+  }
   return notes.sort(
     (a, b) =>
-      SIGNAL_ORDER[a.signal] - SIGNAL_ORDER[b.signal] ||
-      SIDE_ORDER[a.side] - SIDE_ORDER[b.side] ||
-      TEAM_LIST_TYPES.indexOf(a.type) - TEAM_LIST_TYPES.indexOf(b.type),
+      SIGNAL_ORDER[a.signal] - SIGNAL_ORDER[b.signal] || RULE_ORDER[a.rule] - RULE_ORDER[b.rule] || SIDE_ORDER[a.side] - SIDE_ORDER[b.side],
   )
 }
 
@@ -98,7 +98,7 @@ export interface MatchTeamNotes {
 
 /**
  * Kartın ve dondurmanın ortak kuralı: maçın başlama anından ÖNCE yapıştırılmış son listeler (saat
- * bilinmiyorsa en son listeler). Şut listesinin eskiliği, maç başlamışsa başlama anına göre ölçülür.
+ * bilinmiyorsa en son listeler). Eskilik, maç başlamışsa başlama anına göre ölçülür.
  * Kategori kapsam dışındaysa ya da maç beş büyük ligde değilse boş.
  */
 export function matchTeamNotes(categoryId: CategoryId, match: Match, dayMatches: readonly Match[], lists: readonly TeamList[], aliases: readonly TeamAlias[], now: Date): MatchTeamNotes {
@@ -111,15 +111,18 @@ export function matchTeamNotes(categoryId: CategoryId, match: Match, dayMatches:
 
 const decimal = (n: number): string => n.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-/** "Kalesini gole kapattığı maç: 9/10 · %90" ya da "Kaleyi bulan şut: maç başı 5,2 · 14 maç" */
-export function noteValueText(note: TeamNote): string {
-  const label = TEAM_LIST_LABELS[note.type]
-  if (note.type === 'shotsOnTarget') return `${label}: maç başı ${decimal(note.perGame!)} · ${note.played} maç`
-  return `${label}: ${note.hits}/${note.total} · %${note.percent}`
+/** Notun parçaları: etiket, ham değer (önce) ve ikinci plandaki bilgi */
+export function noteParts(note: FrozenTeamNote): { label: string; value: string; detail: string } {
+  const label = RULE_LABELS[note.rule]
+  if (note.rule === 'shots') return { label, value: decimal(Math.round((note.shots! / note.played) * 10) / 10), detail: `${note.played} maç` }
+  // 2.5 ALT: O − 2.5 ÜST; yüzde de kaynağın 2.5 ÜST yüzdesinden türetilir.
+  if (note.rule === 'overLow') return { label, value: `${note.played - note.hits!}/${note.played}`, detail: `%${100 - note.percent!}` }
+  return { label, value: `${note.hits}/${note.played}`, detail: `%${note.percent}` }
 }
 
-/** Satırın tam metni (ekran okuyucu ve testler için): "Çelişki: Ev Arsenal · Kalesini … · güncel olmayabilir" */
-export function noteLine(note: TeamNote): string {
+/** Satırın tam metni (ekran okuyucu ve testler için): "Çelişki: Ev Arsenal · Kalesini gole kapattığı maç: 7/13 (%54)" */
+export function noteLine(note: FrozenTeamNote): string {
   const prefix = SIGNAL_PREFIX[note.signal]
-  return [`${prefix ? `${prefix}: ` : ''}${SIDE_LABEL[note.side]} ${note.team} · ${noteValueText(note)}`, note.stale ? TEAM_NOTE_STALE_TEXT : null].filter(Boolean).join(' · ')
+  const { label, value, detail } = noteParts(note)
+  return [`${prefix ? `${prefix}: ` : ''}${SIDE_LABEL[note.side]} ${note.team} · ${label}: ${value} (${detail})`, note.stale ? TEAM_NOTE_STALE_TEXT : null].filter(Boolean).join(' · ')
 }

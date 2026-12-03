@@ -60,8 +60,8 @@ const TEAM_LIST_KEYS = ['teamListsAtFreeze', 'teamNotesAtFreeze', 'teamNoteConfl
 const withTeamNotes = (picks: Pick[]): Pick[] =>
   picks.map((p) => ({
     ...p,
-    teamListsAtFreeze: [{ type: 'cleanSheet', pastedAt: '2026-10-04T04:04:04.000Z' }],
-    teamNotesAtFreeze: [{ type: 'cleanSheet', side: 'home', team: TEAM_CANARY, listPastedAt: '2026-10-04T04:04:04.000Z', signal: 'conflict', hits: 7, total: 13, percent: 54 }],
+    teamListsAtFreeze: [{ type: 'cleanSheet', pastedAt: '2026-10-04T04:04:04.000Z', home: { played: 13, hits: 7, percent: 54 } }],
+    teamNotesAtFreeze: [{ rule: 'cleanSheetHigh', side: 'home', team: TEAM_CANARY, played: 13, hits: 7, percent: 54, listPastedAt: '2026-10-04T04:04:04.000Z', signal: 'conflict' }],
     teamNoteConflict: true,
   }))
 
@@ -71,7 +71,7 @@ describe('dondurulan önerinin takım listesi alanları yalnızca admin verisind
     const recorded = buildMemberPayload(memberInput({ picks: withTeamNotes(PICKS) }))
     expect(recorded).toEqual(plain)
     const text = JSON.stringify(recorded)
-    for (const value of [...TEAM_LIST_KEYS, TEAM_CANARY, 'cleanSheet', '2026-10-04T04:04:04']) expect(text, value).not.toContain(value)
+    for (const value of [...TEAM_LIST_KEYS, TEAM_CANARY, 'cleanSheet', 'cleanSheetHigh', '2026-10-04T04:04:04']) expect(text, value).not.toContain(value)
   })
 
   it('istatistik ve yıldız istatistiği alanlardan etkilenmez', () => {

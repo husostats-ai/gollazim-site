@@ -1,38 +1,35 @@
-// "Takım listeleri": üçüncü taraf istatistik sitesinden elle yapıştırılan takım tabloları.
-// YALNIZCA ADMIN: analize, istatistiğe, yıldıza, AI prompt'una, Story/paylaşım metinlerine,
+// "Takım listeleri": üçüncü taraf istatistik sitesinden elle yapıştırılan, ligin tamamını içeren takım
+// tabloları. YALNIZCA ADMIN: analize, istatistiğe, yıldıza, AI prompt'una, Story/paylaşım metinlerine,
 // üye paketine ve üye sitesine girmez (bkz. isolation.test.ts). Kartta yalnızca bilgi notudur.
 
-/** Liste türü. Oran listeleri (son N maçın kaçı) ve kaleyi bulan şut listesi. */
-export type TeamListType = 'cleanSheet' | 'over25' | 'under25' | 'shotsOnTarget'
-/** Satırında "sıradaki maç" tarihi olan oran listeleri */
-export type RatioListType = Exclude<TeamListType, 'shotsOnTarget'>
+/**
+ * Liste türü. cleanSheet: kalesini gole kapattığı maç. over25: 2.5 ÜST biten maç (2.5 ALT ayrı liste
+ * değildir: O − 2.5 ÜST). shots: şut (Şutlar sütunu ev + deplasman toplamı).
+ */
+export type TeamListType = 'cleanSheet' | 'over25' | 'shots'
+/** Oran listeleri: O maçın kaçında, yüzde */
+export type RateListType = Exclude<TeamListType, 'shots'>
 
-export const TEAM_LIST_TYPES: readonly TeamListType[] = ['cleanSheet', 'over25', 'under25', 'shotsOnTarget']
-export const RATIO_LIST_TYPES: readonly RatioListType[] = ['cleanSheet', 'over25', 'under25']
+export const TEAM_LIST_TYPES: readonly TeamListType[] = ['cleanSheet', 'over25', 'shots']
 
-export const isRatioType = (type: TeamListType): type is RatioListType => type !== 'shotsOnTarget'
+export const isRateType = (type: TeamListType): type is RateListType => type !== 'shots'
 
-/** Oran listesi satırı: "Takım | 9 /10 maçlar | %90 | 6/12" */
-export interface RatioRow {
+/** Oran listesi satırı: "Takım | O | sayı | % | Ev % | Dep %" (ev/dep yüzdeleri saklanmaz) */
+export interface RateRow {
   team: string
+  /** O: oynanan maç */
+  played: number
   /** Koşulun görüldüğü maç sayısı */
   hits: number
-  /** Bakılan maç sayısı */
-  total: number
   /** Kaynakta yazan yüzde (0-100) */
   percent: number
-  /** Sıradaki maç günü, yılı tahmin edilmiş (YYYY-MM-DD) */
-  nextMatch: string
-  /** Kaynakta yazan hâli ("6/12") */
-  nextMatchRaw: string
 }
 
-/** Kaleyi bulan şut satırı. Ev ve deplasman kolonları saklanmaz (ev/dep maç sayısı bilinmiyor). */
+/** Şut satırı: "Takım | O | Şutlar | Goller | Ev | Dep" (ev/dep sütunları saklanmaz) */
 export interface ShotsRow {
   team: string
-  /** Oynanan maç sayısı */
   played: number
-  /** Kaleyi bulan şut toplamı */
+  /** Toplam şut (ev + deplasman) */
   shots: number
   goals: number
 }
@@ -56,35 +53,50 @@ interface TeamListBase {
   skipped: SkippedLine[]
 }
 
-export type TeamList = (TeamListBase & { type: RatioListType; rows: RatioRow[] }) | (TeamListBase & { type: 'shotsOnTarget'; rows: ShotsRow[] })
+export type TeamList = (TeamListBase & { type: RateListType; rows: RateRow[] }) | (TeamListBase & { type: 'shots'; rows: ShotsRow[] })
 
 export const teamListId = (type: TeamListType, league: string, pastedAt: string): string => `${type}|${league}|${pastedAt}`
 
-/** Oran listelerinden alınan en fazla satır */
-export const RATIO_ROW_LIMIT = 15
-/** Şut listesi bu kadar günden eskiyse notun yanında "güncel olmayabilir" yazar */
+/** Liste bu kadar günden eskiyse notun yanında "güncel olmayabilir" yazar */
 export const TEAM_LIST_STALE_DAYS = 14
 
-/** Dondurulan öneride bir not: listedeki takım adı ve değerler, işaret ve listenin yapıştırılma anı */
+/**
+ * Not kuralları (sabit). Yalnızca O ≥ minPlayed olan takım için:
+ * - cleanSheetHigh: kalesini gole kapattığı maç ≥ %50
+ * - overLow: 2.5 ÜST ≤ %40 (2.5 ALT = O − 2.5 ÜST)
+ * - overHigh: 2.5 ÜST ≥ %60
+ */
+export const NOTE_RULES = { minPlayed: 8, cleanSheetHigh: 50, overLow: 40, overHigh: 60 } as const
+
+/** Notun dayandığı kural; shots: şut satırı (eşik yok) */
+export type NoteRule = 'cleanSheetHigh' | 'overLow' | 'overHigh' | 'shots'
+
+/** Dondurulan öneride bir not (kartta çıkan satır) */
 export interface FrozenTeamNote {
-  type: TeamListType
+  rule: NoteRule
   side: 'home' | 'away'
+  /** Listedeki takım adı */
   team: string
+  played: number
+  /** Oran notları: koşulun görüldüğü maç ve kaynak yüzdesi (2.5 ÜST listesinde her zaman ÜST sayısı) */
+  hits?: number
+  percent?: number
+  /** Şut notu: toplam şut */
+  shots?: number
   listPastedAt: string
   signal: 'conflict' | 'support' | 'neutral'
-  hits?: number
-  total?: number
-  percent?: number
-  perGame?: number
-  played?: number
+  /** Liste maçtan TEAM_LIST_STALE_DAYS günden önce yapıştırılmış */
   stale?: boolean
 }
 
+/** Donma anında bir listede takımın ham değerleri (eşik altında kalsa da): sonradan ölçüm için */
+export type FrozenListValue = { played: number; hits: number; percent: number } | { played: number; shots: number }
+
 /** Dondurulan öneriye yazılan takım listesi alanları (yalnızca admin; ölçüm için) */
 export interface FrozenTeamListsFields {
-  /** Maçtan önce yapıştırılmış, bu maç için kullanılabilen listeler (kapsam) */
-  teamListsAtFreeze: { type: TeamListType; pastedAt: string }[]
-  /** Kartta çıkan notlar; liste vardı ama takım yoktuysa [] */
+  /** Maçtan önce yapıştırılmış, maçın liginde kullanılabilen listeler; takım eşleştiyse ham değerleri */
+  teamListsAtFreeze: { type: TeamListType; pastedAt: string; home?: FrozenListValue; away?: FrozenListValue }[]
+  /** Kartta çıkan notlar (eşiği geçenler ve şut); hiç not yoksa [] */
   teamNotesAtFreeze: FrozenTeamNote[]
   /** En az bir çelişki notu var mı */
   teamNoteConflict: boolean

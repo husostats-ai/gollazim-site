@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { noteLine, noteValueText, SIDE_LABEL, SIGNAL_PREFIX, TEAM_NOTE_STALE_TEXT, TEAM_NOTES_DISCLAIMER, TEAM_NOTES_TITLE, TEAM_NOTES_VISIBLE, type NoteSignal, type TeamNote } from '../services/teamLists/notes'
+import { noteLine, noteParts, SIDE_LABEL, SIGNAL_PREFIX, TEAM_NOTE_STALE_TEXT, TEAM_NOTES_DISCLAIMER, TEAM_NOTES_TITLE, TEAM_NOTES_VISIBLE, type NoteSignal, type TeamNote } from '../services/teamLists/notes'
 
 // Admin kartındaki "Takım notları": yalnızca gösterim. Çelişki amber renk + ⚠ + "Çelişki:" metniyle,
 // aynı yönde bilgi nötr mavi-gri + ⓘ + "Aynı yönde:" metniyle verilir (yeşil yok; renk tek başına anlam taşımaz).
+// Ham sayı önde, yüzde ikinci planda; her notun altında "bilgi notu, tahmin değildir".
 
 export const SIGNAL_TONE: Record<NoteSignal, string> = {
   conflict: 'border-warn-line bg-warn-soft text-warn',
@@ -17,28 +18,32 @@ export default function TeamNotes({ notes }: { notes: readonly TeamNote[] }) {
   const shown = open ? notes : notes.slice(0, TEAM_NOTES_VISIBLE)
   const hidden = notes.length - TEAM_NOTES_VISIBLE
   return (
-    <section className="text-xs" data-testid="team-notes" aria-label={`${TEAM_NOTES_TITLE}: ${TEAM_NOTES_DISCLAIMER}`}>
-      <p className="mb-1 text-muted">
-        <span className="font-bold tracking-wide text-white uppercase">{TEAM_NOTES_TITLE}</span> · {TEAM_NOTES_DISCLAIMER}
-      </p>
+    <section className="text-xs" data-testid="team-notes" aria-label={TEAM_NOTES_TITLE}>
+      <p className="mb-1 font-bold tracking-wide text-white uppercase">{TEAM_NOTES_TITLE}</p>
       <ul className="flex flex-col gap-1">
-        {shown.map((note) => (
-          <li
-            key={`${note.type}|${note.side}`}
-            className={`rounded-lg border px-2 py-1 break-words ${SIGNAL_TONE[note.signal]}`}
-            data-testid="team-note"
-            data-signal={note.signal}
-            aria-label={noteLine(note)}
-          >
-            {SIGNAL_ICON[note.signal] && <span aria-hidden="true">{SIGNAL_ICON[note.signal]} </span>}
-            {SIGNAL_PREFIX[note.signal] && <span className="font-bold">{SIGNAL_PREFIX[note.signal]}: </span>}
-            <span className="font-semibold text-white">
-              {SIDE_LABEL[note.side]} {note.team}
-            </span>{' '}
-            · {noteValueText(note)}
-            {note.stale && <span className="font-bold text-warn"> · {TEAM_NOTE_STALE_TEXT}</span>}
-          </li>
-        ))}
+        {shown.map((note) => {
+          const { label, value, detail } = noteParts(note)
+          return (
+            <li
+              key={`${note.rule}|${note.side}`}
+              className={`rounded-lg border px-2 py-1 break-words ${SIGNAL_TONE[note.signal]}`}
+              data-testid="team-note"
+              data-signal={note.signal}
+              aria-label={`${noteLine(note)} · ${TEAM_NOTES_DISCLAIMER}`}
+            >
+              <p>
+                {SIGNAL_ICON[note.signal] && <span aria-hidden="true">{SIGNAL_ICON[note.signal]} </span>}
+                {SIGNAL_PREFIX[note.signal] && <span className="font-bold">{SIGNAL_PREFIX[note.signal]}: </span>}
+                <span className="font-semibold text-white">
+                  {SIDE_LABEL[note.side]} {note.team}
+                </span>{' '}
+                · {label}: <span className="font-bold text-white">{value}</span> <span className="opacity-75">({detail})</span>
+                {note.stale && <span className="font-bold text-warn"> · {TEAM_NOTE_STALE_TEXT}</span>}
+              </p>
+              <p className="text-[11px] text-muted">{TEAM_NOTES_DISCLAIMER}</p>
+            </li>
+          )
+        })}
       </ul>
       {hidden > 0 && (
         <button

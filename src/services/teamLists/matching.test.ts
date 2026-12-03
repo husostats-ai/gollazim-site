@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest'
 import type { TeamAlias } from '../../types'
 import { makeMatch } from '../analysis/testUtils'
 import { aliasId } from '../league/matching'
-import { isTeamListLeague, listCutoff, listFor, matchListing, TEAM_LIST_LEAGUES, unmatchedRows } from './matching'
-import { teamListId, type RatioRow, type ShotsRow, type TeamList } from './types'
+import { isTeamListLeague, listCutoff, listFor, matchListing, rowMatches, TEAM_LIST_LEAGUES } from './matching'
+import { teamListId, type RateRow, type ShotsRow, type TeamList } from './types'
 
 const PL = 'England · Premier League'
 const DAY = '2026-12-06'
 
-const ratio = (team: string, nextMatch = DAY, hits = 9, total = 10): RatioRow => ({ team, hits, total, percent: Math.round((hits / total) * 100), nextMatch, nextMatchRaw: '6/12' })
-const shots = (team: string, played = 14, s = 73): ShotsRow => ({ team, played, shots: s, goals: 28 })
-
-const list = (type: TeamList['type'], rows: (RatioRow | ShotsRow)[], pastedAt = '2026-12-05T09:00:00.000Z', league = PL): TeamList =>
+const rate = (team: string, hits = 7, played = 13): RateRow => ({ team, played, hits, percent: Math.round((hits / played) * 100) })
+const shots = (team: string): ShotsRow => ({ team, played: 13, shots: 124, goals: 20 })
+const list = (type: TeamList['type'], rows: (RateRow | ShotsRow)[], pastedAt = '2026-12-05T09:00:00.000Z', league = PL): TeamList =>
   ({ id: teamListId(type, league, pastedAt), type, league, source: 'kaynak', pastedAt, skipped: [], rows }) as TeamList
 
-const match = makeMatch({}, { id: 'a', date: DAY, time: '17:00', league: PL, home: 'Arsenal FC', away: 'Chelsea' })
+// CSV yazımı FC'siz, kaynak yazımı FC/AFC'li (Premier Lig örneği)
+const match = makeMatch({}, { id: 'a', date: DAY, time: '17:00', league: PL, home: 'Arsenal', away: 'Hull City' })
 const other = makeMatch({}, { id: 'b', date: DAY, time: '20:00', league: PL, home: 'Liverpool', away: 'Everton' })
 const day = [match, other]
 
@@ -27,20 +27,20 @@ describe('kapsam: yalnızca beş büyük lig', () => {
     expect(isTeamListLeague(undefined)).toBe(false)
   })
 
-  it('beş lig dışındaki maçta, liste aynı adla kaydedilmiş olsa bile not yok', () => {
-    const wales = makeMatch({}, { date: DAY, league: 'Wales · Premier League', home: 'Arsenal FC', away: 'Chelsea' })
-    expect(matchListing(wales, [wales], [list('cleanSheet', [ratio('Arsenal')], undefined, 'Wales · Premier League')], [])).toEqual({ lists: [], listed: [] })
+  it('beş lig dışındaki maçta, liste aynı adla kaydedilmiş olsa bile eşleşme yok', () => {
+    const wales = makeMatch({}, { date: DAY, league: 'Wales · Premier League', home: 'Arsenal', away: 'Chelsea' })
+    expect(matchListing(wales, [wales], [list('cleanSheet', [rate('Arsenal FC')], undefined, 'Wales · Premier League')], [])).toEqual({ lists: [], listed: [] })
   })
 })
 
 describe('listFor: hangi liste', () => {
-  const old = list('cleanSheet', [ratio('Arsenal')], '2026-12-01T09:00:00.000Z')
-  const latest = list('cleanSheet', [ratio('Chelsea')], '2026-12-06T18:00:00.000Z')
+  const old = list('cleanSheet', [rate('Arsenal FC')], '2026-12-01T09:00:00.000Z')
+  const latest = list('cleanSheet', [rate('Chelsea FC')], '2026-12-06T18:00:00.000Z')
   const lists = [latest, old, list('over25', [], '2026-12-07T09:00:00.000Z')]
 
   it('verilmezse en son yapıştırılan; tür ve lig ayrı', () => {
     expect(listFor(lists, 'cleanSheet', PL)?.id).toBe(latest.id)
-    expect(listFor(lists, 'under25', PL)).toBeNull()
+    expect(listFor(lists, 'shots', PL)).toBeNull()
     expect(listFor(lists, 'cleanSheet', 'Spain · La Liga')).toBeNull()
   })
 
@@ -56,56 +56,63 @@ describe('listFor: hangi liste', () => {
   })
 })
 
-describe('matchListing: maçın takımları', () => {
-  it('oran listesinde yalnızca sıradaki maç günü maç gününe eşitse', () => {
-    const lists = [list('cleanSheet', [ratio('Arsenal'), ratio('Chelsea', '2026-12-07')])]
-    const { lists: available, listed } = matchListing(match, day, lists, [])
-    expect(available.map((l) => l.type)).toEqual(['cleanSheet'])
-    expect(listed.map((l) => [l.side, l.csvTeam, l.row.team])).toEqual([['home', 'Arsenal FC', 'Arsenal']])
+describe('matchListing: lig + takım adı (tarih yok)', () => {
+  it('FC/AFC farkı normalizasyonla tolere edilir; tarih sütunu aranmaz', () => {
+    const { lists, listed } = matchListing(match, day, [list('cleanSheet', [rate('Arsenal FC'), rate('Hull City AFC'), rate('Chelsea FC')])], [])
+    expect(lists.map((l) => l.type)).toEqual(['cleanSheet'])
+    expect(listed.map((l) => [l.side, l.csvTeam, l.row.team])).toEqual([
+      ['home', 'Arsenal', 'Arsenal FC'],
+      ['away', 'Hull City', 'Hull City AFC'],
+    ])
   })
 
-  it('şut listesinde tarih yok: lig + takım yeter', () => {
-    const { listed } = matchListing(match, day, [list('shotsOnTarget', [shots('Chelsea'), shots('Arsenal')])], [])
-    expect(listed.map((l) => [l.side, l.row.team])).toEqual([['home', 'Arsenal'], ['away', 'Chelsea']])
+  it('üç tür ayrı ayrı bağlanır', () => {
+    const lists = [list('cleanSheet', [rate('Arsenal FC')]), list('over25', [rate('Arsenal FC')]), list('shots', [shots('Arsenal')])]
+    expect(matchListing(match, day, lists, []).listed.map((l) => l.list.type)).toEqual(['cleanSheet', 'over25', 'shots'])
   })
 
   it('takım listede yoksa kapsam yine görünür (liste var, satır yok)', () => {
-    const { lists, listed } = matchListing(match, day, [list('over25', [ratio('Liverpool')])], [])
+    const { lists, listed } = matchListing(match, day, [list('over25', [rate('Liverpool FC')])], [])
     expect(lists).toHaveLength(1)
     expect(listed).toEqual([])
   })
 
-  it('takma ad: kaynak sitedeki farklı yazım ayrı tablodaki seçimle bağlanır', () => {
-    const lists = [list('cleanSheet', [ratio('The Gunners')])]
+  it('takma ad: kaynak sitedeki farklı yazım ayrı tablodaki seçimle bağlanır; başka ligin takma adı kullanılmaz', () => {
+    const lists = [list('cleanSheet', [rate('The Gunners')])]
     expect(matchListing(match, day, lists, []).listed).toEqual([])
-    const alias: TeamAlias = { id: aliasId(PL, 'Arsenal FC'), league: PL, csvTeam: 'Arsenal FC', tableTeam: 'The Gunners' }
-    expect(matchListing(match, day, lists, [alias]).listed.map((l) => l.csvTeam)).toEqual(['Arsenal FC'])
-    // Başka ligin takma adı kullanılmaz
-    expect(matchListing(match, day, lists, [{ ...alias, league: 'Spain · La Liga', id: aliasId('Spain · La Liga', 'Arsenal FC') }]).listed).toEqual([])
+    const alias: TeamAlias = { id: aliasId(PL, 'Arsenal'), league: PL, csvTeam: 'Arsenal', tableTeam: 'The Gunners' }
+    expect(matchListing(match, day, lists, [alias]).listed.map((l) => l.csvTeam)).toEqual(['Arsenal'])
+    expect(matchListing(match, day, lists, [{ ...alias, league: 'Spain · La Liga', id: aliasId('Spain · La Liga', 'Arsenal') }]).listed).toEqual([])
   })
 
   it('belirsiz normalize eşleşme yapılmaz (lig tablosuyla aynı kural)', () => {
-    const lists = [list('cleanSheet', [ratio('Arsenal'), ratio('Arsenal AFC')])]
-    expect(matchListing(match, day, lists, []).listed).toEqual([])
+    expect(matchListing(match, day, [list('cleanSheet', [rate('Arsenal FC'), rate('AFC Arsenal')])], []).listed).toEqual([])
   })
 
   it('before: maçtan sonra yapıştırılan liste kullanılmaz', () => {
-    const after = list('cleanSheet', [ratio('Arsenal')], '2026-12-06T16:00:00.000Z')
+    const after = list('cleanSheet', [rate('Arsenal FC')], '2026-12-06T16:00:00.000Z')
     expect(matchListing(match, day, [after], []).listed).toHaveLength(1)
     expect(matchListing(match, day, [after], [], listCutoff(match)!)).toEqual({ lists: [], listed: [] })
   })
 })
 
-describe('unmatchedRows: eşleşmeyen satırlar', () => {
-  it('takım adı bulunamadı / hiçbir maçla eşleşmedi; eşleşen satır listelenmez', () => {
-    const l = list('cleanSheet', [ratio('Arsenal'), ratio('Bilinmeyen Kulüp'), ratio('Liverpool', '2026-12-09')])
-    expect(unmatchedRows(l, day, [])).toEqual([
-      { team: 'Bilinmeyen Kulüp', reason: 'no-team' },
-      { team: 'Liverpool', reason: 'no-match' },
+describe('rowMatches: yapıştırma ekranında eşleşenler ve eşleşmeyenler', () => {
+  const csvTeams = ['Arsenal', 'Hull City', 'Liverpool', 'Everton']
+
+  it('eşleşen satır CSV adıyla; eşleşmeyen iki ayrı nedenle', () => {
+    const l = list('cleanSheet', [rate('Arsenal FC'), rate('Bilinmeyen Kulüp'), rate('Liverpool FC'), rate('Liverpool AFC'), rate('Everton')])
+    expect(rowMatches(l, csvTeams, [])).toEqual([
+      { team: 'Arsenal FC', csvTeam: 'Arsenal' },
+      { team: 'Bilinmeyen Kulüp', csvTeam: null, reason: 'no-team' },
+      { team: 'Liverpool FC', csvTeam: null, reason: 'ambiguous' },
+      { team: 'Liverpool AFC', csvTeam: null, reason: 'ambiguous' },
+      { team: 'Everton', csvTeam: 'Everton' },
     ])
   })
 
-  it('şut listesinde tarih denetimi yok', () => {
-    expect(unmatchedRows(list('shotsOnTarget', [shots('Everton'), shots('Yok FC')]), day, [])).toEqual([{ team: 'Yok FC', reason: 'no-team' }])
+  it('takma ad eklenince satır eşleşir', () => {
+    const l = list('shots', [shots('The Tigers')])
+    expect(rowMatches(l, csvTeams, [])[0].reason).toBe('no-team')
+    expect(rowMatches(l, csvTeams, [{ id: aliasId(PL, 'Hull City'), league: PL, csvTeam: 'Hull City', tableTeam: 'The Tigers' }])[0].csvTeam).toBe('Hull City')
   })
 })

@@ -60,8 +60,8 @@ function fullBackup(): BackupFile {
       aiShares: [{ id: MATCH, matchId: MATCH, date: DAY, firstN: 1, firstAt: '2026-10-15T10:00:00.000Z', lastN: 2, lastAt: '2026-10-15T12:00:00.000Z', votes: AI_PROVIDERS.map((p) => ({ provider: p.id, decision: 'strong' as const })), count: AI_PROVIDERS.length, decision: 'strong' }],
       matchNotes: [{ matchId: MATCH, text: 'Kadro açıklandı.\nİki oyuncu yok.', image: NOTE_IMAGE, publish: false, updatedAt: '2026-10-15T09:50:00.000Z' }],
       teamLists: [
-        { id: teamListId('cleanSheet', PL, LIST_AT), type: 'cleanSheet', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [{ line: 3, text: 'Bozuk satır', message: 'yüzde okunamadı' }], rows: [{ team: 'Arsenal', hits: 9, total: 10, percent: 90, nextMatch: '2026-10-18', nextMatchRaw: '18/10' }] },
-        { id: teamListId('shotsOnTarget', PL, LIST_AT), type: 'shotsOnTarget', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [], rows: [{ team: 'Arsenal', played: 7, shots: 36, goals: 14 }] },
+        { id: teamListId('cleanSheet', PL, LIST_AT), type: 'cleanSheet', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [{ line: 3, text: 'Bozuk satır', message: 'yüzde okunamadı' }], rows: [{ team: 'Arsenal FC', played: 13, hits: 7, percent: 54 }] },
+        { id: teamListId('shots', PL, LIST_AT), type: 'shots', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [], rows: [{ team: 'Arsenal', played: 13, shots: 124, goals: 20 }] },
       ],
       teamListAliases: [{ id: aliasId(PL, 'Arsenal FC'), league: PL, csvTeam: 'Arsenal FC', tableTeam: 'Arsenal' }],
       streakSteps: [{ id: streakStepId(MATCH, 'over25'), matchId: MATCH, categoryId: 'over25', seq: 1, addedAt: '2026-10-15T09:45:00.000Z', date: DAY, home: 'Aston Villa', away: 'Viking', time: '22:00', league: LEAGUE, publishedAt: '2026-10-15T10:00:00.000Z', lastOutcome: 'won' }],
@@ -159,7 +159,7 @@ describe('takım listeleri: yedek ve depo', () => {
       ...backup,
       teamLists: [
         ...backup.teamLists!,
-        { ...good, pastedAt: '2026-10-13T08:00:00.000Z', rows: [...good.rows, { team: 'Bozuk', hits: 11, total: 10, percent: 110, nextMatch: '2026-10-18', nextMatchRaw: '18/10' }] },
+        { ...good, pastedAt: '2026-10-13T08:00:00.000Z', rows: [...good.rows, { team: 'Bozuk', played: 10, hits: 11, percent: 110 }] },
         { ...good, league: 'Europe · UEFA Champions League', pastedAt: '2026-10-12T08:00:00.000Z' },
         { ...good, type: 'bilinmeyen', pastedAt: '2026-10-11T08:00:00.000Z' },
         'çöp',
@@ -167,7 +167,7 @@ describe('takım listeleri: yedek ve depo', () => {
     })
     const lists = await db.teamLists.toArray()
     expect(lists.map((l) => l.pastedAt).sort()).toEqual(['2026-10-13T08:00:00.000Z', LIST_AT, LIST_AT])
-    expect(lists.find((l) => l.pastedAt === '2026-10-13T08:00:00.000Z')!.rows.map((r) => r.team)).toEqual(['Arsenal'])
+    expect(lists.find((l) => l.pastedAt === '2026-10-13T08:00:00.000Z')!.rows.map((r) => r.team)).toEqual(['Arsenal FC'])
   })
 
   it('yeni yapıştırma eskisini silmez; takma adlar lig tablosununkilerden ayrıdır', async () => {
