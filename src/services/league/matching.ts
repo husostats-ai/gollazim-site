@@ -14,13 +14,15 @@ export const aliasId = (league: string, csvTeam: string): string => `${league}|$
 const DROPPED_TOKENS = new Set(['fc', 'afc', 'cf', 'sc', 'ac', 'fk', 'sk', 'bk', 'if', 'club'])
 const AGE_TOKEN = /^(u|under)-?\d{2}$/
 
-/** Karşılaştırma anahtarı: küçük harf, aksansız, "&" = "and", FC / AFC / U21 gibi ekler atılmış */
+/** Karşılaştırma anahtarı: küçük harf, aksansız, kesme işaretsiz, "&" = "and", FC / AFC / U21 gibi ekler atılmış */
 export function normalizeTeam(name: string): string {
   return name
     .replace(/[İIı]/g, 'i')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    // Kesme işareti adı bölmez: "M'gladbach" = "Mgladbach"
+    .replace(/['’‘`´]/g, '')
     .replace(/&/g, ' and ')
     // "U-21", "U 21" ve "Under 21" tek tipe ("u21") getirilir
     .replace(/\b(?:u|under)[\s-]?(\d{2})\b/g, 'u$1')

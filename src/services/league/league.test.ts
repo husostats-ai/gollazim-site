@@ -260,6 +260,13 @@ describe('takım adı eşleştirme', () => {
     expect(normalizeTeam('FC')).toBe('')
   })
 
+  it('normalize: kesme işareti adı bölmez ("M\'gladbach" = "Mgladbach")', () => {
+    expect(normalizeTeam("Borussia M'gladbach")).toBe('borussia mgladbach')
+    expect(normalizeTeam('Borussia Mgladbach')).toBe('borussia mgladbach')
+    expect(normalizeTeam('Borussia M’gladbach')).toBe('borussia mgladbach')
+    expect(normalizeTeam("Newell's Old Boys")).toBe(normalizeTeam('Newells Old Boys'))
+  })
+
   const match = (csvTeams: string[], aliases: TeamAlias[] = []) => matchTeams(LEAGUE, csvTeams, rows, aliases).map((m) => [m.csvTeam, m.kind, m.row?.team ?? null, m.reason ?? null])
 
   it('yalnızca takım adı olan satırlarla da aynı sonucu verir (satır tipi genel)', () => {
