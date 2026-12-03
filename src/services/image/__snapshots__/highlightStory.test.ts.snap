@@ -70,7 +70,7 @@ exports[`iki görselde ortak kurallar > çizim kaydı: list, 0 seçim 1`] = `
 ["fillText","@gollazim",281.76,1610]
 ["=","font","500 26px \\"Inter Variable\\", \\"Segoe UI\\", Roboto, \\"Helvetica Neue\\", Arial, sans-serif"]
 ["=","fillStyle","#8ea4b8"]
-["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir.",60,1661]"
+["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir. 18+",60,1661]"
 `;
 
 exports[`iki görselde ortak kurallar > çizim kaydı: list, 1 seçim 1`] = `
@@ -219,7 +219,7 @@ exports[`iki görselde ortak kurallar > çizim kaydı: list, 1 seçim 1`] = `
 ["fillText","@gollazim",281.76,1610]
 ["=","font","500 26px \\"Inter Variable\\", \\"Segoe UI\\", Roboto, \\"Helvetica Neue\\", Arial, sans-serif"]
 ["=","fillStyle","#8ea4b8"]
-["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir.",60,1661]"
+["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir. 18+",60,1661]"
 `;
 
 exports[`iki görselde ortak kurallar > çizim kaydı: list, 4 seçim 1`] = `
@@ -476,7 +476,7 @@ exports[`iki görselde ortak kurallar > çizim kaydı: list, 4 seçim 1`] = `
 ["fillText","@gollazim",281.76,1610]
 ["=","font","500 26px \\"Inter Variable\\", \\"Segoe UI\\", Roboto, \\"Helvetica Neue\\", Arial, sans-serif"]
 ["=","fillStyle","#8ea4b8"]
-["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir.",60,1661]"
+["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir. 18+",60,1661]"
 `;
 
 exports[`iki görselde ortak kurallar > çizim kaydı: list, 15 seçim 1`] = `
@@ -1075,7 +1075,7 @@ exports[`iki görselde ortak kurallar > çizim kaydı: list, 15 seçim 1`] = `
 ["fillText","@gollazim",852.6400000000001,1614]
 ["=","font","500 24px \\"Inter Variable\\", \\"Segoe UI\\", Roboto, \\"Helvetica Neue\\", Arial, sans-serif"]
 ["=","fillStyle","#8ea4b8"]
-["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir.",60,1661]"
+["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir. 18+",60,1661]"
 `;
 
 exports[`iki görselde ortak kurallar > çizim kaydı: results, 1 seçim 1`] = `
@@ -1250,7 +1250,7 @@ exports[`iki görselde ortak kurallar > çizim kaydı: results, 1 seçim 1`] = `
 ["fillText","@gollazim",281.76,1610]
 ["=","font","500 26px \\"Inter Variable\\", \\"Segoe UI\\", Roboto, \\"Helvetica Neue\\", Arial, sans-serif"]
 ["=","fillStyle","#8ea4b8"]
-["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir.",60,1661]"
+["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir. 18+",60,1661]"
 `;
 
 exports[`iki görselde ortak kurallar > çizim kaydı: results, 4 seçim 1`] = `
@@ -1513,7 +1513,7 @@ exports[`iki görselde ortak kurallar > çizim kaydı: results, 4 seçim 1`] = `
 ["fillText","@gollazim",281.76,1610]
 ["=","font","500 26px \\"Inter Variable\\", \\"Segoe UI\\", Roboto, \\"Helvetica Neue\\", Arial, sans-serif"]
 ["=","fillStyle","#8ea4b8"]
-["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir.",60,1661]"
+["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir. 18+",60,1661]"
 `;
 
 exports[`iki görselde ortak kurallar > çizim kaydı: results, 15 seçim 1`] = `
@@ -2225,5 +2225,5 @@ exports[`iki görselde ortak kurallar > çizim kaydı: results, 15 seçim 1`] = 
 ["fillText","@gollazim",852.6400000000001,1614]
 ["=","font","500 24px \\"Inter Variable\\", \\"Segoe UI\\", Roboto, \\"Helvetica Neue\\", Arial, sans-serif"]
 ["=","fillStyle","#8ea4b8"]
-["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir.",60,1661]"
+["fillText","İstatistik taramasıdır, bahis tavsiyesi değildir. 18+",60,1661]"
 `;

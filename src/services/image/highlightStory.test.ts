@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PickOutcome } from '../../types'
 import { summarizeHighlights } from '../highlights/highlights'
 import { drawHighlightStory, HIGHLIGHT_STORY_NOTE, HIGHLIGHT_STORY_PAGE_SIZE, highlightStoryFileName, highlightStoryPages, highlightSummaryText, type HighlightStoryKind, type HighlightStoryRow } from './highlightStory'
+import { AGE_NOTE } from './storyFooter'
 import { recordingContext, serializeCalls } from './recordingContext'
 import { SAFE_AREA, STORY } from './storyLayout'
 
@@ -95,7 +96,8 @@ describe('iki görselde ortak kurallar', () => {
 
   it.each(cases)('%s, %i seçim: not yazılı; yüzde, güvenilirlik ve yasak sözcük yok; güvenli alanda', (kind, count) => {
     const { texts, all } = draw(kind, count)
-    expect(all).toContain(HIGHLIGHT_STORY_NOTE)
+    // Sabit not ve ardından her görselde bulunan 18+ (satır kırılsa da metin olarak bitişik okunur)
+    expect(all.join(' ')).toContain(`${HIGHLIGHT_STORY_NOTE} ${AGE_NOTE}`)
     expect(HIGHLIGHT_STORY_NOTE).toBe('İstatistik taramasıdır, bahis tavsiyesi değildir.')
     const joined = all.join(' | ')
     expect(joined).not.toContain('%')
@@ -113,7 +115,7 @@ describe('iki görselde ortak kurallar', () => {
     const { ctx, texts } = recordingContext()
     drawHighlightStory(ctx, pagesOf('list', 3)[0], null, { telegram: 'https://t.me/x', instagram: '@x', disclaimer: 'Başka bir metin' } as never)
     const all = texts.map((t) => t.text)
-    expect(all).toContain(HIGHLIGHT_STORY_NOTE)
+    expect(all.join(' ')).toContain(`${HIGHLIGHT_STORY_NOTE} ${AGE_NOTE}`)
     expect(all.join(' | ')).not.toContain('Başka bir metin')
   })
 

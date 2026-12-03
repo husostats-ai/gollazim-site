@@ -4,9 +4,22 @@ import { font, type Ctx } from './storyGenerator'
 import { ellipsize, pickFontSize, wrapText } from './storyLayout'
 
 // Story görsellerinin alt bloğu: (isteğe bağlı not + ayırıcı çizgi), Telegram ve
-// Instagram satırları, uyarı. Boş bırakılan metnin satırı hiç oluşmaz.
+// Instagram satırları, uyarı. Boş bırakılan metnin satırı hiç oluşmaz; uyarı satırı ise 18+ yüzünden her zaman vardır.
 
 export const FOOTER_LABELS = { telegram: 'Telegram:', instagram: 'Instagram:' } as const
+
+/** Her Story görselinin alt bloğunda sabit duran yaş sınırı; uyarı metni boş bırakılsa da çizilir */
+export const AGE_NOTE = '18+'
+
+/**
+ * Görsele yazılacak uyarı satırı: düzenlenebilir uyarı metni yalnızca ek uyarıdır, 18+ her zaman vardır.
+ * Metin boşsa yalnızca "18+"; metinde 18+ zaten geçiyorsa ikinci kez eklenmez.
+ */
+export function withAgeNote(disclaimer: string): string {
+  const text = disclaimer.trim()
+  if (text === '') return AGE_NOTE
+  return /(^|[^0-9])18\+/.test(text) ? text : `${text} ${AGE_NOTE}`
+}
 
 export interface FooterStyle {
   left: number
@@ -34,7 +47,7 @@ export type FooterItem =
 
 const INLINE_GAP = 40
 
-/** Alt bloğun satırlarını ölçer; boş bırakılan metinlerin satırı hiç oluşmaz. */
+/** Alt bloğun satırlarını ölçer; boş bırakılan bağlantıların satırı hiç oluşmaz, uyarı satırı (en az 18+) hep vardır. */
 export function layoutFooter(ctx: Ctx, texts: Pick<StoryTexts, 'telegram' | 'instagram' | 'disclaimer'>, style: FooterStyle): FooterItem[] {
   const width = style.right - style.left
   const measure = (text: string) => ctx.measureText(text).width
@@ -43,8 +56,8 @@ export function layoutFooter(ctx: Ctx, texts: Pick<StoryTexts, 'telegram' | 'ins
   if (style.note) {
     ctx.font = font(500, 28)
     items.push({ kind: 'text', lines: wrapText(style.note, width, measure), size: 28, weight: 500, lineHeight: 38, gapBefore: 0 })
-    // Ayırıcı çizgi yalnızca altında bir şey varsa çizilir.
-    if ([texts.telegram, texts.instagram, texts.disclaimer].some((t) => t.trim() !== '')) items.push({ kind: 'rule', gapBefore: 16 })
+    // Altında her zaman en az uyarı satırı (18+) olduğu için ayırıcı çizgi hep çizilir.
+    items.push({ kind: 'rule', gapBefore: 16 })
   }
 
   const links: Link[] = [
@@ -72,8 +85,8 @@ export function layoutFooter(ctx: Ctx, texts: Pick<StoryTexts, 'telegram' | 'ins
     })
   }
 
-  const disclaimer = texts.disclaimer.trim()
-  if (disclaimer !== '') {
+  const disclaimer = withAgeNote(texts.disclaimer)
+  {
     const size = pickFontSize(style.disclaimerSizes, (s) => {
       ctx.font = font(500, s)
       return measure(disclaimer) <= width

@@ -4,6 +4,7 @@ import type { Pick, PickOutcome } from '../../types'
 import { buildDailySummary, DAILY_CATEGORY_IDS, type DailySummary } from '../stats/dailySummary'
 import { DAILY_LAYOUT, DAILY_SAFE_AREA, DAILY_TEXT, drawDailyStory, overallSentence } from './dailyStory'
 import { recordingContext, serializeCalls, type Call } from './recordingContext'
+import { AGE_NOTE } from './storyFooter'
 import { STORY, wrapText } from './storyLayout'
 
 // Gerçek PNG tarayıcıda denenir; burada tuval çağrıları kaydedilir (bkz. storyDraw.test.ts).
@@ -65,6 +66,20 @@ const LONG: StoryTexts = {
     'Bu bir istatistik taramasıdır; bahis tavsiyesi değildir ve sonuç garantisi vermez. Geçmiş sonuçlar gelecekteki sonuçların göstergesi değildir. 18+',
 }
 const NONE: StoryTexts = { telegram: '', instagram: '', disclaimer: '', hashtags: '' }
+
+describe('drawDailyStory: 18+ notu', () => {
+  const textOf = (texts?: StoryTexts) => draw(normal, texts).texts.map((t) => t.text).join(' ')
+  it('uyarı metni boş bırakılsa da 18+ yazılır', () => {
+    expect(textOf(NONE)).toContain(AGE_NOTE)
+    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: '   ' })).toContain(AGE_NOTE)
+  })
+  it('düzenlenen uyarı metni ek uyarıdır: metnin ardından 18+ gelir', () => {
+    expect(textOf({ ...NONE, disclaimer: 'Ek uyarı.' })).toContain(`Ek uyarı. ${AGE_NOTE}`)
+  })
+  it('metinde 18+ zaten varsa ikinci kez yazılmaz', () => {
+    expect(textOf(DEFAULT_STORY_TEXTS).match(/18\+/g)).toHaveLength(1)
+  })
+})
 
 describe('drawDailyStory çizim kaydı', () => {
   it('normal gün (bir kategori boş)', () => expect(serializeCalls(draw(normal).calls)).toMatchSnapshot())

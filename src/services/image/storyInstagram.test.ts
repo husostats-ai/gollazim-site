@@ -15,6 +15,7 @@ import { drawResultStory, resultSummaryText } from './resultStory'
 import { fakeTextWidth, recordingContext, type DrawnText } from './recordingContext'
 import { drawStory, STORY_NOTE, storyFromAnalysis, type StoryData, type StoryRow } from './storyGenerator'
 import { asDense, fitTeamNames, FOOTER_GAP, HEADER, headerModeFor, planRows, SAFE_AREA, twoLinesFit } from './storyLayout'
+import { AGE_NOTE } from './storyFooter'
 
 const DAY = '2026-10-05'
 const measureAt = (text: string, size: number) => fakeTextWidth(text, size)
@@ -319,7 +320,7 @@ describe('drawStory: kategori görseli', () => {
     }
   })
 
-  it('alt blok ayarlardan gelir; boş ayarın satırı çizilmez, uyarı boşsa varsayılan not yazar', () => {
+  it('alt blok ayarlardan gelir; boş ayarın satırı çizilmez, uyarı boşsa varsayılan not ve 18+ yazar', () => {
     const withDefaults = draw(story(4)).map((t) => t.text)
     expect(withDefaults).toEqual(expect.arrayContaining(['Telegram:', DEFAULT_STORY_TEXTS.telegram, 'Instagram:', DEFAULT_STORY_TEXTS.instagram]))
     expect(withDefaults.some((t) => DEFAULT_STORY_TEXTS.disclaimer.startsWith(t))).toBe(true)
@@ -328,8 +329,10 @@ describe('drawStory: kategori görseli', () => {
     const empty = draw(story(4), { telegram: '', instagram: '', disclaimer: '', hashtags: '#x' }).map((t) => t.text)
     expect(empty).not.toContain('Telegram:')
     expect(empty).not.toContain('Instagram:')
-    expect(empty).toContain(STORY_NOTE)
+    expect(empty.join(' ')).toContain(`${STORY_NOTE} ${AGE_NOTE}`)
     expect(empty.join(' ')).not.toContain('#x')
+    // Varsayılan uyarıda 18+ zaten var: ikinci kez eklenmez
+    expect(withDefaults.join(' ').match(/18\+/g)).toHaveLength(1)
 
     const onlyInstagram = draw(story(4), { ...DEFAULT_STORY_TEXTS, telegram: '' }).map((t) => t.text)
     expect(onlyInstagram).toContain('Instagram:')
@@ -473,6 +476,17 @@ describe('drawResultStory: sonuç görseli', () => {
     drawResultStory(recorded.ctx, result, '5 Ekim 2026', null)
     return recorded
   }
+
+  it('uyarı metni boş bırakılsa da varsayılan not ve 18+ yazılır; düzenlenen metne 18+ eklenir', () => {
+    const textOf = (texts: StoryTexts) => {
+      const recorded = recordingContext()
+      drawResultStory(recorded.ctx, many(4), '5 Ekim 2026', null, texts)
+      return recorded.texts.map((t) => t.text).join(' ')
+    }
+    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: '' })).toContain(`${STORY_NOTE} ${AGE_NOTE}`)
+    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: 'Ek uyarı.' })).toContain(`Ek uyarı. ${AGE_NOTE}`)
+    expect(textOf(DEFAULT_STORY_TEXTS).match(/18\+/g)).toHaveLength(1)
+  })
 
   it.each([0, 1, 4, 8, 15])('%i maç: tüm yazılar güvenli alanda', (count) => {
     expectInsideSafeArea(draw(many(count)).texts)
