@@ -1,9 +1,9 @@
-import { csText, FORM_TITLE, formLetters, formSpoken, GOALS_TITLE, type TeamFormValue } from '../components/TeamForm'
+import { FORM_TITLE, formLetters, formSpoken, hasFormLetters, SeasonLine, type TeamFormValue } from '../components/TeamForm'
 import { STALE_TABLE_LABEL, standingText } from '../services/member/labels'
 import type { MemberStanding } from '../services/member/payload'
 
-// Üye kartında sıra ve form tek blokta: her takım için tek satır (sıra · maç, G/B/M kutucukları, gol),
-// altında gol yemediği maç. Admin kartı ortak TeamForm'u kullanmaya devam eder; metinler ve
+// Üye kartında sıra ve form tek blokta: her takım için tek satır (sıra · maç, G/B/M kutucukları),
+// altında ayrı satırda sezon golü ve gol yemediği maç (son 5 maçın değil, sezonun toplamı). Admin kartı ortak TeamForm'u kullanmaya devam eder; metinler ve
 // kutucuklar oradan gelir, sıra ve değerler aynen korunur. Dar ekranda sıra bilgisi kutucukların
 // üstüne kırılır.
 
@@ -21,30 +21,19 @@ function Row({ side, standing, form }: { side: string; standing: MemberStanding 
               {standing.stale && <span className="font-bold text-warn"> · {STALE_TABLE_LABEL}</span>}
             </span>
           )}
-          {form && (
-            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              {letters.length > 0 && (
-                <span className="flex gap-1" data-testid="team-form-letters">
-                  <span className="sr-only">{formSpoken(form.last)}</span>
-                  {letters.map((l, i) => (
-                    <span key={i} aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded border text-[11px] leading-none font-bold ${l.tone}`}>
-                      {l.letter}
-                    </span>
-                  ))}
+          {letters.length > 0 && (
+            <span className="flex gap-1" data-testid="team-form-letters">
+              <span className="sr-only">{formSpoken(form!.last)}</span>
+              {letters.map((l, i) => (
+                <span key={i} aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded border text-[11px] leading-none font-bold ${l.tone}`}>
+                  {l.letter}
                 </span>
-              )}
-              <span className="whitespace-nowrap" data-testid="team-form-goals">
-                Gol <span className="font-semibold text-white">{form.gf}–{form.ga}</span>
-              </span>
+              ))}
             </span>
           )}
         </div>
       </div>
-      {form && form.cs !== null && (
-        <p className="pl-9 text-[11px] opacity-80" data-testid="team-form-cs">
-          {csText(form.cs)}
-        </p>
-      )}
+      {form && <SeasonLine value={form} />}
     </div>
   )
 }
@@ -61,9 +50,9 @@ export default function MemberTeams({ homeStanding, awayStanding, homeForm, away
   if (!homeStanding && !awayStanding && !homeForm && !awayForm) return null
   return (
     <div className="space-y-1.5 border-t border-line pt-2.5 text-xs text-muted" data-testid="member-teams">
-      {(homeForm || awayForm) && (
+      {hasFormLetters(homeForm, awayForm) && (
         <p className="text-[11px] opacity-80" data-testid="member-form">
-          {FORM_TITLE} · {GOALS_TITLE}
+          {FORM_TITLE}
         </p>
       )}
       <Row side="Ev" standing={homeStanding} form={homeForm} />

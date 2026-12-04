@@ -13,7 +13,7 @@ export type NoteSignal = FrozenTeamNote['signal']
 export const TEAM_NOTE_CATEGORIES: readonly CategoryId[] = ['over25', 'btts', 'over25btts', 'ht05']
 
 export interface TeamNote extends FrozenTeamNote {
-  /** Maçtaki (CSV) takım adı */
+  /** Maçtaki (CSV) takım adı: kartta HER ZAMAN bu yazım gösterilir (team listedeki yazımdır, yalnızca kayıt için) */
   csvTeam: string
 }
 
@@ -120,9 +120,12 @@ export function noteParts(note: FrozenTeamNote): { label: string; value: string;
   return { label, value: `${note.hits}/${note.played}`, detail: `%${note.percent}` }
 }
 
-/** Satırın tam metni (ekran okuyucu ve testler için): "Çelişki: Ev Arsenal · Kalesini gole kapattığı maç: 7/13 (%54)" */
-export function noteLine(note: FrozenTeamNote): string {
+/**
+ * Satırın tam metni (ekran okuyucu ve testler için): "Çelişki: Ev Arsenal · Kalesini gole kapattığı maç: 7/13 (%54)".
+ * Takım adı maç verisindeki (CSV) yazımdır; kaynak listenin yazımı ("Bayern München") kartta görünmez.
+ */
+export function noteLine(note: TeamNote): string {
   const prefix = SIGNAL_PREFIX[note.signal]
   const { label, value, detail } = noteParts(note)
-  return [`${prefix ? `${prefix}: ` : ''}${SIDE_LABEL[note.side]} ${note.team} · ${label}: ${value} (${detail})`, note.stale ? TEAM_NOTE_STALE_TEXT : null].filter(Boolean).join(' · ')
+  return [`${prefix ? `${prefix}: ` : ''}${SIDE_LABEL[note.side]} ${note.csvTeam} · ${label}: ${value} (${detail})`, note.stale ? TEAM_NOTE_STALE_TEXT : null].filter(Boolean).join(' · ')
 }

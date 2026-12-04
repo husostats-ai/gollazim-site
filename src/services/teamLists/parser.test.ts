@@ -172,8 +172,8 @@ describe('uçtan uca: örnek listelerle kart notları (Arsenal – Chelsea, 2.5 
     const lists = [toList('cleanSheet', CLEAN_SHEET_PL), toList('over25', OVER25_PL), toList('shots', SHOTS_PL)]
     const notes = teamNotes('over25', matchListing(match, [match], lists, []), new Date('2026-12-06T10:00:00.000Z'))
     expect(notes.map(noteLine)).toEqual([
-      'Çelişki: Ev Arsenal FC · Kalesini gole kapattığı maç: 7/13 (%54)',
-      'Aynı yönde: Dep Chelsea FC · 2.5 ÜST biten maç: 9/13 (%69)',
+      'Çelişki: Ev Arsenal · Kalesini gole kapattığı maç: 7/13 (%54)',
+      'Aynı yönde: Dep Chelsea · 2.5 ÜST biten maç: 9/13 (%69)',
       'Ev Arsenal · Maç başı şut: 9,5 (13 maç)',
       'Dep Chelsea · Maç başı şut: 10,2 (13 maç)',
     ])
@@ -184,9 +184,9 @@ describe('uçtan uca: örnek listelerle kart notları (Arsenal – Chelsea, 2.5 
     const lists = [toList('cleanSheet', CLEAN_SHEET_PL), toList('over25', OVER25_PL)]
     const notes = teamNotes('over25btts', matchListing(match, [match], lists, []), new Date('2026-12-06T10:00:00.000Z'))
     expect(notes.map(noteLine)).toEqual([
-      'Çelişki: Dep Tottenham Hotspur FC · Kalesini gole kapattığı maç: 6/12 (%50)',
-      'Çelişki: Ev Fulham FC · 2.5 ALT biten maç: 8/12 (%67)',
-      'Çelişki: Dep Tottenham Hotspur FC · 2.5 ALT biten maç: 9/12 (%75)',
+      'Çelişki: Dep Tottenham Hotspur · Kalesini gole kapattığı maç: 6/12 (%50)',
+      'Çelişki: Ev Fulham · 2.5 ALT biten maç: 8/12 (%67)',
+      'Çelişki: Dep Tottenham Hotspur · 2.5 ALT biten maç: 9/12 (%75)',
     ])
   })
 })

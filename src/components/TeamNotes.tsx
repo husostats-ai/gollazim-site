@@ -35,7 +35,7 @@ export default function TeamNotes({ notes }: { notes: readonly TeamNote[] }) {
                 {SIGNAL_ICON[note.signal] && <span aria-hidden="true">{SIGNAL_ICON[note.signal]} </span>}
                 {SIGNAL_PREFIX[note.signal] && <span className="font-bold">{SIGNAL_PREFIX[note.signal]}: </span>}
                 <span className="font-semibold text-white">
-                  {SIDE_LABEL[note.side]} {note.team}
+                  {SIDE_LABEL[note.side]} {note.csvTeam}
                 </span>{' '}
                 · {label}: <span className="font-bold text-white">{value}</span> <span className="opacity-75">({detail})</span>
                 {note.stale && <span className="font-bold text-warn"> · {TEAM_NOTE_STALE_TEXT}</span>}

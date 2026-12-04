@@ -10,7 +10,7 @@ const visible = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, 
 
 const FOUR = [
   note({}),
-  note({ rule: 'overLow', side: 'away', team: 'Chelsea FC', hits: 4, percent: 31 }),
+  note({ rule: 'overLow', side: 'away', team: 'Chelsea FC', csvTeam: 'Chelsea', hits: 4, percent: 31 }),
   note({ rule: 'overHigh', side: 'home', signal: 'support', hits: 9, percent: 69 }),
   note({ rule: 'shots', signal: 'neutral', hits: undefined, percent: undefined, shots: 171, stale: true }),
 ]
@@ -32,17 +32,24 @@ describe('Takım notları alanı', () => {
   it('çelişki: amber + simge + "Çelişki:" metni; ham sayı önce, yüzde parantezde', () => {
     const html = render([FOUR[0]])
     expect(SIGNAL_TONE.conflict).toContain('text-warn')
-    expect(visible(html)).toBe('Takım notları ⚠ Çelişki: Ev Arsenal FC · Kalesini gole kapattığı maç: 7/13 (%54) bilgi notu, tahmin değildir')
+    expect(visible(html)).toBe('Takım notları ⚠ Çelişki: Ev Arsenal · Kalesini gole kapattığı maç: 7/13 (%54) bilgi notu, tahmin değildir')
     expect(html).toContain('aria-hidden="true">⚠')
-    expect(html).toContain('aria-label="Çelişki: Ev Arsenal FC · Kalesini gole kapattığı maç: 7/13 (%54) · bilgi notu, tahmin değildir"')
+    expect(html).toContain('aria-label="Çelişki: Ev Arsenal · Kalesini gole kapattığı maç: 7/13 (%54) · bilgi notu, tahmin değildir"')
     expect(visible(render([FOUR[1]]))).toContain('2.5 ALT biten maç: 9/13 (%69)')
   })
 
   it('aynı yönde: nötr mavi-gri, yeşil yok; nötr satırda simge ve önek yok', () => {
-    expect(visible(render([FOUR[2]]))).toContain('ⓘ Aynı yönde: Ev Arsenal FC · 2.5 ÜST biten maç: 9/13 (%69)')
+    expect(visible(render([FOUR[2]]))).toContain('ⓘ Aynı yönde: Ev Arsenal · 2.5 ÜST biten maç: 9/13 (%69)')
     expect(Object.values(SIGNAL_TONE).join(' ')).not.toMatch(/win|green|emerald|brand/)
     expect(SIGNAL_ICON.neutral).toBe('')
-    expect(visible(render([FOUR[3]]))).toBe('Takım notları Ev Arsenal FC · Maç başı şut: 13,2 (13 maç) · güncel olmayabilir bilgi notu, tahmin değildir')
+    expect(visible(render([FOUR[3]]))).toBe('Takım notları Ev Arsenal · Maç başı şut: 13,2 (13 maç) · güncel olmayabilir bilgi notu, tahmin değildir')
+  })
+
+  it('takım adı listedeki yazım değil, maçtaki (CSV) yazımdır', () => {
+    const html = render([note({ team: 'FC Bayern München', csvTeam: 'Bayern München' }), note({ rule: 'shots', signal: 'neutral', team: 'Bayern Munchen', csvTeam: 'Bayern München', hits: undefined, percent: undefined, shots: 150 })])
+    expect(visible(html)).toContain('Ev Bayern München · Kalesini')
+    expect(visible(html)).toContain('Ev Bayern München · Maç başı şut')
+    expect(html).not.toMatch(/Munchen|FC Bayern/)
   })
 
   it('satırlar kırılabilir (dar ekranda taşmaz)', () => {

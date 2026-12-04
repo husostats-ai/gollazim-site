@@ -910,10 +910,13 @@ describe('üye kartı: form, gol ve gol yemediği maç satırları (sürüm 9)',
     const card = cardOf('Kuzey Yıldızı')
     expect(card).toContain('data-testid="member-form"')
     const text = textOf(card)
-    expect(text).toContain('Son 5 maç (sağdaki en yeni) · Gol: attığı–yediği')
+    // Başlık yalnızca formu anlatır; gol sezon toplamıdır ve kendi etiketiyle ayrı satırda yazar.
+    expect(text).toContain('Son 5 maç (sağdaki en yeni) Ev 1. sıra')
+    expect(text).not.toMatch(/Gol: attığı|Gol \d/)
     // Ham W W D W W -> G G B G G; L W D W L -> M G B G M (en sağdaki en yeni)
-    expect(text).toContain('Ev 1. sıra · 8 maç Galibiyet, Galibiyet, Beraberlik, Galibiyet, Galibiyet G G B G G Gol 18–6 Gol yemediği maç: %50')
-    expect(text).toContain('Dep 4. sıra · 7 maç Mağlubiyet, Galibiyet, Beraberlik, Galibiyet, Mağlubiyet M G B G M Gol 10–9 Gol yemediği maç: %29')
+    expect(text).toContain('Ev 1. sıra · 8 maç Galibiyet, Galibiyet, Beraberlik, Galibiyet, Galibiyet G G B G G Sezon golü (attığı–yediği): 18–6 Gol yemediği maç: %50')
+    expect(text).toContain('Dep 4. sıra · 7 maç Mağlubiyet, Galibiyet, Beraberlik, Galibiyet, Mağlubiyet M G B G M Sezon golü (attığı–yediği): 10–9 Gol yemediği maç: %29')
+    expect(card.match(/data-testid="team-form-season"/g)).toHaveLength(2)
     expect(card).not.toMatch(/<details|<summary/)
     // Sıra bilgisi aynı satırda, kutucuklardan önce durur.
     expect(text).toContain('Ev 1. sıra · 8 maç')
@@ -955,7 +958,7 @@ describe('üye kartı: form, gol ve gol yemediği maç satırları (sürüm 9)',
   it('"Nasıl okunur?" tek cümleyle açıklar: form son 5 maç; gol ve gol yemediği maç tüm lig maçları', () => {
     const paragraphs = HOW_TO_READ.find((i) => i.title === 'Lig sırası ve oynanan maç')!.paragraphs
     expect(paragraphs).toHaveLength(2)
-    expect(paragraphs[1]).toBe('“Son 5 maç” satırı takımın son beş maçıdır (G galibiyet, B beraberlik, M mağlubiyet; en sağdaki en yeni); “Gol” ve “Gol yemediği maç” ise ligde şimdiye kadar oynanan tüm maçlara aittir.')
+    expect(paragraphs[1]).toBe('“Son 5 maç” satırı takımın son beş maçıdır (G galibiyet, B beraberlik, M mağlubiyet; en sağdaki en yeni); “Sezon golü” (attığı–yediği) ve “Gol yemediği maç” ise ligde şimdiye kadar oynanan tüm maçlara aittir.')
     expect(paragraphs[1].match(/[.!?](\s|$)/g)).toHaveLength(1)
   })
 })
