@@ -29,6 +29,9 @@ export const HEADER = {
       { sizes: [30, 28, 26], baseline: 558 },
     ],
     bottom: 586,
+    /** Kategori görselinde alt başlığın altındaki küçük etiket (yüzdenin ne olduğu); varsa kartlar noteBottom'dan başlar */
+    note: { sizes: [26, 24, 22], baseline: 600 },
+    noteBottom: 626,
   },
   compact: {
     badge: { top: 252, size: 150 },
@@ -43,6 +46,8 @@ export const HEADER = {
       { sizes: [26, 24, 22], baseline: 480 },
     ],
     bottom: 504,
+    note: { sizes: [22, 21, 20], baseline: 514 },
+    noteBottom: 534,
   },
 } as const
 

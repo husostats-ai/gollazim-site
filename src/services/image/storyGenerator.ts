@@ -1,8 +1,9 @@
-import { getCategory } from '../../config/categories'
+import { getCategory, type CategoryId } from '../../config/categories'
 import { CATEGORY_DESCRIPTIONS } from '../../config/categoryDescriptions'
 import { fitLeague } from '../../config/leagueAbbreviations'
 import { DEFAULT_STORY_TEXTS, type StoryTexts } from '../../config/storyTexts'
 import { theme } from '../../config/theme'
+import { CALCULATORS } from '../analysis/calculators'
 import type { CategoryAnalysis } from '../analysis/types'
 import { drawFooter, footerHeight, layoutFooter, type FooterStyle } from './storyFooter'
 import {
@@ -39,8 +40,23 @@ export interface StoryData {
   description: string
   /** "5 Ekim 2026 Pazartesi" */
   dateLabel: string
+  /** Alt başlığın altındaki küçük etiket: büyük yüzdenin ne olduğu; yoksa satır çizilmez */
+  percentNote?: string
   rows: StoryRow[]
 }
+
+/** Kategori görselinin başlığı: "GÜNÜN / <kategori> / TARAMASI" */
+export const STORY_TITLE = { lead: 'GÜNÜN', tail: 'TARAMASI' } as const
+
+/**
+ * Yüzdenin ne olduğu. Yalnızca yüzdesi CSV'deki geçmiş sıklık kolonundan gelen listelerde (gol, yarı, korner)
+ * yazılır; hesaplanan tahmin olan listelerde (2.5 Üst & KG Var, kart, Taraf & Gol) bu cümle doğru olmayacağı için yazılmaz.
+ */
+export const STORY_PERCENT_NOTE = 'Yüzde = geçmiş maçlarda görülme sıklığı, olasılık değildir'
+export const storyPercentNote = (categoryId: CategoryId): string | undefined => (CALCULATORS[categoryId].basis.startsWith('CSV:') ? STORY_PERCENT_NOTE : undefined)
+
+/** Görselin alt uyarı satırı: diğer görsellerden büyük ve daha yüksek kontrastlı; tek satıra sığmazsa küçülmez, iki satıra bölünür */
+export const STORY_DISCLAIMER_STYLE = { large: [32], compact: [28], color: theme.white, weight: 600 } as const
 
 export const STORY_NOTE = 'Veri destekli sinyal, garanti değil.'
 
@@ -69,6 +85,7 @@ export const storyFromAnalysis = (analysis: CategoryAnalysis, dateLabel: string)
   categoryLabel: getCategory(analysis.categoryId).label,
   description: CATEGORY_DESCRIPTIONS[analysis.categoryId],
   dateLabel,
+  percentNote: storyPercentNote(analysis.categoryId),
   rows: analysis.predictions.map((p) => ({
     home: p.match.home,
     away: p.match.away,
@@ -159,10 +176,12 @@ export interface HeaderContent {
   lead: string
   /** Turuncu, büyük satır (kategori adı) */
   title: string
-  /** Başlığın altındaki küçük satır ("ÖNERİLERİ") */
+  /** Başlığın altındaki küçük satır ("TARAMASI", "SONUÇLARI") */
   tail: string
   /** Rozetin altında, tam genişlikte en fazla iki satır */
   sub: HeaderLine[]
+  /** Alt başlık satırlarının altında küçük, soluk etiket (yalnız kategori görseli) */
+  note?: string
 }
 
 /** Logo rozeti, sağında üç satırlık başlık ve altında açıklama satırları. */
@@ -214,6 +233,11 @@ export function drawStoryHeader(ctx: Ctx, logo: CanvasImageSource | null, mode: 
     ctx.fillStyle = line.color
     ctx.fillText(ellipsize(line.text, right - left, measure), left, spec.sub[i].baseline)
   })
+  if (content.note) {
+    ctx.font = font(500, fitSize(content.note, 500, spec.note.sizes, right - left))
+    ctx.fillStyle = theme.muted
+    ctx.fillText(ellipsize(content.note, right - left, measure), left, spec.note.baseline)
+  }
 }
 
 export function drawCard(ctx: Ctx, top: number, height: number, radius: number) {
@@ -291,6 +315,14 @@ function metaText(ctx: Ctx, row: StoryRow, width: number): string {
   return prefix + fitLeague(row.league, width - measure(prefix), measure)
 }
 
+/** Sıra numarası yerine küçük, nötr nokta (yüzdeye göre sıralı listede numara sıralama izlenimi vermesin) */
+export function drawDot(ctx: Ctx, geometry: RowGeometry, mid: number) {
+  ctx.beginPath()
+  ctx.arc(geometry.markX, mid, Math.max(5, Math.round(geometry.markR * 0.28)), 0, Math.PI * 2)
+  ctx.fillStyle = theme.navy600
+  ctx.fill()
+}
+
 export function drawRank(ctx: Ctx, rank: number, geometry: RowGeometry, mid: number) {
   ctx.beginPath()
   ctx.arc(geometry.markX, mid, geometry.markR, 0, Math.PI * 2)
@@ -315,12 +347,12 @@ function rightBlockWidth(ctx: Ctx, plan: RowPlan): number {
   return plan.mode === 'full' ? Math.max(percentWidth, stars) : percentWidth + 16 + stars
 }
 
-function drawRow(ctx: Ctx, row: StoryRow, rank: number, top: number, plan: RowPlan, geometry: RowGeometry, team: { size: number; split: boolean }) {
+function drawRow(ctx: Ctx, row: StoryRow, top: number, plan: RowPlan, geometry: RowGeometry, team: { size: number; split: boolean }) {
   const h = plan.rowHeight
   const mid = top + h / 2
   const full = plan.mode === 'full'
   drawCard(ctx, top, h, full ? Math.min(32, Math.round(h * 0.17)) : 16)
-  drawRank(ctx, rank, geometry, mid)
+  drawDot(ctx, geometry, mid)
 
   // Sağ blok: yüzde ve yıldızlar
   const percentText = `%${row.percent}`
@@ -383,16 +415,22 @@ export function drawStory(ctx: Ctx, data: StoryData, logo: CanvasImageSource | n
   const count = data.rows.length
   const mode = headerModeFor(count)
   drawStoryHeader(ctx, logo, mode, {
-    lead: 'GÜNÜN',
+    lead: STORY_TITLE.lead,
     title: data.categoryLabel,
-    tail: 'ÖNERİLERİ',
+    tail: STORY_TITLE.tail,
     sub: [
       { text: data.description, color: theme.white, weight: 600 },
       { text: `${data.dateLabel}  •  ${count} maç  •  ${STORY_TIMEZONE_NOTE}`, color: theme.muted, weight: 600 },
     ],
+    note: data.percentNote,
   })
 
-  const footerStyle = storyFooterStyle(count)
+  const footerStyle: FooterStyle = {
+    ...storyFooterStyle(count),
+    disclaimerSizes: [...STORY_DISCLAIMER_STYLE[mode]],
+    disclaimerColor: STORY_DISCLAIMER_STYLE.color,
+    disclaimerWeight: STORY_DISCLAIMER_STYLE.weight,
+  }
   const footer = layoutFooter(ctx, { ...texts, disclaimer: disclaimerFor(texts) }, footerStyle)
   const footerTop = SAFE_AREA.bottom - footerHeight(footer)
 
@@ -403,12 +441,13 @@ export function drawStory(ctx: Ctx, data: StoryData, logo: CanvasImageSource | n
     const timeWidth = plan.mode === 'dense' && data.rows.some((r) => r.time) ? ctx.measureText('00:00').width + 14 : 0
     return { plan, geometry, team: fitTeamsOnCanvas(ctx, plan, data.rows, geometry.textRight - geometry.textLeft - timeWidth) }
   }
-  let fitted = layout(planRows(count, HEADER[mode].bottom, footerTop - FOOTER_GAP))
+  const headerBottom = data.percentNote ? HEADER[mode].noteBottom : HEADER[mode].bottom
+  let fitted = layout(planRows(count, headerBottom, footerTop - FOOTER_GAP))
   // Uzun adlar geniş düzene sığmıyorsa adları kesmek yerine sıkışık düzene geçilir.
   if (fitted.team.overflow && fitted.plan.mode === 'full' && fitted.plan.rowHeight < 150) fitted = layout(asDense(fitted.plan))
   const { plan, geometry, team } = fitted
   data.rows.forEach((row, i) =>
-    drawRow(ctx, row, i + 1, plan.top + i * (plan.rowHeight + plan.gap), plan, geometry, { size: team.size, split: team.split[i] }),
+    drawRow(ctx, row, plan.top + i * (plan.rowHeight + plan.gap), plan, geometry, { size: team.size, split: team.split[i] }),
   )
 
   drawFooter(ctx, footer, footerTop, footerStyle)

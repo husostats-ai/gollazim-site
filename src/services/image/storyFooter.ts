@@ -30,6 +30,9 @@ export interface FooterStyle {
   linkSizes: number[]
   linkLineHeight: number
   disclaimerSizes: number[]
+  /** Uyarı satırının rengi ve kalınlığı; verilmezse soluk (muted) ve 500 */
+  disclaimerColor?: string
+  disclaimerWeight?: number
   /** İki bağlantı tek satıra sığıyorsa yan yana yazılır (yer kazanmak için) */
   inlineLinks?: boolean
 }
@@ -40,7 +43,7 @@ interface Link {
 }
 
 export type FooterItem =
-  | { kind: 'text'; lines: string[]; size: number; weight: number; lineHeight: number; gapBefore: number }
+  | { kind: 'text'; lines: string[]; size: number; weight: number; lineHeight: number; gapBefore: number; color?: string }
   | { kind: 'rule'; gapBefore: number }
   | { kind: 'link'; label: string; value: string; size: number; lineHeight: number; gapBefore: number }
   | { kind: 'links'; links: Link[]; size: number; lineHeight: number; gapBefore: number }
@@ -87,16 +90,18 @@ export function layoutFooter(ctx: Ctx, texts: Pick<StoryTexts, 'telegram' | 'ins
 
   const disclaimer = withAgeNote(texts.disclaimer)
   {
+    const weight = style.disclaimerWeight ?? 500
     const size = pickFontSize(style.disclaimerSizes, (s) => {
-      ctx.font = font(500, s)
+      ctx.font = font(weight, s)
       return measure(disclaimer) <= width
     })
-    ctx.font = font(500, size)
+    ctx.font = font(weight, size)
     items.push({
       kind: 'text',
       lines: wrapText(disclaimer, width, measure),
       size,
-      weight: 500,
+      weight,
+      color: style.disclaimerColor,
       lineHeight: size + 8,
       gapBefore: items.length > 0 ? 12 : 0,
     })
@@ -145,7 +150,7 @@ export function drawFooter(ctx: Ctx, items: FooterItem[], top: number, style: Pi
       y += item.lineHeight
     } else {
       ctx.font = font(item.weight, item.size)
-      ctx.fillStyle = theme.muted
+      ctx.fillStyle = item.color ?? theme.muted
       for (const line of item.lines) {
         ctx.fillText(ellipsize(line, right - left, measure), left, y + item.lineHeight - Math.round(item.size * DESCENT) - 2)
         y += item.lineHeight

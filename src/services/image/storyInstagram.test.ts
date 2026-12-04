@@ -13,9 +13,10 @@ import { buildCaption, buildResultCaption, captionMatchLine, captionResultLine }
 import { recordShare } from '../story/shared'
 import { drawResultStory, resultSummaryText } from './resultStory'
 import { fakeTextWidth, recordingContext, type DrawnText } from './recordingContext'
-import { drawStory, STORY_NOTE, storyFromAnalysis, type StoryData, type StoryRow } from './storyGenerator'
+import { drawStory, STORY_DISCLAIMER_STYLE, STORY_NOTE, STORY_PERCENT_NOTE, STORY_TITLE, storyFromAnalysis, storyPercentNote, type StoryData, type StoryRow } from './storyGenerator'
 import { asDense, fitTeamNames, FOOTER_GAP, HEADER, headerModeFor, planRows, SAFE_AREA, twoLinesFit } from './storyLayout'
 import { AGE_NOTE } from './storyFooter'
+import { percentKind } from '../../member/view'
 
 const DAY = '2026-10-05'
 const measureAt = (text: string, size: number) => fakeTextWidth(text, size)
@@ -242,10 +243,11 @@ const storyRows = (count: number, long = false): StoryRow[] =>
     percent: 99 - i,
     stars: 5 - (i % 5),
   }))
-const story = (count: number, long = false, categoryLabel = '2.5 ÜST'): StoryData => ({
+const story = (count: number, long = false, categoryLabel = '2.5 ÜST', percentNote: string | null = STORY_PERCENT_NOTE): StoryData => ({
   categoryLabel,
   description: 'Maçta 3 veya daha fazla gol',
   dateLabel: '6 Ekim 2026 Salı',
+  percentNote: percentNote ?? undefined,
   rows: storyRows(count, long),
 })
 
@@ -273,10 +275,58 @@ describe('drawStory: kategori görseli', () => {
     return recorded.texts
   }
 
-  it.each([1, 2, 4, 8, 15])('%i maç: tüm yazılar güvenli alanda (250–1670 px) ve yan boşlukların içinde', (count) => {
+  it.each([1, 2, 4, 5, 8, 10, 15])('%i maç: tüm yazılar güvenli alanda (250–1670 px) ve yan boşlukların içinde', (count) => {
     expectInsideSafeArea(draw(story(count)))
     expectInsideSafeArea(draw(story(count, true)))
     expectInsideSafeArea(draw(story(count, true, 'DEPLASMAN KAZANIR & 2.5 ÜST')))
+    expectInsideSafeArea(draw(story(count, true, 'İLK YARI 0.5 ÜST')))
+    expectInsideSafeArea(draw(story(count, true, 'DEPLASMAN KAZANIR & 2.5 ÜST', null)))
+  })
+
+  it.each([5, 10])('%i maç: etiket, kartlar ve büyütülen uyarı üst üste binmez', (count) => {
+    const texts = draw(story(count, true, 'İLK YARI 0.5 ÜST'))
+    const note = texts.find((t) => t.text === STORY_PERCENT_NOTE)!
+    const percents = texts.filter((t) => /^%\d+$/.test(t.text))
+    const disclaimer = texts.filter((t) => DEFAULT_STORY_TEXTS.disclaimer.includes(t.text) && t.text.length > 3)
+    expect(note).toBeDefined()
+    expect(disclaimer.length).toBeGreaterThan(0)
+    expect(extent(note)[1]).toBeLessThan(Math.min(...percents.map((t) => extent(t)[0])))
+    expect(Math.max(...percents.map((t) => extent(t)[1]))).toBeLessThan(Math.min(...disclaimer.map((t) => extent(t)[0])))
+  })
+
+  it('başlık "GÜNÜN … TARAMASI"; "ÖNERİLERİ" görselde geçmez', () => {
+    for (const label of ['2.5 ÜST', 'İLK YARI 0.5 ÜST', 'DEPLASMAN KAZANIR & 2.5 ÜST']) {
+      const texts = draw(story(4, false, label)).map((t) => t.text)
+      expect(texts).toContain(STORY_TITLE.lead)
+      expect(texts).toContain(STORY_TITLE.tail)
+      expect(texts.join(' ')).not.toMatch(/ÖNERİ/i)
+    }
+  })
+
+  it('yüzde etiketi yalnızca yüzdenin geçmiş sıklık olduğu listelerde yazılır', () => {
+    expect(draw(story(4)).map((t) => t.text)).toContain(STORY_PERCENT_NOTE)
+    expect(draw(story(4, false, '2.5 ÜST & KG VAR', null)).map((t) => t.text)).not.toContain(STORY_PERCENT_NOTE)
+    for (const id of ['over25', 'ht05', 'btts', 'sh05', 'over35', 'corners95'] as CategoryId[]) expect(storyPercentNote(id), id).toBe(STORY_PERCENT_NOTE)
+    for (const id of ['over25btts', 'cards35', 'homeWin15'] as CategoryId[]) expect(storyPercentNote(id), id).toBeUndefined()
+    // Üye kartındaki "Geçmiş maçlarda görülme sıklığı" etiketiyle aynı ayrım (tüm kategoriler)
+    for (const c of CATEGORIES) expect(storyPercentNote(c.id) !== undefined, c.id).toBe(percentKind(c.id) === 'history')
+  })
+
+  it('alt uyarı satırı büyük ve yüksek kontrastlı (beyaz, 600) çizilir', () => {
+    for (const count of [5, 10]) {
+      const recorded = recordingContext()
+      drawStory(recorded.ctx, story(count), null)
+      const sizes = recorded.texts.filter((t) => t.text.includes('18+')).map((t) => t.size)
+      const min = STORY_DISCLAIMER_STYLE[headerModeFor(count)].at(-1)!
+      expect(sizes.length).toBe(1)
+      expect(sizes[0]).toBeGreaterThanOrEqual(min)
+      const calls = recorded.calls.map((c) => JSON.stringify(c))
+      const at = calls.findIndex((c) => c.includes('18+'))
+      const lastFill = calls.slice(0, at).reverse().find((c) => c.startsWith('["=","fillStyle"'))
+      const lastFont = calls.slice(0, at).reverse().find((c) => c.startsWith('["=","font"'))
+      expect(lastFill).toContain('#ffffff')
+      expect(lastFont).toContain('"600 ')
+    }
   })
 
   it('başlığın altında açıklama, maç sayısı ve bir kez "Saatler TSİ" yazar', () => {
@@ -286,16 +336,16 @@ describe('drawStory: kategori görseli', () => {
     expect(texts.filter((t) => t.includes('TSİ'))).toHaveLength(1)
   })
 
-  it('maç kümesi ve sırası veriyle aynıdır: her maç bir kez, verilen sırayla ve sıra numarasıyla', () => {
+  it('maç kümesi ve sırası veriyle aynıdır: her maç bir kez, verilen sırayla; sıra numarası yazılmaz', () => {
     for (const count of [1, 4, 8, 15]) {
       const data = story(count)
       const texts = draw(data)
-      // Sıra numaraları 1..n, yukarıdan aşağıya
-      const ranks = texts.filter((t) => /^\d+$/.test(t.text) && t.align === 'center')
-      expect(ranks.map((t) => t.text)).toEqual(data.rows.map((_, i) => String(i + 1)))
-      expect(ranks.map((t) => t.y)).toEqual([...ranks.map((t) => t.y)].sort((a, b) => a - b))
-      // Yüzdeler aynı sırada
-      expect(texts.filter((t) => /^%\d+$/.test(t.text)).map((t) => t.text)).toEqual(data.rows.map((r) => `%${r.percent}`))
+      // Sıra numarası (1–n daireleri) yok; yerine yazısız nötr nokta çizilir
+      expect(texts.filter((t) => /^\d+$/.test(t.text))).toEqual([])
+      // Yüzdeler aynı sırada, yukarıdan aşağıya
+      const percents = texts.filter((t) => /^%\d+$/.test(t.text))
+      expect(percents.map((t) => t.text)).toEqual(data.rows.map((r) => `%${r.percent}`))
+      expect(percents.map((t) => t.y)).toEqual([...percents.map((t) => t.y)].sort((a, b) => a - b))
       // Her maçın ev sahibi adı görselde geçer
       const all = texts.map((t) => t.text).join('\n')
       for (const row of data.rows) expect(all).toContain(row.home)
@@ -345,6 +395,7 @@ describe('drawStory: kategori görseli', () => {
     const data = storyFromAnalysis(analysis, '5 Ekim 2026 Pazartesi')
     expect(data.description).toBe(CATEGORY_DESCRIPTIONS.over25)
     expect(data.rows.map((r) => r.percent)).toEqual([95, 88, 80])
+    expect(data.percentNote).toBe(STORY_PERCENT_NOTE)
     expect(data.rows.map((r) => r.home)).toEqual(analysis.predictions.map((p) => p.match.home))
   })
 })
