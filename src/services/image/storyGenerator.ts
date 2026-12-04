@@ -49,11 +49,12 @@ export interface StoryData {
 export const STORY_TITLE = { lead: 'GÜNÜN', tail: 'TARAMASI' } as const
 
 /**
- * Yüzdenin ne olduğu. Yalnızca yüzdesi CSV'deki geçmiş sıklık kolonundan gelen listelerde (gol, yarı, korner)
- * yazılır; hesaplanan tahmin olan listelerde (2.5 Üst & KG Var, kart, Taraf & Gol) bu cümle doğru olmayacağı için yazılmaz.
+ * Yüzdenin ne olduğu: yüzdesi CSV'deki geçmiş sıklık kolonundan gelen listelerde (gol, yarı, korner) geçmiş sıklık,
+ * hesaplanan tahmin olan listelerde (2.5 Üst & KG Var, kart, Taraf & Gol) hesaplanan tahmin etiketi.
  */
 export const STORY_PERCENT_NOTE = 'Yüzde = geçmiş maçlarda görülme sıklığı, olasılık değildir'
-export const storyPercentNote = (categoryId: CategoryId): string | undefined => (CALCULATORS[categoryId].basis.startsWith('CSV:') ? STORY_PERCENT_NOTE : undefined)
+export const STORY_MODEL_NOTE = 'Yüzde = geçmiş verilerden hesaplanan tahmin, kesinlik göstermez'
+export const storyPercentNote = (categoryId: CategoryId): string => (CALCULATORS[categoryId].basis.startsWith('CSV:') ? STORY_PERCENT_NOTE : STORY_MODEL_NOTE)
 
 /** Görselin alt uyarı satırı: diğer görsellerden büyük ve daha yüksek kontrastlı; tek satıra sığmazsa küçülmez, iki satıra bölünür */
 export const STORY_DISCLAIMER_STYLE = { large: [32], compact: [28], color: theme.white, weight: 600 } as const

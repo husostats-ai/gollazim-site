@@ -2,7 +2,7 @@ import { getCategory, type CategoryId } from '../../config/categories'
 import { CATEGORY_DESCRIPTIONS } from '../../config/categoryDescriptions'
 import { leagueShortName } from '../../config/leagueAbbreviations'
 import type { StoryTexts } from '../../config/storyTexts'
-import { resultSummaryText } from '../image/resultStory'
+import { RESULT_TEXT, resultSummaryText } from '../image/resultStory'
 import { STORY_NOTE, STORY_TIMEZONE_NOTE } from '../image/storyGenerator'
 import { DAILY_TEXT } from '../image/dailyStory'
 import { withAgeNote } from '../image/storyFooter'
@@ -50,7 +50,7 @@ export function buildCaption(input: {
 }): string {
   const { target, categoryId, dateLabel, matches, texts } = input
   return blocks([
-    [`GÜNÜN ${getCategory(categoryId).label} ÖNERİLERİ`, `${dateLabel} · ${STORY_TIMEZONE_NOTE}`, CATEGORY_DESCRIPTIONS[categoryId]].join('\n'),
+    [`GÜNÜN ${getCategory(categoryId).label} TARAMASI`, `${dateLabel} · ${STORY_TIMEZONE_NOTE}`, CATEGORY_DESCRIPTIONS[categoryId]].join('\n'),
     matches.map(captionMatchLine).join('\n'),
     ...closing(texts, target),
   ])
@@ -68,7 +68,7 @@ export const captionResultLine = (row: CategoryResult['rows'][number]): string =
 /** Kategori sonuç görseli için sonuç metni: özet ve maç / skor / ✓✗ listesi. */
 export function buildResultCaption(input: { target: CaptionTarget; result: CategoryResult; dateLabel: string; texts: StoryTexts }): string {
   const { target, result, dateLabel, texts } = input
-  const summary = result.tally.decided > 0 ? `İsabet: ${resultSummaryText(result.tally)}` : 'Sonuçlanmış öneri yok'
+  const summary = result.tally.decided > 0 ? `İsabet: ${resultSummaryText(result.tally)}` : RESULT_TEXT.noDecided
   return blocks([
     [`${getCategory(result.categoryId).label} SONUÇLARI`, dateLabel, CATEGORY_DESCRIPTIONS[result.categoryId], DAILY_TEXT.subtitle[result.scope]].join('\n'),
     summary,

@@ -119,7 +119,7 @@ export default function StoryButton({ categoryId }: { categoryId: CategoryAnalys
         >
           <img
             src={preview.url}
-            alt={`Günün ${category.label} önerileri`}
+            alt={`Günün ${category.label} taraması`}
             width={STORY.width}
             height={STORY.height}
             className="max-h-[68vh] w-auto rounded-xl border border-navy-600"

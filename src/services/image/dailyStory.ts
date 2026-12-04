@@ -27,11 +27,11 @@ export const DAILY_LAYOUT = {
 export const DAILY_TEXT = {
   brand: 'GOL LAZIM ANALİZ',
   results: 'Sonuçlar',
-  subtitle: { shared: 'Paylaşılan önerilerin sonuçları', all: 'Tüm önerilerin sonuçları' },
+  subtitle: { shared: 'Paylaşılan maçların sonuçları', all: 'Tüm maçların sonuçları' },
   title: 'GÜNÜN ANALİZ SONUÇLARI',
   overall: 'GENEL İSABET',
-  noDecided: 'Sonuçlanmış öneri yok',
-  note: 'Her öneri kendi kategorisinde ayrı sayılmıştır; aynı maç birden fazla listede yer alabilir.',
+  noDecided: 'Sonuçlanmış maç yok',
+  note: 'Her maç, yer aldığı her kategoride ayrı sayılmıştır; aynı maç birden fazla listede yer alabilir.',
   telegram: 'Telegram:',
   instagram: 'Instagram:',
 } as const
@@ -48,7 +48,7 @@ const countText = (t: Tally): string => `${t.won}/${t.decided}`
 
 /** "15 önerinin 8 tanesi tuttu": sonuçlanan önerilerden kazananlar */
 export const overallSentence = (t: Tally): string =>
-  t.decided === 0 ? DAILY_TEXT.noDecided : `${t.decided} önerinin ${t.won} tanesi tuttu`
+  t.decided === 0 ? DAILY_TEXT.noDecided : `${t.decided} maçın ${t.won} tanesinde gerçekleşti`
 
 function drawHeader(ctx: Ctx, dateLabel: string, logo: CanvasImageSource | null, scope: StatsScope) {
   const { left, right, badge, header, title } = DAILY_LAYOUT

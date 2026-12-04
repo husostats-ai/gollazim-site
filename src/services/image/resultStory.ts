@@ -26,7 +26,7 @@ import { asDense, FOOTER_GAP, HEADER, headerModeFor, planRows, SAFE_AREA, type R
 // Kategori sonuç görseli: bir günün tek kategorideki önerilerinin sonuçları.
 // Paylaşılan kaydı oluşturmaz ve değiştirmez; yalnızca mevcut kayıtları gösterir.
 
-export const RESULT_TEXT = { tail: 'SONUÇLARI', empty: 'Bu ölçüde öneri yok', noDecided: 'Sonuçlanmış öneri yok', hit: 'İSABET' } as const
+export const RESULT_TEXT = { tail: 'SONUÇLARI', empty: 'Bu ölçüde maç yok', noDecided: 'Sonuçlanmış maç yok', hit: 'İSABET' } as const
 
 /** "3/4 · %75"; sonuçlanmış öneri yoksa "—" */
 export const resultSummaryText = (t: Tally): string => {

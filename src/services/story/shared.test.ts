@@ -235,10 +235,10 @@ describe('görselde ölçü yazar', () => {
   }
 
   it('alt başlık ölçüye göre değişir; genel kart ve alt not aynı kalır', () => {
-    expect(texts('shared')).toContain('Paylaşılan önerilerin sonuçları')
-    expect(texts('shared')).not.toContain('Tüm önerilerin sonuçları')
-    expect(texts('all')).toContain('Tüm önerilerin sonuçları')
-    expect(texts()).toContain('Tüm önerilerin sonuçları')
+    expect(texts('shared')).toContain('Paylaşılan maçların sonuçları')
+    expect(texts('shared')).not.toContain('Tüm maçların sonuçları')
+    expect(texts('all')).toContain('Tüm maçların sonuçları')
+    expect(texts()).toContain('Tüm maçların sonuçları')
     const strip = (list: string[]) => list.filter((t) => t !== DAILY_TEXT.subtitle.shared && t !== DAILY_TEXT.subtitle.all)
     expect(strip(texts('shared'))).toEqual(strip(texts('all')))
   })

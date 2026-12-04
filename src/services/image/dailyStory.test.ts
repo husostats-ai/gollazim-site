@@ -150,8 +150,8 @@ describe('drawDailyStory yerleşimi', () => {
   })
 
   it('genel kart gerçek sayıları yazar; veri yoksa sayı uydurmaz', () => {
-    expect(overallSentence(normal.overall)).toBe('31 önerinin 20 tanesi tuttu')
-    expect(draw(normal).texts.map((t) => t.text)).toEqual(expect.arrayContaining(['%65', '31 önerinin 20 tanesi tuttu', 'GENEL İSABET', '4/10', '%40']))
+    expect(overallSentence(normal.overall)).toBe('31 maçın 20 tanesinde gerçekleşti')
+    expect(draw(normal).texts.map((t) => t.text)).toEqual(expect.arrayContaining(['%65', '31 maçın 20 tanesinde gerçekleşti', 'GENEL İSABET', '4/10', '%40']))
     const texts = draw(empty).texts.map((t) => t.text)
     expect(texts).toContain(DAILY_TEXT.noDecided)
     expect(texts.filter((t) => t === '—')).toHaveLength(6)
