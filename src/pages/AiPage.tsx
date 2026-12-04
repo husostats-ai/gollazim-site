@@ -25,12 +25,13 @@ const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.l
 const copiedAtFmt = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
 
 export default function AiPage() {
-  const { matches, thresholds, selectedDate, dates, loading, aiVerdicts, aiShares, refresh, dataVersion, leagueSnapshots, teamAliases } = useApp()
+  const { matches, thresholds, marketConflictLimit, selectedDate, dates, loading, aiVerdicts, aiShares, refresh, dataVersion, leagueSnapshots, teamAliases } = useApp()
   const [provider, setProvider] = useState<AiProvider>('chatgpt')
   const [batch, setBatch] = useState<AiPromptBatch | null>(null)
 
-  // Liste her zaman yüzdeye göre sıralı analizden çıkar; temkinli sıra seçimi etkilemez.
-  const items = useMemo(() => collectAiMatches(analyzeDay(matches, thresholds, 'percent')), [matches, thresholds])
+  // Liste her zaman yüzdeye göre sıralı analizden çıkar; temkinli sıra seçimi etkilemez. Piyasa çelişki sınırı
+  // Admin'deki ayardır (kart ve üye paketiyle aynı); yalnızca prompt'taki "Piyasa çelişkisi" notunu belirler.
+  const items = useMemo(() => collectAiMatches(analyzeDay(matches, thresholds, 'percent', marketConflictLimit)), [matches, thresholds, marketConflictLimit])
   const liveIds = useMemo(() => items.map((i) => i.match.id), [items])
 
   useEffect(() => {
