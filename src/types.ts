@@ -3,6 +3,7 @@ import type { CategoryId } from './config/categories'
 import type { StoryTexts } from './config/storyTexts'
 import type { ReliabilityLevel } from './services/analysis/types'
 import type { FrozenTeamListsFields, TeamList } from './services/teamLists/types'
+import type { TeamGoalInfo } from './services/teamGoal/info'
 
 export type StatValue = number | string | null
 
@@ -28,6 +29,13 @@ export interface Match {
    * Yalnızca sonradan ölçüm içindir (admin verisi): analize, üye paketine, görsellere ve AI prompt'una girmez.
    */
   oddsHistory?: OddsHistoryEntry[]
+  /**
+   * "Takım golü bilgisi" (ev ≥2 / dep ≥2, benzer maçlardaki oran): maç ilk kez "tamamlandı" kaydedilirken
+   * maç düzeyinde bir kez yazılır, sonradan yeniden hesaplanmaz. Yalnızca sonradan ölçüm içindir (admin verisi):
+   * analize, istatistiğe, üye paketine, görsellere ve AI prompt'una girmez. Gösterilmeyen satırın alanı yoktur.
+   * Bu özellikten önce tamamlanan maçlarda yoktur, sonradan doldurulmaz.
+   */
+  teamGoalInfoAtFreeze?: TeamGoalInfo
 }
 
 /** Geçmişi tutulan oranlar (ondalık oran; CSV'de yoksa null) */

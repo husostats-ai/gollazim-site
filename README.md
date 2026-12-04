@@ -132,6 +132,27 @@ Site adresi: **https://husostats-ai.github.io/gollazim-site/**
 - **Yedek:** `teamLists` ve `teamListAliases` JSON yedeğine isteğe bağlı alan olarak girer (yedek biçim sürümü 1); listesiz eski yedekler aynen açılır. Veritabanı sürümü 13.
 - **Yayın:** yalnızca admin değişikliğidir, paket biçimi değişmez. [Yayın sırası](#yayın-sırası) 1 → 2 → 3 yeterlidir; 2. adım üye sitesinin içeriğini değiştirmez, yalnızca Admin "Yayınla" ekranındaki sürüm uyarısını kaldırır. Paket yayını gerekmez.
 
+## Takım golü bilgisi (yalnızca admin)
+
+Admin kartında, Son 5 maç / Sezon golü satırlarının altında ve Takım notlarının üstünde, en fazla iki nötr satır:
+"Benzer maçlarda ev ≥2 gol oranı %X (n=N)" ve aynısı dep ≥2 için. Yanında dilim aralığı ve "Taban %Y · seçilmiş örnek",
+altında "bilgi notu, tahmin değildir" yazar. Bütün kartlarda görünür. Kategori değildir; analize, yüzdeye, yıldıza,
+sıralamaya, üye paketine, görsellere ve AI prompt'una girmez (`recordFields.test.ts` kilitler). Üye sitesi değişmez.
+
+- **Endeks:** ev ≥2 için (ev takımın maç başı attığı + deplasman takımın maç başı yediği) / 2; dep ≥2 için tersi.
+  Tablo, maçın başlamasından önce yapıştırılmış, gol sütunlu son görüntüdür. Maçın tablosu yoksa maç öncesi xG
+  kullanılır ve satırda "(xG’ye göre)" yazar.
+- **Havuz:** skoru girilmiş ve bu maçtan en az 150 dk önce başlamış maçlar (bütün ligler tek havuz). Kural yalnızca
+  başlama saatlerine bakar; maçın kendi skoru, sonra başlayan maçlar ve sonradan yapıştırılan tablo kullanılmaz.
+- **Dilim:** 5 eşit sayılı dilim; en alt ve en üst dilim, iki yarısı da 50+ maçsa ikiye bölünür. Maçın dilimi 50'den
+  az maç içeriyorsa ya da değeri havuzun aralığı dışındaysa satır gösterilmez (tablo yolunda xG'ye düşülmez).
+- **Dondurma:** maç ilk kez "tamamlandı" kaydedilirken değer maç düzeyinde `teamGoalInfoAtFreeze` alanına bir kez
+  yazılır (yedeğe girer, referans dökümünde `maclar.json`'da). Eski yedekler alansız açılır; yedek biçimi ve
+  veritabanı sürümü değişmedi.
+- **Sınırlar:** aynı takımın maçları havuzda tekrar eder, gözlemler bağımsız değildir; n olduğundan büyük görünür.
+  Havuz sitedeki (seçilmiş) maçlardan oluşur ve genel lig ortalamasından gollüdür. Ön ölçüm:
+  `~/gollazim-analiz/takim-golu-endeks-olcumu-2026-12-04.md`; plan: `docs/takim-golu-bilgi-plan.md` (repo dışında).
+
 ## Yayın sırası
 
 Bütün yayın adımlarının tek listesi; diğer bölümler buraya bağlanır. Üç ayrı yayın vardır: üye sitesi (`gollazim-uye`), admin sitesi (`gollazim-site`, GitHub Pages) ve şifreli paket (`gollazim-yayin`). Örnek sayfa (`gollazim-ornek`) bunlardan bağımsızdır.

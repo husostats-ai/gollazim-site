@@ -69,6 +69,7 @@ it.runIf(process.env.REF_BACKUP)('referans dökümü', () => {
       standings: matchStandings(m, byDate(m.date), tables, aliases, now),
       scoreForecast: scoreForecast(m),
       scoreSnapshot: m.scoreSnapshot ?? ABSENT,
+      teamGoalInfoAtFreeze: m.teamGoalInfoAtFreeze ?? ABSENT,
     }))
 
   // 2) Gün gün analiz: iki sıralamada da listelerin tam içeriği ve sırası

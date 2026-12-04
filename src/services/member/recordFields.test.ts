@@ -133,3 +133,56 @@ describe('oran geçmişi ve prompt türü yalnızca admin verisinde kalır', () 
     expect(writers('promptKind')).toEqual(['src/components/ai/ResponsePanel.tsx', 'src/types.ts'])
   })
 })
+
+// Takım golü bilgisi (maç düzeyinde dondurma kaydı ve admin kartındaki bilgi satırı): yalnızca admin verisi;
+// analize, istatistiğe, üye paketine, görsellere ve AI prompt'una girmez.
+const GOAL_CANARY = 0.4321
+const withTeamGoal = (matches: Match[]): Match[] =>
+  matches.map((m) => ({
+    ...m,
+    teamGoalInfoAtFreeze: {
+      poolCutoff: '2026-10-02T02:02:02.000Z',
+      tablePastedAt: '2026-10-01T01:01:01.000Z',
+      home2: { source: 'table', value: GOAL_CANARY, binLo: 0.4111, binHi: 0.4999, hits: 4321, n: 8765, baseHits: 5432, baseN: 9876 },
+      away2: { source: 'xg', value: 1.2345, binLo: 1.1111, binHi: 1.3333, hits: 777, n: 888, baseHits: 5555, baseN: 9999 },
+    },
+  }))
+
+describe('takım golü bilgisi yalnızca admin verisinde ve admin kartında kalır', () => {
+  it('üye paketi alanla ve alansız birebir aynı; ad, metin ve değerler geçmez', () => {
+    const days = memberInput().days.map((d) => ({ ...d, matches: withTeamGoal(d.matches) }))
+    const plain = buildMemberPayload(memberInput())
+    const recorded = buildMemberPayload(memberInput({ days }))
+    expect(recorded).toEqual(plain)
+    const text = JSON.stringify(recorded)
+    for (const value of ['teamGoalInfoAtFreeze', 'poolCutoff', 'tablePastedAt', 'baseHits', 'binLo', '0.4321', '8765', '9876', '2026-10-02T02:02:02', 'Takım golü', 'Benzer maçlarda', '≥2 gol'])
+      expect(text, value).not.toContain(value)
+  })
+
+  it('analiz ve AI prompt\'u alandan etkilenmez', () => {
+    const plain = dayMatches(DAY)
+    const recorded = withTeamGoal(plain)
+    const without = (value: unknown) => JSON.stringify(value, (key, v) => (key === 'teamGoalInfoAtFreeze' ? undefined : v))
+    expect(without(analyzeDay(recorded, THRESHOLDS, 'percent', MARKET_LIMIT))).toBe(without(analyzeDay(plain, THRESHOLDS, 'percent', MARKET_LIMIT)))
+    const prompt = (ms: Match[]) => buildPrompts(collectAiMatches(analyzeDay(ms, THRESHOLDS, 'percent', MARKET_LIMIT)), 'chatgpt', '5 Ekim 2026 Pazar').map((c) => c.text)
+    expect(prompt(recorded)).toEqual(prompt(plain))
+    const raw = (ms: Match[]) => JSON.stringify(buildRawPrompts(collectAiMatches(analyzeDay(ms, THRESHOLDS, 'percent', MARKET_LIMIT)), '5 Ekim 2026 Pazar'))
+    expect(raw(recorded)).toBe(raw(plain))
+  })
+
+  it('görsel, Story, AI, istatistik, analiz, üye ve örnek site kodu okumaz; okuyan/yazan yalnızca kayıt noktaları ve admin kartı', () => {
+    const KEYS = ['teamGoalInfoAtFreeze', 'teamGoal/', 'TeamGoalInfo']
+    for (const dir of ['src/services/image', 'src/services/story', 'src/services/ai', 'src/services/stats', 'src/services/member', 'src/member', 'src/sample', 'src/services/highlights', 'src/services/streak', 'src/services/analysis']) {
+      for (const [file, text] of sources(dir)) for (const key of KEYS) expect(text.includes(key), `${file}: ${key}`).toBe(false)
+    }
+    const users = sources('src').filter(([file, text]) => !file.startsWith('src/services/teamGoal/') && KEYS.some((k) => text.includes(k))).map(([file]) => file).sort()
+    expect(users).toEqual([
+      'src/components/MatchCard.tsx',
+      'src/components/TeamGoalInfo.tsx',
+      'src/services/csv/uploadService.ts',
+      'src/services/results/resultService.ts',
+      'src/state/AppContext.tsx',
+      'src/types.ts',
+    ])
+  })
+})

@@ -9,6 +9,7 @@ import { applyNoteChange, type NoteChange } from '../services/notes/matchNote'
 import { findActiveShared, recordShare } from '../services/story/shared'
 import type { StreakCandidate, StreakRefusal, StreakView } from '../services/streak/streak'
 import type { TeamList } from '../services/teamLists/types'
+import { loadTeamGoalData, type TeamGoalData } from '../services/teamGoal/load'
 import { closeActiveStreak, loadStreak, removePendingFromStreak, sendToStreak, takeBackFromStreak, undoActiveStreakClose, undoStreakRemoval, withdrawFromStreak } from '../services/streak/streakService'
 import { selectionsForDate, type DaySelections } from '../services/story/selection'
 import type { AiShare, AiVerdict, Highlight, LeagueTable, LeagueTableSnapshot, Match, MatchNote, MatchResult, Pick, SharedPick, TeamAlias, Thresholds } from '../types'
@@ -82,6 +83,8 @@ interface AppState {
   /** Elle yapıştırılan takım listeleri (geçmiş dahil) ve takma adları; yalnızca admin kartındaki bilgi notu içindir */
   teamLists: TeamList[]
   teamListAliases: TeamAlias[]
+  /** "Takım golü bilgisi" girdisi (skoru girilmiş bütün maçlardan havuz); yalnızca admin kartı okur, yüklenene kadar null */
+  teamGoal: TeamGoalData | null
   sortMode: SortMode
   setSortMode: (mode: SortMode) => void
   analysis: DayAnalysis
@@ -133,6 +136,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [leagueSnapshots, setLeagueSnapshots] = useState<LeagueTableSnapshot[]>([])
   const [teamLists, setTeamLists] = useState<TeamList[]>([])
   const [teamListAliases, setTeamListAliases] = useState<TeamAlias[]>([])
+  const [teamGoal, setTeamGoal] = useState<TeamGoalData | null>(null)
   // Seçim yazmaları sırayla yapılır ki art arda işaretlemelerde son durum kalsın.
   const selectionWrites = useRef<Promise<void>>(Promise.resolve())
   const noteWrites = useRef<Promise<void>>(Promise.resolve())
@@ -198,6 +202,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     void loadStreak().then((next) => !cancelled && setStreak(next))
+    return () => {
+      cancelled = true
+    }
+  }, [version])
+
+  // Takım golü havuzu güne bağlı değildir: veri her değiştiğinde (skor, tablo, yedek) baştan kurulur.
+  useEffect(() => {
+    let cancelled = false
+    void loadTeamGoalData().then((next) => !cancelled && setTeamGoal(next))
     return () => {
       cancelled = true
     }
@@ -398,6 +411,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     leagueSnapshots,
     teamLists,
     teamListAliases,
+    teamGoal,
     sharedPicks,
     recordShared,
     removeShared,

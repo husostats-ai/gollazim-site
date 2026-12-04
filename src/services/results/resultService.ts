@@ -2,6 +2,7 @@ import type { MatchResult, MatchStatus, Pick } from '../../types'
 import { aiRepo, matchesRepo, picksRepo, resultsRepo, settingsRepo, teamListsRepo, uploadsRepo } from '../data'
 import { snapshotToSave } from '../analysis/scoreForecast'
 import { frozenTeamNotes } from '../teamLists/freeze'
+import { loadTeamGoalData, teamGoalInfoFor } from '../teamGoal/load'
 import { buildPicksForResult } from './freeze'
 import { parseScores, type ScoreDraft } from './validation'
 
@@ -48,6 +49,12 @@ export async function saveResult(matchId: string, draft: ScoreDraft, status: Mat
   // Skor modelinin tahmini, maç ilk kez "tamamlandı" kaydedilirken bir kez yazılır (deney ölçümü için).
   const scoreSnapshot = snapshotToSave(match, status, now)
   if (scoreSnapshot) await matchesRepo.update(matchId, { scoreSnapshot })
+  // Takım golü bilgisi (yalnızca admin ölçümü): ilk "tamamlandı" kaydında bir kez, kartla aynı kural. Havuz maçın
+  // başlama saatine göre kesildiği için değer kaydın yapıldığı andan bağımsızdır.
+  if (status === 'completed' && !match.teamGoalInfoAtFreeze) {
+    const teamGoalInfoAtFreeze = teamGoalInfoFor(match, await loadTeamGoalData())
+    if (teamGoalInfoAtFreeze) await matchesRepo.update(matchId, { teamGoalInfoAtFreeze })
+  }
   return picks
 }
 
