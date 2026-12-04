@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { LEAGUE_TABLE_STALE_DAYS } from '../config/reminders'
 import { daysBetween } from '../services/daily/checklist'
 import { leagueRepo, matchesRepo } from '../services/data'
+import { LEAGUE_MISMATCH_CONFIRM, leagueFit } from '../services/league/leagueFit'
 import { aliasId, canonicalRow, matchTeams, NOT_IN_TABLE, type TeamMatch } from '../services/league/matching'
 import { parseLeagueTable, type TableParseResult } from '../services/league/parser'
 import { tableAgeText } from '../services/league/standing'
 import { useApp } from '../state/AppContext'
 import type { LeagueTableRow, TeamAlias } from '../types'
+import LeagueMismatchWarning from './LeagueMismatchWarning'
 import SearchSelect from './SearchSelect'
 
 const BUTTON = 'rounded-xl px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50'
@@ -70,6 +72,8 @@ export default function LeagueTablePanel() {
   const matchedTableTeams = new Set(matches.flatMap((m) => (m.row ? [m.row.team] : [])))
   const unmatchedCsv = matches.filter((m) => !m.row)
   const unmatchedTable = rows.filter((r) => !matchedTableTeams.has(r.team))
+  // Yalnızca yeni yapıştırılan (önizlenen) tablo denetlenir: başka bir ligin tablosu olabilir mi?
+  const fit = preview ? leagueFit(matches.length - unmatchedCsv.length, csvTeams.length, rows.length) : null
 
   const reset = () => {
     setPreview(null)
@@ -85,6 +89,8 @@ export default function LeagueTablePanel() {
   }
 
   const onSave = async () => {
+    // Kaydetme engellenmez; seçili ligle uyuşmayan tablo için onay istenir.
+    if (fit?.mismatch && !window.confirm(LEAGUE_MISMATCH_CONFIRM)) return
     if (preview) await leagueRepo.saveTable({ id: selected, league: selected, pastedAt: new Date().toISOString(), rows })
     await saveAliases()
     await refresh()
@@ -180,6 +186,7 @@ export default function LeagueTablePanel() {
                   {rowWarnings > 0 && ` · ${rowWarnings} satırın ek alanları boş`}
                 </span>
               </p>
+              <LeagueMismatchWarning fit={fit} testId="league-mismatch" />
               {preview.errors.length > 0 && (
                 <ul className="mt-2 space-y-1.5 rounded-xl border border-loss-line bg-loss-soft p-3 text-xs" data-testid="league-errors">
                   {preview.errors.map((e) => (
