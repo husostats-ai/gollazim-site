@@ -218,7 +218,7 @@ describe('özet metni', () => {
     expect(stars).not.toContain('yıldız bulunamadığı için')
     expect(stars).not.toMatch(/\| (EV KAZANIR|KORNER|KART)/)
     // Bu test verisinde hiçbir öneride kayıtlı yıldız yok: hepsi yeniden hesaplanır
-    expect(stars).toContain(`${mainPicks.length} öneri yeniden hesaplandı (eski kayıt)`)
+    expect(stars).toContain(`${mainPicks.length} liste kaydı yeniden hesaplandı (eski kayıt)`)
   })
 
   it('yıldız, analizin ürettiği yıldızla aynıdır', () => {
@@ -515,7 +515,7 @@ describe('yıldız istatistiği: kayıtlı değer ve eski kayıt', () => {
     expect(stats.byStars.find((b) => b.key === '2')!.tally).toMatchObject({ won: 1, decided: 1 })
     expect(stats.byStars.find((b) => b.key === '3')!.tally).toMatchObject({ won: 0, decided: 1 })
     expect(stats).toMatchObject({ recomputed: 1, missing: 0 })
-    expect(recomputedNote(stats)).toBe('1 öneri yeniden hesaplandı (eski kayıt)')
+    expect(recomputedNote(stats)).toBe('1 liste kaydı yeniden hesaplandı (eski kayıt)')
     expect(recomputedNote(buildStarStats([stored]))).toBeNull()
   })
 
@@ -550,7 +550,7 @@ describe('yıldız istatistiği: kayıtlı değer ve eski kayıt', () => {
       input({ kind: 'all' }, { picks: [...fresh, pick('won', 'btts', TODAY), pick('won', 'ht05', TODAY, { reliability: undefined }), pick('won', 'awayWin15', TODAY, { reliability: 'market' })], matches: [] }),
     )
     const mixedBody = section(mixed, 'Yıldız sayısına göre başarı')
-    expect(mixedBody).toContain('1 öneri yeniden hesaplandı (eski kayıt)')
+    expect(mixedBody).toContain('1 liste kaydı yeniden hesaplandı (eski kayıt)')
     expect(mixedBody).toContain('1 eski öneride (güvenilirliği kayıtlı olmayan) yıldız bulunamadığı için')
 
     const rows = buildDetailRows(input({ kind: 'all' }, { picks: fresh, matches: [] }))

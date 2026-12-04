@@ -364,7 +364,7 @@ describe('üye ekleme', () => {
     })
   })
 
-  describe('"AI öneri güveni" satırı', () => {
+  describe('"AI güven düzeyi" satırı', () => {
     /** Yapay zekâ kararları da olan kaynak; kayıt, uygulamadaki depo gibi maç başına tek satır tutar */
     const sourcesWithAi = (verdicts: AiVerdict[] = AI_VERDICTS): PublishSources & { shares: AiShare[] } => {
       const store = {

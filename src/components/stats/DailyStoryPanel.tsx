@@ -144,13 +144,13 @@ export default function DailyStoryPanel({ picks, shared }: { picks: Pick[]; shar
       <p className="mt-2 text-xs text-muted" data-testid="daily-scope-note">
         {scope === 'shared'
           ? dayShared.length > 0
-            ? `Bu günde ${dayShared.length} paylaşılan öneri kaydı var; görsel yalnızca bunların dondurulmuş ve değerlendirilmiş olanlarını sayar.`
-            : 'Bu gün için paylaşılan öneri kaydı yok; tüm satırlar boş (—) çıkar.'
-          : 'Görsel, günün beş kategorideki tüm dondurulmuş önerilerini sayar.'}
+            ? `Bu günde ${dayShared.length} paylaşılan liste kaydı var; görsel yalnızca bunların dondurulmuş ve değerlendirilmiş olanlarını sayar.`
+            : 'Bu gün için paylaşılan liste kaydı yok; tüm satırlar boş (—) çıkar.'
+          : 'Görsel, günün beş kategorideki tüm dondurulmuş liste kayıtlarını sayar.'}
       </p>
       {withoutPick > 0 && (
         <p className="mt-2 text-xs text-warn" data-testid="daily-without-pick">
-          {withoutPick} paylaşılan önerinin skoru girilmiş ama dondurulmuş kaydı yok (skor girilirken listede değildi);
+          {withoutPick} paylaşılan liste kaydının skoru girilmiş ama dondurulmuş kaydı yok (skor girilirken listede değildi);
           sayıma girmez.
         </p>
       )}

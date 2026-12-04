@@ -370,8 +370,8 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
             )}
             <p className="mt-1.5 text-sm text-muted" data-testid="publish-ai">
               {aiCount > 0
-                ? `Bu yayında ${aiCount} maçın “AI öneri güveni” satırı üyelere gidiyor (yalnızca karar seviyeleri; gerekçe, risk ve skor tahmini gitmez).`
-                : 'Bu yayında “AI öneri güveni” satırı giden maç yok.'}
+                ? `Bu yayında ${aiCount} maçın “AI güven düzeyi” satırı üyelere gidiyor (yalnızca karar seviyeleri; gerekçe, risk ve skor tahmini gitmez).`
+                : 'Bu yayında “AI güven düzeyi” satırı giden maç yok.'}
             </p>
             {incompatible && (
               <p className="mt-1.5 text-sm font-bold text-loss-text" data-testid="publish-blocked">

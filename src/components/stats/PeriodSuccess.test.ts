@@ -53,15 +53,15 @@ describe('ZAMAN İÇİNDE BAŞARI ortak kartı', () => {
     const markup = render({ initialMonth: '2026-10' })
     const summary = partOf(markup, 'x-month-summary')
     expect(summary).toContain('Ekim 2026 özeti')
-    expect(summary).toContain('Öneri 94 Tutan 59 % %62,8')
-    expect(partOf(markup, 'x-best-day')).toContain('En iyi gün 1 Eki 2026 · %80 · 25 öneri')
-    expect(partOf(markup, 'x-worst-day')).toContain('En kötü gün 2 Eki 2026 · %50 · 60 öneri')
+    expect(summary).toContain('Kayıt 94 Tutan 59 % %62,8')
+    expect(partOf(markup, 'x-best-day')).toContain('En iyi gün 1 Eki 2026 · %80 · 25 liste kaydı')
+    expect(partOf(markup, 'x-worst-day')).toContain('En kötü gün 2 Eki 2026 · %50 · 60 liste kaydı')
   })
 
   it("n<50 notu: 20-49 öneride var; n>=50'de yok; n<20'de not değil 'az veri'", () => {
     const october = render({ initialMonth: '2026-10', monthly: [b('2026-10', tally(25, 10))] })
     expect(has(october, 'x-summary-tentative')).toBe(true)
-    expect(partOf(october, 'x-summary-tentative')).toContain("50&#x27;den az öneri, kesin değil")
+    expect(partOf(october, 'x-summary-tentative')).toContain("50&#x27;den az liste kaydı, kesin değil")
     expect(has(october, 'x-best-day-tentative')).toBe(true) // n=25
     expect(has(october, 'x-worst-day-tentative')).toBe(false) // n=60
 
@@ -85,7 +85,7 @@ describe('ZAMAN İÇİNDE BAŞARI ortak kartı', () => {
     expect(markup.match(/data-testid="trend-point"/g)).toHaveLength(5)
     const summary = partOf(markup, 'x-month-summary')
     expect(summary).toContain('Tüm dönem özeti')
-    expect(summary).toContain('Öneri 104 Tutan 66')
+    expect(summary).toContain('Kayıt 104 Tutan 66')
   })
 
   it('oklar uçlarda pasif; "Tümü"de ‹ açık, › kapalı', () => {
@@ -103,7 +103,7 @@ describe('ZAMAN İÇİNDE BAŞARI ortak kartı', () => {
     expect(has(markup, 'x-month-summary')).toBe(false)
     expect(markup.match(/data-testid="x-month-row-/g)).toHaveLength(3)
     const table = partOf(markup, 'x-month-table')
-    expect(table).toContain('Ay Öneri Tutan %')
+    expect(table).toContain('Ay Kayıt Tutan %')
     expect(table.indexOf('Kasım 2026')).toBeLessThan(table.indexOf('Ekim 2026'))
     expect(table).toContain('Ekim 2026 94 59 %62,8')
     expect(table).toContain('Kasım 2026 5 4 %80 ⚠ az veri')
@@ -136,7 +136,7 @@ describe('ZAMAN İÇİNDE BAŞARI ortak kartı', () => {
   it('üye paketindeki günlük sınırının dışında kalan ay: toplam doğru, not var, boş tablo çizilmez', () => {
     const markup = render({ initialMonth: '2026-09', daily: DAILY.slice(1) })
     const summary = partOf(markup, 'x-month-summary')
-    expect(summary).toContain('Öneri 5 Tutan 3')
+    expect(summary).toContain('Kayıt 5 Tutan 3')
     expect(has(markup, 'x-partial-note')).toBe(true)
     expect(has(markup, 'x-no-days')).toBe(true)
     expect(has(markup, 'x-period-table')).toBe(false)
@@ -154,7 +154,7 @@ describe('ZAMAN İÇİNDE BAŞARI ortak kartı', () => {
   it('legend: boş daire "20\'den az öneri"; yasak terim yok; bahis dili yok', () => {
     for (const initialView of ['daily', 'weekly', 'monthly'] as const) {
       const markup = render({ initialView, initialMonth: 'all' })
-      expect(partOf(markup, 'trend-legend')).toContain("az veri (20&#x27;den az öneri)")
+      expect(partOf(markup, 'trend-legend')).toContain("az veri (20&#x27;den az liste kaydı)")
       const visible = [text(markup), ...[...markup.matchAll(/\s(?:title|aria-label|alt|placeholder|value)="([^"]*)"/g)].map((m) => m[1])].join(' ').toLocaleLowerCase('tr')
       expect(visible).not.toMatch(/oran|piyasa|ortalama|kazanan|kaybeden|bahis|kupon/)
     }

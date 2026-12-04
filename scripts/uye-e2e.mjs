@@ -356,7 +356,7 @@ try {
   const allBadges = [...styles.soluk, ...styles.olagan].map((c) => c.badge.replace(/\s+/g, ' '))
   const measured = allBadges.filter((b) => /Geçmiş veri: ?(Az|Orta|Çok)/.test(b))
   step('rozet "Geçmiş veri: Az / Orta / Çok · en az N maç"; eski "Güvenilirlik" terimi yok', measured.length > 0 && measured.every((b) => /^⚠? ?Geçmiş veri: ?(Az|Orta|Çok) ?· en az \d+ maç$/.test(b)) && allBadges.every((b) => !/Güvenilirlik|Düşük|Yüksek/.test(b)), [...new Set(allBadges)].slice(0, 4).join(' | '))
-  // "Aynı maçın diğer önerileri" satırı ve "Nasıl okunur?" kutusu
+  // "Aynı maçın diğer analizleri" satırı ve "Nasıl okunur?" kutusu
   const others = await page.evaluate(() => {
     const cards = [...document.querySelectorAll('[data-testid="member-card"]')]
     const rows = cards.map((card) => card.querySelector('[data-testid="member-others"]'))
@@ -376,7 +376,7 @@ try {
       }),
     }
   })
-  step('"Aynı maçın diğer önerileri" satırı var; küçük ve soluk', others.withRow > 0 && others.sample.startsWith('Aynı maçın diğer önerileri:') && others.rowSize <= 11 && others.rowSize < others.bigSize / 2, `${others.withRow}/${others.cards} kartta · ${others.rowSize}px ${others.rowColor} · "${others.sample.slice(0, 90)}"`)
+  step('"Aynı maçın diğer analizleri" satırı var; küçük ve soluk', others.withRow > 0 && others.sample.startsWith('Aynı maçın diğer analizleri:') && others.rowSize <= 11 && others.rowSize < others.bigSize / 2, `${others.withRow}/${others.cards} kartta · ${others.rowSize}px ${others.rowColor} · "${others.sample.slice(0, 90)}"`)
   const dimOthers = others.percents.filter((p) => p.dim)
   const plainOthers = others.percents.filter((p) => !p.dim)
   step('satırdaki %100 + geçmiş veri Az yüzdeler de sönük; diğerleri vurgulu', dimOthers.length > 0 && plainOthers.length > 0 && dimOthers.every((p) => p.text === '%100' && p.weight < 500 && p.color === others.rowColor) && plainOthers.every((p) => p.weight >= 600 && p.color !== others.rowColor), `${dimOthers.length} sönük, ${plainOthers.length} vurgulu`)
@@ -605,7 +605,7 @@ try {
   step('kartlarda yasak terim yok (canlı sayfa)', leaks.length === 0, leaks.join(' '))
   step('gün şeridi: seçili gün her genişlikte görünür (şerit yatay kayar)', hiddenDays.length === 0, hiddenDays.join(' ') || `${dayCount} gün`)
 
-  // İY 0.5 ÜST (*) notu: yalnızca İY kartında ve kartın "diğer önerileri"nde hem 2.5 ÜST hem 2. YARI 0.5 ÜST varsa.
+  // İY 0.5 ÜST (*) notu: yalnızca İY kartında ve kartın "diğer analizleri"nde hem 2.5 ÜST hem 2. YARI 0.5 ÜST varsa.
   // 360 ve 390 px'te notun kart ve ekran içinde kaldığı, sayfanın yatay taşmadığı ölçülür.
   const ht05 = { cards: 0, withNote: 0, wrong: [], elsewhere: [], overflow: [], lines: new Set() }
   for (let day = 0; day < dayCount; day++) {

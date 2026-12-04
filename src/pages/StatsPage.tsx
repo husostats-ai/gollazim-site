@@ -154,7 +154,7 @@ export default function StatsPage() {
   if (picks === null) return <PageTitle title="İSTATİSTİK" />
 
   const categoryRows = categoryStats.byCategory.map((b) => ({ ...b, label: getCategory(b.key).label }))
-  // Sonuçlanmış önerisi olmayan seviye (ana kategorilerde ör. "Piyasa tabanlı", "Ölçülemedi") çizilmez.
+  // Sonuçlanmış liste kaydı olmayan seviye (ana kategorilerde ör. "Piyasa tabanlı", "Ölçülemedi") çizilmez.
   const reliabilityRows = decidedBuckets(stats.byReliability).map((b) => ({ ...b, label: DATA_LABELS[b.key] }))
   const goalModelLabels = CATEGORIES.filter((c) => hasGoalModel(c.id) && mainPicks.some((p) => p.categoryId === c.id)).map((c) => c.label)
 
@@ -162,7 +162,7 @@ export default function StatsPage() {
     <>
       <PageTitle
         title="İSTATİSTİK"
-        subtitle="Yalnızca skoru girilip dondurulmuş öneriler sayılır. Başarı oranı = kazanan / (kazanan + kaybeden)."
+        subtitle="Yalnızca skoru girilip dondurulmuş liste kayıtları sayılır. Başarı oranı = kazanan / (kazanan + kaybeden)."
       />
       <YesterdaySummaryCard
         picks={picks}
@@ -208,7 +208,7 @@ export default function StatsPage() {
       </div>
       {picks.length === 0 ? (
         <EmptyState>
-          Henüz sonuçlanmış öneri yok. Skor Girişi sayfasından maç sonuçlarını “Tamamlandı” olarak kaydedin.
+          Henüz sonuçlanmış liste kaydı yok. Skor Girişi sayfasından maç sonuçlarını “Tamamlandı” olarak kaydedin.
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-4">
@@ -231,8 +231,8 @@ export default function StatsPage() {
             </div>
             <p className="min-w-0 text-xs text-muted" data-testid="stats-scope-note">
               {scope === 'shared'
-                ? `${SCOPE_LABELS.shared}: ana kategoriler, lig bazlı ana kategoriler, kategori, geçmiş veri, yıldız ve zaman tabloları yalnızca Story görselinde paylaşılan dondurulmuş önerileri sayar. Kalibrasyon, model/piyasa ve yapay zekâ kartları her zaman tüm önerileri kullanır.`
-                : `${SCOPE_LABELS.all}: tüm dondurulmuş öneriler sayılır.`}
+                ? `${SCOPE_LABELS.shared}: ana kategoriler, lig bazlı ana kategoriler, kategori, geçmiş veri, yıldız ve zaman tabloları yalnızca Story görselinde paylaşılan dondurulmuş liste kayıtlarını sayar. Kalibrasyon, model/piyasa ve yapay zekâ kartları her zaman tüm liste kayıtlarını kullanır.`
+                : `${SCOPE_LABELS.all}: tüm dondurulmuş liste kayıtları sayılır.`}
             </p>
           </div>
           <p className="-mt-2 text-xs text-muted" data-testid="stats-main-scope-note">
@@ -245,14 +245,14 @@ export default function StatsPage() {
                 {formatRate(main.overall.rate)}
               </p>
               <p className="flex flex-wrap items-center gap-1.5 pb-1 text-sm text-muted">
-                · <span data-testid="main-decided">{main.overall.decided}</span> öneri ·{' '}
+                · <span data-testid="main-decided">{main.overall.decided}</span> liste kaydı ·{' '}
                 <span data-testid="main-matches">{main.matches.decided}</span> benzersiz maç
                 {main.overall.decided > 0 && main.overall.lowSample && <LowSampleBadge />}
               </p>
             </div>
             {main.overall.decided > 0 && main.overall.lowSample && (
               <p className="mt-2 text-xs text-warn">
-                {LOW_SAMPLE_LIMIT}'den az sonuçlanmış öneri var; bu oran henüz güvenilir bir gösterge değil.
+                {LOW_SAMPLE_LIMIT}'den az sonuçlanmış liste kaydı var; bu oran henüz güvenilir bir gösterge değil.
               </p>
             )}
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -262,14 +262,14 @@ export default function StatsPage() {
               <Figure label="Bekliyor" value={main.overall.pending} />
             </div>
             <p className="mt-2 text-xs text-muted">
-              Bu üç kategoride toplam {main.overall.total} dondurulmuş öneri, {main.matches.total} benzersiz maç. Aynı
-              maç birden çok kategoride önerilebildiği için öneri sayısı maç sayısından büyüktür. “Değerlendirilemedi”
+              Bu üç kategoride toplam {main.overall.total} dondurulmuş liste kaydı, {main.matches.total} benzersiz maç. Aynı
+              maç birden çok kategoride listelenebildiği için liste kaydı sayısı maç sayısından büyüktür. “Değerlendirilemedi”
               ve “bekliyor” başarı oranına girmez.
             </p>
           </Card>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card title="KATEGORİ BAZLI BAŞARI" testId="category-card" note="Tüm kategoriler. Çizgili çubuk: az veri (20'den az sonuçlanmış öneri).">
+            <Card title="KATEGORİ BAZLI BAŞARI" testId="category-card" note="Tüm kategoriler. Çizgili çubuk: az veri (20'den az sonuçlanmış liste kaydı).">
               <RateBars rows={categoryRows} />
               <TableToggle>
                 <StatsTable firstColumn="Kategori" rows={categoryRows} />
@@ -279,7 +279,7 @@ export default function StatsPage() {
             <Card
               title="GEÇMİŞ VERİ MİKTARINA GÖRE BAŞARI"
               testId="reliability-card"
-              note="Önerinin dondurulduğu andaki “geçmiş veri” rozetine göre (yüzdenin kaç maçlık veriye dayandığı). “Çok” satırında oran belirgin biçimde daha iyiyse rozet işe yarıyor demektir. Sonuçlanmış önerisi olmayan seviye gösterilmez."
+              note="Liste kaydının dondurulduğu andaki “geçmiş veri” rozetine göre (yüzdenin kaç maçlık veriye dayandığı). “Çok” satırında oran belirgin biçimde daha iyiyse rozet işe yarıyor demektir. Sonuçlanmış liste kaydı olmayan seviye gösterilmez."
             >
               <RateBars rows={reliabilityRows} />
               <TableToggle>
@@ -291,7 +291,7 @@ export default function StatsPage() {
           <Card
             title={`İY 0.5 ÜST TUTMADIĞINDA 2. YARI · ${scope === 'shared' ? 'Paylaşılan' : 'Tümü'}`}
             testId="ht-scoreless-card"
-            note="İLK YARI 0.5 ÜST olarak dondurulmuş önerilerden ilk yarısı 0-0 biten maçlar."
+            note="İLK YARI 0.5 ÜST olarak dondurulmuş liste kayıtlarından ilk yarısı 0-0 biten maçlar."
           >
             <HtScorelessCard stats={htScoreless} />
             <Ht05NoteRows stats={ht05Note} />
@@ -306,20 +306,20 @@ export default function StatsPage() {
           </Card>
 
           {starStats.byCategory.length > 0 && (
-            <Card title="YILDIZ SAYISINA GÖRE BAŞARI" testId="stars-card" note="Yıldız, önerinin dondurulduğu anda kartta görünen değerdir.">
+            <Card title="YILDIZ SAYISINA GÖRE BAŞARI" testId="stars-card" note="Yıldız, liste kaydının dondurulduğu anda kartta görünen değerdir.">
               <RateBars rows={starStats.byStars.map((b) => ({ ...b, label: `${b.key} yıldız` }))} />
               <TableToggle>
                 <StatsTable firstColumn="Yıldız" rows={starStats.byStars.map((b) => ({ ...b, label: `${b.key} yıldız` }))} />
               </TableToggle>
               {recomputedNote(starStats) && (
                 <p className="mt-2 text-xs text-muted" data-testid="stars-recomputed">
-                  {recomputedNote(starStats)}: yıldız kaydı eklenmeden önce dondurulmuş önerilerde yıldız, kayıtlı yüzde,
+                  {recomputedNote(starStats)}: yıldız kaydı eklenmeden önce dondurulmuş liste kayıtlarında yıldız, kayıtlı yüzde,
                   geçmiş veri seviyesi ve model çelişkisinden yeniden bulundu.
                 </p>
               )}
               {starStats.missing > 0 && (
                 <p className="mt-2 text-xs text-muted" data-testid="stars-missing">
-                  {starStats.missing} eski öneride (geçmiş veri seviyesi kayıtlı olmayan) yıldız bulunamadığı için bu
+                  {starStats.missing} eski liste kaydında (geçmiş veri seviyesi kayıtlı olmayan) yıldız bulunamadığı için bu
                   tabloya girmez.
                 </p>
               )}
@@ -330,7 +330,7 @@ export default function StatsPage() {
             <Card
               title="GOL MODELİ: ÇELİŞKİ VE KALİBRASYON"
               testId="goal-model-card"
-              note={`${goalModelLabels.join(' ve ')} önerilerinden, model yüzdesi dondurulmuş olanlar.`}
+              note={`${goalModelLabels.join(' ve ')} liste kayıtlarından, model yüzdesi dondurulmuş olanlar.`}
             >
               <GoalModelStatsCard stats={allStats.goalModel} />
             </Card>
@@ -340,7 +340,7 @@ export default function StatsPage() {
             <Card
               title="PİYASA: ÇELİŞKİ VE KALİBRASYON"
               testId="market-card"
-              note="2.5 ÜST, KG VAR ve İLK YARI 0.5 ÜST önerileri. Piyasa yüzdesi: CSV'deki iki yönlü oranın marjdan arındırılmış olasılığı."
+              note="2.5 ÜST, KG VAR ve İLK YARI 0.5 ÜST liste kayıtları. Piyasa yüzdesi: CSV'deki iki yönlü oranın marjdan arındırılmış olasılığı."
             >
               <MarketStatsCard stats={marketStats} limit={marketConflictLimit} />
             </Card>
@@ -352,7 +352,7 @@ export default function StatsPage() {
             <Card
               title="YAPAY ZEKÂ KARARLARI: KATEGORİ BAZLI"
               testId="ai-category-card"
-              note={`Burada yalnızca ${MAIN_AI_CATEGORY_IDS.map((id) => getCategory(id).label).join(', ')} kararları ölçülür; her karar yalnızca o maçın o kategorideki dondurulmuş önerisinin sonucuyla ölçülür. Skoru girilmemiş maçlar orana girmez.`}
+              note={`Burada yalnızca ${MAIN_AI_CATEGORY_IDS.map((id) => getCategory(id).label).join(', ')} kararları ölçülür; her karar yalnızca o maçın o kategorideki dondurulmuş liste kaydının sonucuyla ölçülür. Skoru girilmemiş maçlar orana girmez.`}
             >
               <AiStatsCard stats={aiCategoryStats} kind="category" />
             </Card>
@@ -362,7 +362,7 @@ export default function StatsPage() {
             <Card
               title="YAPAY ZEKÂ KARARLARI: MAÇ GENELİ (ESKİ)"
               testId="ai-legacy-card"
-              note="Kategori bazlı karara geçilmeden önceki kayıtlar. Karar maçın tümüne aittir; başarı o maçın ana kategorilerdeki dondurulmuş önerilerinin sonucuyla ölçülür. Kategori bazlı kararlarla aynı orana karışmaz."
+              note="Kategori bazlı karara geçilmeden önceki kayıtlar. Karar maçın tümüne aittir; başarı o maçın ana kategorilerdeki dondurulmuş liste kayıtlarının sonucuyla ölçülür. Kategori bazlı kararlarla aynı orana karışmaz."
             >
               <AiStatsCard stats={aiLegacyStats} kind="legacy" />
             </Card>

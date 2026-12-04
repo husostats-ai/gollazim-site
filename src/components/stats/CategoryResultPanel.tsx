@@ -138,7 +138,7 @@ export default function CategoryResultPanel({ date, picks, shared }: { date: str
         <span className="font-extrabold">{resultSummaryText(result.tally)}</span>
         <span className="text-muted">
           {' '}
-          · {result.rows.length} maç{scope === 'shared' && !hasShared ? ' · bu kategoride paylaşılan öneri kaydı yok' : ''}
+          · {result.rows.length} maç{scope === 'shared' && !hasShared ? ' · bu kategoride paylaşılan liste kaydı yok' : ''}
         </span>
       </p>
 

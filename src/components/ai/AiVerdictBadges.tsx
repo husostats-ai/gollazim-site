@@ -25,7 +25,7 @@ export function AgreementBadge({ agreement }: { agreement: Agreement | null }) {
 }
 
 /**
- * Bu kategorideki "AI öneri güveni" satırının üyeye gidip gitmediği. Gitti: satır bir yayınla
+ * Bu kategorideki "AI güven düzeyi" satırının üyeye gidip gitmediği. Gitti: satır bir yayınla
  * üyelere gönderildi. Gider: şartlar şu an sağlanıyor, bir sonraki "Yayınla" ile gidecek
  * (maç o listede üyeye de görünüyorsa).
  */
@@ -34,8 +34,8 @@ export function MemberShareBadge({ match, verdicts, categoryId, shares }: { matc
   const eligible = match !== undefined && memberShareRow(match, verdicts, categoryId) !== null
   if (!share && !eligible) return null
   const title = share
-    ? `Bu kategorinin “AI öneri güveni” satırı üyelere gönderildi (ilk yayın no ${share.firstN}, son yayın no ${share.lastN}).${eligible ? '' : ' Şartlar artık sağlanmıyor: bir sonraki yayında satır üyeden kalkar.'}`
-    : 'Şartlar sağlanıyor: bir sonraki “Yayınla” ile bu kategorinin “AI öneri güveni” satırı üyelere gider (yalnızca karar seviyeleri).'
+    ? `Bu kategorinin “AI güven düzeyi” satırı üyelere gönderildi (ilk yayın no ${share.firstN}, son yayın no ${share.lastN}).${eligible ? '' : ' Şartlar artık sağlanmıyor: bir sonraki yayında satır üyeden kalkar.'}`
+    : 'Şartlar sağlanıyor: bir sonraki “Yayınla” ile bu kategorinin “AI güven düzeyi” satırı üyelere gider (yalnızca karar seviyeleri).'
   return (
     <span className={`${chip} border-win-line bg-win-soft font-bold text-win`} data-testid="ai-member-share" data-share={share ? 'sent' : 'pending'} title={title}>
       {share ? 'Üyeye gitti' : 'Üyeye gider'}

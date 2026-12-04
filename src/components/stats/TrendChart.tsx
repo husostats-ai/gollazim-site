@@ -44,7 +44,7 @@ export default function TrendChart({ points }: { points: TrendPoint[] }) {
   return (
     <div ref={wrapper} className="relative" onMouseLeave={() => setActive(null)}>
       {plotted.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted">Bu görünümde sonuçlanmış öneri yok.</p>
+        <p className="py-6 text-center text-sm text-muted">Bu görünümde sonuçlanmış liste kaydı yok.</p>
       ) : (
         <>
           <svg width={width} height={HEIGHT} role="img" aria-label="Zaman içinde başarı grafiği">
@@ -90,7 +90,7 @@ export default function TrendChart({ points }: { points: TrendPoint[] }) {
                   height={innerH}
                   fill="transparent"
                   tabIndex={0}
-                  aria-label={`${p.label}: ${formatRate(p.tally.rate)}, ${p.tally.decided} öneri`}
+                  aria-label={`${p.label}: ${formatRate(p.tally.rate)}, ${p.tally.decided} liste kaydı`}
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
                   onBlur={() => setActive(null)}
@@ -111,7 +111,7 @@ export default function TrendChart({ points }: { points: TrendPoint[] }) {
             >
               <p className="font-bold">{current.label}</p>
               <p>
-                {formatRate(current.tally.rate)} · {current.tally.decided} öneri
+                {formatRate(current.tally.rate)} · {current.tally.decided} liste kaydı
                 {current.tally.lowSample && ' · az veri'}
               </p>
               <p className="text-muted">
@@ -124,13 +124,13 @@ export default function TrendChart({ points }: { points: TrendPoint[] }) {
               <svg width="12" height="12" aria-hidden="true">
                 <circle cx="6" cy="6" r="4" fill={CHART.mark} />
               </svg>
-              20 ve üzeri öneri
+              20 ve üzeri liste kaydı
             </span>
             <span className="inline-flex items-center gap-1.5">
               <svg width="12" height="12" aria-hidden="true">
                 <circle cx="6" cy="6" r="4" fill={CHART.surface} stroke={CHART.mark} strokeWidth="2" />
               </svg>
-              az veri (20'den az öneri)
+              az veri (20'den az liste kaydı)
             </span>
           </p>
         </>

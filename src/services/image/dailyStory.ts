@@ -31,7 +31,7 @@ export const DAILY_TEXT = {
   title: 'GÜNÜN ANALİZ SONUÇLARI',
   overall: 'GENEL İSABET',
   noDecided: 'Sonuçlanmış maç yok',
-  note: 'Her maç, yer aldığı her kategoride ayrı sayılmıştır; aynı maç birden fazla listede yer alabilir.',
+  note: 'Her listeleme kendi kategorisinde ayrı sayılmıştır; aynı maç birden fazla listede yer alabilir.',
   telegram: 'Telegram:',
   instagram: 'Instagram:',
 } as const
@@ -46,9 +46,21 @@ const percentText = (t: Tally): string => {
 /** "4/6": kazanan / sonuçlanan */
 const countText = (t: Tally): string => `${t.won}/${t.decided}`
 
-/** "15 önerinin 8 tanesi tuttu": sonuçlanan önerilerden kazananlar */
+/** Birler basamağına göre iyelik + bulunma eki: 1'inde, 2'sinde, 3'ünde, 6'sında, 9'unda */
+const UNIT_SUFFIX = ['', 'inde', 'sinde', 'ünde', 'ünde', 'inde', 'sında', 'sinde', 'inde', 'unda']
+/** Onlar basamağına göre (birler 0 iken): 10'unda, 20'sinde, 30'unda, 40'ında, … 90'ında */
+const TEN_SUFFIX = ['', 'unda', 'sinde', 'unda', 'ında', 'sinde', 'ında', 'inde', 'inde', 'ında']
+
+/** Sayının okunuşuna uyan ek: "20'sinde", "8'inde", "100'ünde", "0'ında" */
+export function inSuffix(n: number): string {
+  if (n === 0) return "0'ında"
+  const suffix = n % 10 !== 0 ? UNIT_SUFFIX[n % 10] : n % 100 !== 0 ? TEN_SUFFIX[(n / 10) % 10] : n % 1000 !== 0 ? 'ünde' : 'inde'
+  return `${n}'${suffix}`
+}
+
+/** "15 listelemenin 8'inde gerçekleşti": sonuçlanan listelemelerden gerçekleşenler */
 export const overallSentence = (t: Tally): string =>
-  t.decided === 0 ? DAILY_TEXT.noDecided : `${t.decided} maçın ${t.won} tanesinde gerçekleşti`
+  t.decided === 0 ? DAILY_TEXT.noDecided : `${t.decided} listelemenin ${inSuffix(t.won)} gerçekleşti`
 
 function drawHeader(ctx: Ctx, dateLabel: string, logo: CanvasImageSource | null, scope: StatsScope) {
   const { left, right, badge, header, title } = DAILY_LAYOUT

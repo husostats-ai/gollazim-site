@@ -112,4 +112,4 @@ export function normalizeShared(value: unknown, isCategory: (id: string) => id i
 
 export type StatsScope = 'shared' | 'all'
 
-export const SCOPE_LABELS: Record<StatsScope, string> = { shared: 'Paylaşılan öneriler', all: 'Tüm öneriler' }
+export const SCOPE_LABELS: Record<StatsScope, string> = { shared: 'Paylaşılanlar', all: 'Tümü' }

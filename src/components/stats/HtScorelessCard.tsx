@@ -36,10 +36,10 @@ export default function HtScorelessCard({ stats }: { stats: HtScorelessStats }) 
       </div>
       <p className="mt-2 text-sm" data-testid="ht-scoreless-text">
         {scored === 0
-          ? 'Bu ölçüde İY 0.5 ÜST önerilip skoru girilmiş maç yok.'
+          ? 'Bu ölçüde İY 0.5 ÜST listesinde yer alıp skoru girilmiş maç yok.'
           : scoreless === 0
-            ? `İY 0.5 ÜST önerilen ve skoru girilen ${scored} maçın hiçbirinde ilk yarı 0-0 bitmedi.`
-            : `İY 0.5 ÜST önerilen ve skoru girilen ${scored} maçtan ${scoreless} tanesinde ilk yarı 0-0 bitti. Bu ${scoreless} maçtan ${over} tanesinde 2Y 1.5 ÜST oldu, ${under} tanesinde olmadı.`}
+            ? `İY 0.5 ÜST listesinde yer alan ve skoru girilen ${scored} maçın hiçbirinde ilk yarı 0-0 bitmedi.`
+            : `İY 0.5 ÜST listesinde yer alan ve skoru girilen ${scored} maçtan ${scoreless} tanesinde ilk yarı 0-0 bitti. Bu ${scoreless} maçtan ${over} tanesinde 2Y 1.5 ÜST oldu, ${under} tanesinde olmadı.`}
       </p>
       {scoreless > 0 && lowSample && (
         <p className="mt-2 text-xs text-warn">
@@ -53,9 +53,9 @@ export default function HtScorelessCard({ stats }: { stats: HtScorelessStats }) 
         <Figure label="2Y 1.5 ÜST olmadı" value={under} testId="ht-scoreless-under" />
       </div>
       <p className="mt-2 text-xs text-muted">
-        Kapsam dışı: <span data-testid="ht-scoreless-excluded">{excluded}</span> öneri (maç tamamlanmadı ya da İY / MS skoru yok).
+        Kapsam dışı: <span data-testid="ht-scoreless-excluded">{excluded}</span> liste kaydı (maç tamamlanmadı ya da İY / MS skoru yok).
         İlk yarı 0-0 olduğu için 2. yarı golü maç sonu toplamına eşittir; 2Y 1.5 ÜST, maçın en az 2 golle bitmesidir.
-        Geçmiş maçların sayımıdır; genel oran gibi okunmamalı, yalnızca önerilen maçların sonuçlarıdır.
+        Geçmiş maçların sayımıdır; genel oran gibi okunmamalı, yalnızca listelenen maçların sonuçlarıdır.
       </p>
     </>
   )

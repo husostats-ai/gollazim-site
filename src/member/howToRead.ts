@@ -44,9 +44,9 @@ export const HOW_TO_READ: HowToReadItem[] = [
     ],
   },
   {
-    title: 'AI öneri güveni',
+    title: 'AI güven düzeyi',
     paragraphs: [
-      'Bazı kartlarda “AI öneri güveni (2.5 Üst)” gibi bir satır görünür: üç yapay zekânın (ChatGPT, Gemini, Claude) o maçta YALNIZCA o kategorideki öneriyi ne kadar güvenilir bulduğudur: Güçlü, Orta ya da Zayıf. Parantez içindeki ad kararın hangi kategoriye ait olduğunu söyler; aynı maçın başka bir kategorideki kartı için geçerli değildir.',
+      'Bazı kartlarda “AI güven düzeyi (2.5 Üst)” gibi bir satır görünür: üç yapay zekânın (ChatGPT, Gemini, Claude) o maçta YALNIZCA o kategorideki analizi ne kadar güvenilir bulduğudur: Güçlü, Orta ya da Zayıf. Parantez içindeki ad kararın hangi kategoriye ait olduğunu söyler; aynı maçın başka bir kategorideki kartı için geçerli değildir.',
       'Sonundaki “3/3 · Orta” ya da “2/3 · Güçlü”, üçünden kaçının aynı seviyeyi verdiğini gösterir; seviyeler birbirine karıştırılmaz.',
       'Satır her kartta çıkmaz. Yalnızca 2.5 Üst, İlk Yarı 0.5 Üst, KG Var ve 2.5 Üst & KG Var listelerinde, üçü de o kategori için maç başlamadan değerlendirme yaptıysa ve çoğunluk Orta ya da Güçlü dediyse görünür. Diğer listelerin kartlarında hiç yer almaz. Satırın olmaması tek başına olumsuz bir işaret değildir; değerlendirme yapılmamış da olabilir.',
       'Bu da bir görüş özetidir, sonucun garantisi değildir.',
@@ -68,7 +68,7 @@ export const HOW_TO_READ: HowToReadItem[] = [
     ],
   },
   {
-    title: 'Aynı maçın diğer önerileri',
+    title: 'Aynı maçın diğer analizleri',
     paragraphs: [
       'Aynı maç başka listelerde de yer alıyorsa kartın altında küçük harflerle gösterilir. Yanında “(hesaplanan)” yazanlar geçmişte kaç kez görüldüğüne değil, bir hesaba dayanır (büyük yüzdedeki “Hesaplanan tahmin” ile aynı anlamda); diğerleri geçmiş maçlardaki görülme sıklığıdır.',
     ],

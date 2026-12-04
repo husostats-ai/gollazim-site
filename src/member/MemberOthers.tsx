@@ -3,7 +3,7 @@ import type { MemberOther } from '../services/member/payload'
 import { categoryLabel as labelOf, isOverstated, OTHER_COMPUTED_TAG, othersTitle, percentKind } from './view'
 
 /**
- * "Aynı maçın diğer önerileri" katlanabilir bölümde; varsayılan kapalı. İçerik eskisiyle birebir aynıdır
+ * "Aynı maçın diğer analizleri" katlanabilir bölümde; varsayılan kapalı. İçerik eskisiyle birebir aynıdır
  * (sıra, yüzdeler, "(hesaplanan)" işaretleri). Kapalıyken satır DOM'da kalır ama görünmez ve yer tutmaz;
  * açılma kısa bir yükseklik geçişiyle olur, hareket azaltma tercihinde geçiş yoktur.
  */
@@ -31,7 +31,7 @@ export default function MemberOthers({ others }: { others: MemberOther[] }) {
         <div className="min-h-0 overflow-hidden">
           {/* Küçük ve soluk: ana yüzdeyle yarışmaz. Sığmayan öneri alt satıra iner. */}
           <p className="pt-1 text-[11px] leading-relaxed text-muted" data-testid="member-others">
-            <span className="mr-1.5">Aynı maçın diğer önerileri:</span>
+            <span className="mr-1.5">Aynı maçın diğer analizleri:</span>
             {others.map((other, index) => {
               const dim = isOverstated(other)
               return (

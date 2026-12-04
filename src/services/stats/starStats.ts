@@ -66,8 +66,8 @@ export function buildStarStats(picks: Pick[]): StarStats {
   }
 }
 
-/** "12 öneri yeniden hesaplandı (eski kayıt)"; yeniden hesaplanan yoksa null */
+/** "12 liste kaydı yeniden hesaplandı (eski kayıt)"; yeniden hesaplanan yoksa null */
 export const recomputedNote = (stats: Pick_<StarStats, 'recomputed'>): string | null =>
-  stats.recomputed > 0 ? `${stats.recomputed} öneri yeniden hesaplandı (eski kayıt)` : null
+  stats.recomputed > 0 ? `${stats.recomputed} liste kaydı yeniden hesaplandı (eski kayıt)` : null
 
 type Pick_<T, K extends keyof T> = { [P in K]: T[P] }

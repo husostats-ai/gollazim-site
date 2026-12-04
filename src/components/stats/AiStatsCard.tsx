@@ -33,13 +33,13 @@ function comparisonRows(stats: PreMatchAiStats): RateBarRow[] {
  * Kategori bazlı kartta yalnızca maç başlamadan önce kaydedilmiş kararlar ölçülür ve karşılaştırma satırları eklenir.
  */
 export default function AiStatsCard({ stats, kind }: { stats: AiStats | PreMatchAiStats; kind: 'category' | 'legacy' }) {
-  const unit = kind === 'category' ? 'öneri (maç + kategori)' : 'maç'
+  const unit = kind === 'category' ? 'liste kaydı (maç + kategori)' : 'maç'
   const compared = 'judged' in stats ? stats : null
   const excluded = compared ? compared.excluded.late + compared.excluded.noKickoff : 0
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div>
-        <h3 className="text-sm font-extrabold tracking-wide">{compared ? 'ONAYLADIĞI VE ONAYLAMADIĞI ÖNERİLERDE BAŞARI' : 'ONAYLADIĞI ÖNERİLERDE BAŞARI'}</h3>
+        <h3 className="text-sm font-extrabold tracking-wide">{compared ? 'ONAYLADIĞI VE ONAYLAMADIĞI ANALİZLERDE BAŞARI' : 'ONAYLADIĞI ANALİZLERDE BAŞARI'}</h3>
         <p className="mt-1 mb-3 text-xs text-muted">
           Onay: “Güçlü” ya da “Orta” kararı. Çoğunluk kararı: {kind === 'category' ? 'o kategoride ' : ''}karar veren yapay zekâların
           yarısından fazlasının aynı seviyede verdiği karar (ortalama alınmaz). Kararı kayıtlı {unit} sayısı:{' '}
@@ -50,9 +50,9 @@ export default function AiStatsCard({ stats, kind }: { stats: AiStats | PreMatch
         </p>
         {compared && (
           <p className="-mt-2 mb-3 text-xs text-muted" data-testid="ai-compare-note">
-            Tümü: en az bir yapay zekânın kararı olan bütün öneriler (onay ya da eleme fark etmez). Onaylamadığı: “Zayıf” ya da
+            Tümü: en az bir yapay zekânın kararı olan bütün liste kayıtları (onay ya da eleme fark etmez). Onaylamadığı: “Zayıf” ya da
             “Eleme” kararı. Onay satırındaki fark, yüzde puan olarak: onayladıklarındaki başarı − o kaynağın karar verdiği bütün
-            önerilerdeki başarı.
+            liste kayıtlarındaki başarı.
           </p>
         )}
         <RateBars rows={compared ? comparisonRows(compared) : AI_SOURCES.map((s) => ({ key: s, label: approvalLabel(s), tally: stats.approved[s] }))} />

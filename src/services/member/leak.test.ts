@@ -16,7 +16,7 @@ import { isBackupFile } from '../data/backupFormat'
 import { AI_REASON_CANARY, AI_RISK_CANARY, AI_SAVED_AT, AI_VERDICTS, dayVerdicts, DAY, dayHighlights, dayMatches, dayNotes, HIGHLIGHT_PERCENT, HIGHLIGHTS, MATCHES, memberInput, NOTE_HIDDEN_CANARY, NOTE_HIDDEN_IMAGE, NOTE_IMAGE, NOTE_UPDATED_AT, NOTES, PICKS, PREVIOUS_DAY, RAW_CANARIES, RAW_HEADERS, RAW_STAT_KEYS, RESULTS, STREAK_ADDED_AT, STREAK_INPUT, STREAK_STEPS, streakView, URL_CANARY } from './__fixtures__/rawData'
 import { withOldStats } from './__fixtures__/oldStats'
 import { AI_CATEGORY_IDS, AI_DECISIONS, AI_PROVIDERS, decisionLabel } from '../../config/ai'
-import { MEMBER_AI_LEVEL_LABELS, MEMBER_AI_PROVIDER_LABELS, memberAiSummary, memberAiTitle } from './labels'
+import { MEMBER_AI_LEVEL_LABELS, MEMBER_AI_TITLE, MEMBER_AI_PROVIDER_LABELS, memberAiSummary, memberAiTitle } from './labels'
 import { buildMemberPayload, buildMemberPublication, MEMBER_PAYLOAD_VERSION, type MemberPayload, type MemberPayloadInput, type MemberStreak } from './payload'
 import { MEMBER_AI_CATEGORIES, MEMBER_MARKET_CATEGORIES, MEMBER_AI_MAJORITY_LEVELS, MEMBER_AI_PROVIDERS, MEMBER_AI_VOTE_LEVELS, assertMemberPayload, MEMBER_KEYS, MEMBER_STREAK_LIMITS, MemberPayloadError, SAMPLE_LEVEL_LIMITS, SAMPLE_RANGE } from './schema'
 
@@ -800,7 +800,7 @@ describe.runIf(process.env.UYE_BACKUP)('yayın paketi: gerçek yedekle', () => {
 // PREVIOUS_DAY yalnızca girdide ikinci günün bulunduğunu belgelemek için kullanılır.
 it('veride iki gün vardır', () => expect(payload.days.map((d) => d.date)).toEqual([DAY, PREVIOUS_DAY]))
 
-describe('yayın paketi: "AI öneri güveni" satırı (kategori bazlı)', () => {
+describe('yayın paketi: "AI güven düzeyi" satırı (kategori bazlı)', () => {
   const copy = (): MemberPayload => JSON.parse(text) as MemberPayload
   const rejects = (change: (p: MemberPayload) => void) => {
     const p = copy()
@@ -939,7 +939,7 @@ describe('yayın paketi: "AI öneri güveni" satırı (kategori bazlı)', () => 
     for (const level of MEMBER_AI_VOTE_LEVELS) expect(MEMBER_AI_LEVEL_LABELS[level]).toBe(decisionLabel(level))
     expect(memberAiSummary(aiOf(payload, 'Kuzey Yıldızı', 'over25')!)).toBe('3/3 · Orta')
     expect(memberAiSummary(aiOf(payload, 'Kuzey Yıldızı', 'btts')!)).toBe('2/3 · Orta')
-    expect(AI_CATEGORY_IDS.map((id) => memberAiTitle(getCategory(id).label))).toEqual(['AI öneri güveni (2.5 Üst)', 'AI öneri güveni (İlk Yarı 0.5 Üst)', 'AI öneri güveni (KG Var)', 'AI öneri güveni (2.5 Üst & KG Var)'])
+    expect(AI_CATEGORY_IDS.map((id) => memberAiTitle(getCategory(id).label))).toEqual(['AI güven düzeyi (2.5 Üst)', 'AI güven düzeyi (İlk Yarı 0.5 Üst)', 'AI güven düzeyi (KG Var)', 'AI güven düzeyi (2.5 Üst & KG Var)'])
   })
 })
 
@@ -1439,5 +1439,15 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
     const linked = copy()
     kuzeyNote(linked).text = 'Ayrıntı: https://ornek.test/haber'
     expect(scanForLeaks(linked, MATCHES).problems).toContain('bağlantı geçiyor')
+  })
+})
+
+describe('yayın paketi: ekran metinleri pakete girmez', () => {
+  it('"öneri" yerine kullanılan ekran metinleri (AI güven düzeyi, liste kaydı, analiz) pakette geçmez; sürüm 14 kalır', () => {
+    const json = JSON.stringify(buildMemberPayload(memberInput()))
+    expect(MEMBER_PAYLOAD_VERSION).toBe(14)
+    for (const text of [MEMBER_AI_TITLE, 'AI öneri güveni', 'liste kaydı', 'liste kayıtları', 'diğer analizleri', 'diğer önerileri', 'yayınlanmış analiz yok', 'öneri']) {
+      expect(json, text).not.toContain(text)
+    }
   })
 })

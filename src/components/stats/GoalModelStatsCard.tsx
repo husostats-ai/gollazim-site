@@ -5,7 +5,7 @@ import { formatNumber, formatRate } from '../../utils/format'
 import RateBars from './RateBars'
 import RateText from './RateText'
 
-const CONFLICT_LABELS = { clear: 'Çelişkisiz öneriler', conflict: 'Model çelişkili öneriler' } as const
+const CONFLICT_LABELS = { clear: 'Çelişkisiz analizler', conflict: 'Model çelişkili analizler' } as const
 
 const gapText = (gap: number | null): string =>
   gap === null ? '—' : `${gap > 0 ? '+' : ''}${formatNumber(gap)} puan`
@@ -26,7 +26,7 @@ export default function GoalModelStatsCard({ stats }: { stats: GoalModelStats })
       <div className="min-w-0">
         <h3 className="text-sm font-extrabold tracking-wide">KALİBRASYON: FOOTYSTATS VE MODEL</h3>
         <p className="mt-1 mb-3 text-xs text-muted">
-          Ortalamalar sonuçlanmış öneriler üzerindendir. Gerçekleşen başarıya hangi sütun daha yakınsa o tahmin daha
+          Ortalamalar sonuçlanmış liste kayıtları üzerindendir. Gerçekleşen başarıya hangi sütun daha yakınsa o tahmin daha
           isabetlidir. Fark: hazır yüzde eksi model.
         </p>
         <div className="overflow-x-auto">
@@ -59,7 +59,7 @@ export default function GoalModelStatsCard({ stats }: { stats: GoalModelStats })
         </div>
         {stats.withoutModel > 0 && (
           <p className="mt-2 text-xs text-muted" data-testid="without-model">
-            Bu kategorilerdeki {stats.withoutModel} önerinin model yüzdesi kayıtlı değil (model eklenmeden önce
+            Bu kategorilerdeki {stats.withoutModel} liste kaydının model yüzdesi kayıtlı değil (model eklenmeden önce
             dondurulmuş ya da xG verisi yok); bu tabloya girmez.
           </p>
         )}

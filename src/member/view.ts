@@ -115,7 +115,7 @@ export const PERCENT_LABELS: Record<PercentKind, string> = {
 }
 
 /**
- * "Aynı maçın diğer önerileri" satırında, yüzdesi geçmiş sıklık değil hesap olan önerinin yanındaki
+ * "Aynı maçın diğer analizleri" satırında, yüzdesi geçmiş sıklık değil hesap olan önerinin yanındaki
  * işaret. Kartın sağ üstündeki "Model %…" (ikinci hesap) ile karışmasın diye "model" denmez.
  */
 export const OTHER_COMPUTED_TAG = '(hesaplanan)'

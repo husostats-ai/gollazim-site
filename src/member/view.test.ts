@@ -388,21 +388,21 @@ describe('kategori listeleri ve üye kartı', () => {
     expect(html(createElement(MemberAnalysis, { payload: buildMemberPayload(memberInput({ days: [{ date: '2026-10-09', matches: [], results: [] }] })), today: DAY }))).not.toContain('member-percent-note')
   })
 
-  it('"AI öneri güveni" satırı yalnızca kendi kategorisinin kartında görünür; başlık kategoriyi taşır; skor tahmini, gerekçe ve risk yoktur', () => {
+  it('"AI güven düzeyi" satırı yalnızca kendi kategorisinin kartında görünür; başlık kategoriyi taşır; skor tahmini, gerekçe ve risk yoktur', () => {
     const card = (categoryId: (typeof CATEGORIES)[number]['id'], home: string) => cards(html(analysis(0, categoryId))).find((c) => c.includes(home))!
     // Örnek maç: 2.5 ÜST 3/3 Orta · KG VAR 2 Orta + 1 Zayıf · İLK YARI 0.5 ÜST 2 Zayıf + 1 Orta
-    expect(card('over25', 'Kuzey Yıldızı')).toContain('AI öneri güveni (2.5 Üst): ChatGPT: Orta Gemini: Orta Claude: Orta 3/3 · Orta')
-    expect(card('btts', 'Kuzey Yıldızı')).toContain('AI öneri güveni (KG Var): ChatGPT: Orta Gemini: Orta Claude: Zayıf 2/3 · Orta')
-    expect(card('ht05', 'Kuzey Yıldızı')).not.toContain('AI öneri güveni')
+    expect(card('over25', 'Kuzey Yıldızı')).toContain('AI güven düzeyi (2.5 Üst): ChatGPT: Orta Gemini: Orta Claude: Orta 3/3 · Orta')
+    expect(card('btts', 'Kuzey Yıldızı')).toContain('AI güven düzeyi (KG Var): ChatGPT: Orta Gemini: Orta Claude: Zayıf 2/3 · Orta')
+    expect(card('ht05', 'Kuzey Yıldızı')).not.toContain('AI güven düzeyi')
     // Aynı maçın 2.5 ÜST kararı KG VAR kartında, KG VAR kararı 2.5 ÜST kartında görünmez.
     expect(card('btts', 'Kuzey Yıldızı')).not.toContain('(2.5 Üst)')
     expect(card('over25', 'Kuzey Yıldızı')).not.toContain('(KG Var)')
     // 2 Güçlü + 1 Eleme: o kategoride yok, diğer kategori etkilenmez.
-    expect(card('over25', 'Doğu Gençlik')).not.toContain('AI öneri güveni')
-    expect(card('btts', 'Doğu Gençlik')).toContain('AI öneri güveni (KG Var): ChatGPT: Güçlü Gemini: Güçlü Claude: Güçlü 3/3 · Güçlü')
+    expect(card('over25', 'Doğu Gençlik')).not.toContain('AI güven düzeyi')
+    expect(card('btts', 'Doğu Gençlik')).toContain('AI güven düzeyi (KG Var): ChatGPT: Güçlü Gemini: Güçlü Claude: Güçlü 3/3 · Güçlü')
     // Bir yapay zekâ kategoriyi atladı: o kategoride yok, cevapladığında var.
-    expect(card('over25', 'İç Anadolu FK')).not.toContain('AI öneri güveni')
-    expect(card('ht05', 'İç Anadolu FK')).toContain('AI öneri güveni (İlk Yarı 0.5 Üst): ChatGPT: Orta Gemini: Orta Claude: Orta 3/3 · Orta')
+    expect(card('over25', 'İç Anadolu FK')).not.toContain('AI güven düzeyi')
+    expect(card('ht05', 'İç Anadolu FK')).toContain('AI güven düzeyi (İlk Yarı 0.5 Üst): ChatGPT: Orta Gemini: Orta Claude: Orta 3/3 · Orta')
     // Karar istenmeyen listelerin (2. yarı, korner, kart, Taraf & Gol…) kartlarında satır hiç yok; maç orada duruyor.
     const others = payload.days[0].lists.filter((l) => l.items.length > 0 && !['over25', 'ht05', 'btts', 'over25btts'].includes(l.categoryId))
     expect(others.length).toBeGreaterThan(5)
@@ -463,7 +463,7 @@ describe('kategori listeleri ve üye kartı', () => {
     expect(cards(markup)[0]).toContain('%100')
   })
 
-  it('"Aynı maçın diğer önerileri": kategori adı ve o kategorideki yüzde; kendi kategorisi yok', () => {
+  it('"Aynı maçın diğer analizleri": kategori adı ve o kategorideki yüzde; kendi kategorisi yok', () => {
     const day = payload.days[0]
     for (const list of day.lists.filter((l) => l.items.length > 0)) {
       const markup = html(analysis(0, list.categoryId))
@@ -473,7 +473,7 @@ describe('kategori listeleri ve üye kartı', () => {
         if (item.others!.length === 0) return expect(row, `${list.categoryId} #${i + 1}`).toBeNull()
         const text = textOf(row![1]).replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ')
         const expected = item.others!.map((o) => `${CATEGORIES.find((c) => c.id === o.categoryId)!.label} %${o.percent}${percentKind(o.categoryId) === 'model' ? ' (hesaplanan)' : ''}`).join(' · ')
-        expect(text).toBe(`Aynı maçın diğer önerileri: ${expected}`)
+        expect(text).toBe(`Aynı maçın diğer analizleri: ${expected}`)
         // Kendi kategorisi satırda yer almaz.
         expect(item.others!.map((o) => o.categoryId)).not.toContain(list.categoryId)
       })
@@ -567,7 +567,7 @@ describe('kategori listeleri ve üye kartı', () => {
       expect(body).toContain(item.title)
       for (const paragraph of item.paragraphs) expect(body).toContain(paragraph)
     }
-    expect(HOW_TO_READ.map((i) => i.title)).toEqual(['Büyük yüzde', MEMBER_MARKET_LABEL, 'Yıldız', 'Geçmiş veri', 'AI öneri güveni', 'Çelişki rozetleri', 'Lig sırası ve oynanan maç', 'Aynı maçın diğer önerileri', 'Hiçbiri garanti değildir'])
+    expect(HOW_TO_READ.map((i) => i.title)).toEqual(['Büyük yüzde', MEMBER_MARKET_LABEL, 'Yıldız', 'Geçmiş veri', 'AI güven düzeyi', 'Çelişki rozetleri', 'Lig sırası ve oynanan maç', 'Aynı maçın diğer analizleri', 'Hiçbiri garanti değildir'])
   })
 
   it('"Nasıl okunur?" metni sabittir: paketten gelmez, eşik sayısı ve yasak terim içermez', () => {
@@ -579,7 +579,7 @@ describe('kategori listeleri ve üye kartı', () => {
     expect(JSON.stringify(payload)).not.toContain('Nasıl okunur')
     expect(all.toLocaleLowerCase('tr')).not.toMatch(/oran|piyasa|xg|csv|kaynak|footystats|bağlantı|odds|ortalama|https?:/)
     // Sayı olarak yalnızca yıldız ölçeği (1–5), örnek yüzde (%100), örnek maç sayısı ("en az 4 maç"),
-    // liste adları ("2.5 Üst", "İlk Yarı 0.5 Üst"), "AI öneri güveni" özet örnekleri ("3/3 · Orta", "2/3 · Güçlü"), karttaki satır adı ("Son 5 maç") ve "18+" geçer;
+    // liste adları ("2.5 Üst", "İlk Yarı 0.5 Üst"), "AI güven düzeyi" özet örnekleri ("3/3 · Orta", "2/3 · Güçlü"), karttaki satır adı ("Son 5 maç") ve "18+" geçer;
     // eşik sayıları (8, 16) geçmez.
     expect(all.replace(/1–5|%100|en az 4 maç|2\.5 Üst|0\.5 Üst|3\/3 · Orta|2\/3 · Güçlü|18\+|Son 5 maç/g, '').match(/\d/g)).toBeNull()
     // Etiketin ne OLMADIĞI açıkça yazılıdır.
@@ -594,7 +594,7 @@ describe('kategori listeleri ve üye kartı', () => {
 
   it('önerisi olmayan gün boş durum gösterir', () => {
     const empty = buildMemberPayload(memberInput({ days: [{ date: '2026-10-09', matches: [], results: [] }] }))
-    expect(textOf(html(createElement(MemberAnalysis, { payload: empty, today: DAY })))).toContain('Bu gün için yayınlanmış öneri yok.')
+    expect(textOf(html(createElement(MemberAnalysis, { payload: empty, today: DAY })))).toContain('Bu gün için yayınlanmış analiz yok.')
   })
 })
 
@@ -658,7 +658,7 @@ describe('istatistik sayfası', () => {
     expect(textOf(stats('all'))).not.toMatch(/Model tabanlı|Ölçülemedi/)
     expect(payload.statistics.all.byReliability.every((b) => b.tally.decided > 0)).toBe(true)
     const empty = buildMemberPayload(memberInput({ picks: [], shared: [] }))
-    expect(textOf(html(createElement(MemberStatsPage, { payload: empty })))).toContain('Bu ölçüde henüz sonuçlanan öneri yok.')
+    expect(textOf(html(createElement(MemberStatsPage, { payload: empty })))).toContain('Bu ölçüde henüz sonuçlanan liste kaydı yok.')
   })
 
   it('kalibrasyon, piyasa, yapay zekâ ve skor deneyi kartları yoktur', () => {
@@ -763,7 +763,7 @@ describe('günün öne çıkanları kutusu', () => {
     const only = buildMemberPayload({ ...input, days: [{ ...input.days[0], matches: [], results: input.days[0].results }] })
     const markup = html(createElement(MemberAnalysis, { payload: only, today: DAY }))
     expect(rowsOf(box(markup)!)).toHaveLength(dayHighlights(DAY).length)
-    expect(textOf(markup)).toContain('Bu gün için yayınlanmış öneri yok.')
+    expect(textOf(markup)).toContain('Bu gün için yayınlanmış analiz yok.')
     // Maç verisi yok: adlar kayıttan, sonuç dondurulmuş öneriden.
     expect(rowsOf(box(markup)!).find((r) => r.includes('Kuzey Yıldızı') && r.includes('2.5 ÜST'))).toContain('✓ Tuttu')
   })
@@ -977,7 +977,7 @@ describe('istatistik sayfası: UYARI (*) NOTLU MAÇLARDA 2. YARI kutusu (sürüm
   it('başlık, giriş ve açıklama metinleri; tarih tek sabitten', () => {
     const text = card(page({ n: 19, over: 10 }))
     expect(text).toContain('UYARI (*) NOTLU MAÇLARDA 2. YARI')
-    expect(text).toContain('İLK YARI 0.5 ÜST, 2.5 ÜST ve 2. YARI 0.5 ÜST önerisi birlikte olan maçlardan ilk yarısı 0-0 bitenler.')
+    expect(text).toContain('İLK YARI 0.5 ÜST, 2.5 ÜST ve 2. YARI 0.5 ÜST listelerinde birlikte yer alan maçlardan ilk yarısı 0-0 bitenler.')
     expect(text).toContain('Geçmiş maçların sayımıdır; ölçümdür, tavsiye değildir.')
     // textOf HTML'deki kesme işaretini (&#x27;) çözmez.
     expect(text).toContain("Uyarı koşulu geçmiş maçlara da uygulandı; kartta not 26 Ekim 2026'dan itibaren görünüyor.".replace("'", '&#x27;'))
@@ -1034,7 +1034,7 @@ describe('istatistik sayfası: UYARI (*) NOTLU MAÇLARDA 2. YARI kutusu (sürüm
 
   it('metinlerde ileriye dönük ya da tavsiye dili yok; yalnızca geçmiş sayım', () => {
     for (const markup of [page({ n: 19, over: 10 }), page({ n: 24, over: 14 }), page({ n: 50, over: 31 }), page({ n: 0, over: 0 })]) {
-      // Giriş cümlesi kategorileri adlandırır ("önerisi birlikte olan"); denetim kutunun geri kalanına uygulanır.
+      // Giriş cümlesi kategorileri adlandırır ("listelerinde birlikte yer alan"); denetim kutunun geri kalanına uygulanır.
       const text = card(markup).toLocaleLowerCase('tr').replace(MEMBER_HT05_NOTE_TEXT.intro.toLocaleLowerCase('tr'), '').replace('ölçümdür, tavsiye değildir', '')
       expect(ADVICE.exec(text)?.[0] ?? null).toBeNull()
       expect(text).not.toContain('tavsiye')

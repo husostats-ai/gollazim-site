@@ -65,7 +65,7 @@ export default function MemberAnalysis({ payload, today, initialDay = 0, initial
 
       {list === null ? (
         <div className="mt-4">
-          <EmptyState>Bu gün için yayınlanmış öneri yok.</EmptyState>
+          <EmptyState>Bu gün için yayınlanmış analiz yok.</EmptyState>
         </div>
       ) : (
         <>

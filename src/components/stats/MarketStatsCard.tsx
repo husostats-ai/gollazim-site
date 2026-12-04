@@ -8,7 +8,7 @@ export default function MarketStatsCard({ stats, limit }: { stats: MarketStats; 
   return (
     <div className="min-w-0">
       <p className="mb-3 text-xs text-muted">
-        Ortalamalar, piyasa yüzdesi olan ve sonuçlanmış öneriler üzerindendir. Çelişkili: hazır yüzde ile piyasa
+        Ortalamalar, piyasa yüzdesi olan ve sonuçlanmış liste kayıtları üzerindendir. Çelişkili: hazır yüzde ile piyasa
         yüzdesi arasında en az {limit} puan fark var.
       </p>
       <div className="overflow-x-auto">
@@ -49,13 +49,13 @@ export default function MarketStatsCard({ stats, limit }: { stats: MarketStats; 
       </div>
       {stats.backfilled > 0 && (
         <p className="mt-2 text-xs text-muted" data-testid="market-backfilled">
-          {stats.backfilled} önerinin piyasa yüzdesi dondurma anında kaydedilmemişti; maç kaydındaki oranlardan ve
+          {stats.backfilled} liste kaydının piyasa yüzdesi dondurma anında kaydedilmemişti; maç kaydındaki oranlardan ve
           güncel sınırdan ({limit} puan) sonradan hesaplandı.
         </p>
       )}
       {stats.unknown > 0 && (
         <p className="mt-2 text-xs text-muted" data-testid="market-unknown">
-          {stats.unknown} önerinin piyasa yüzdesi kayıtlı değil ve maç kaydı silindiği için hesaplanamıyor; bu tabloya
+          {stats.unknown} liste kaydının piyasa yüzdesi kayıtlı değil ve maç kaydı silindiği için hesaplanamıyor; bu tabloya
           girmez.
         </p>
       )}

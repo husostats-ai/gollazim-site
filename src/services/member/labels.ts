@@ -46,15 +46,15 @@ export const MEMBER_CONFLICT_LABELS: Record<MemberConflict, string> = {
   hesap: 'Hesaplar çelişiyor',
 }
 
-/** "AI öneri güveni" satırı: üç yapay zekânın, kartın kendi kategorisindeki öneriye duyduğu güven (maçın sonucu değil) */
-export const MEMBER_AI_TITLE = 'AI öneri güveni'
+/** "AI güven düzeyi" satırı: üç yapay zekânın, kartın kendi kategorisindeki analize duyduğu güven (maçın sonucu değil) */
+export const MEMBER_AI_TITLE = 'AI güven düzeyi'
 /** Kategori adı başlıkta küçük harfle yazılır: "2.5 ÜST & KG VAR" -> "2.5 Üst & KG Var" */
 const titleCase = (label: string): string =>
   label
     .split(' ')
     .map((word) => (word === 'KG' ? word : word.charAt(0).toLocaleUpperCase('tr') + word.slice(1).toLocaleLowerCase('tr')))
     .join(' ')
-/** "AI öneri güveni (2.5 Üst)": satır yalnızca bu kategoriye aittir */
+/** "AI güven düzeyi (2.5 Üst)": satır yalnızca bu kategoriye aittir */
 export const memberAiTitle = (categoryLabel: string): string => `${MEMBER_AI_TITLE} (${titleCase(categoryLabel)})`
 export const MEMBER_AI_PROVIDER_LABELS: Record<MemberAiProvider, string> = { chatgpt: 'ChatGPT', gemini: 'Gemini', claude: 'Claude' }
 export const MEMBER_AI_LEVEL_LABELS: Record<MemberAiVote['level'], string> = { strong: 'Güçlü', medium: 'Orta', weak: 'Zayıf' }
@@ -115,7 +115,7 @@ export const MEMBER_STREAK_TEXTS = {
  */
 export const MEMBER_HT05_NOTE_TEXT = {
   title: 'UYARI (*) NOTLU MAÇLARDA 2. YARI',
-  intro: 'İLK YARI 0.5 ÜST, 2.5 ÜST ve 2. YARI 0.5 ÜST önerisi birlikte olan maçlardan ilk yarısı 0-0 bitenler.',
+  intro: 'İLK YARI 0.5 ÜST, 2.5 ÜST ve 2. YARI 0.5 ÜST listelerinde birlikte yer alan maçlardan ilk yarısı 0-0 bitenler.',
   empty: 'Henüz maç yok.',
   matches: (n: number) => `İlk yarısı 0-0 biten ${n} maç`,
   over: '2. yarıda en az 2 gol oldu',

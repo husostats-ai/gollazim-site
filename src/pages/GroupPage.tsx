@@ -18,7 +18,7 @@ export default function GroupPage({ group }: { group: GroupDef }) {
           <div className="space-y-8">
             {categoriesInGroup(group.id).map((c) => (
               <section key={c.id}>
-                <h2 className="mb-2 text-lg font-extrabold tracking-wide text-brand">{c.label} ÖNERİLERİ</h2>
+                <h2 className="mb-2 text-lg font-extrabold tracking-wide text-brand">{c.label} TARAMASI</h2>
                 <CategoryList analysis={analysis[c.id]} />
               </section>
             ))}

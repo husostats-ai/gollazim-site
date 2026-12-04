@@ -24,7 +24,7 @@ export const ALL_MONTHS = 'all'
 
 /** Bu sayıdan az sonuçlanmış öneride (ve "az veri" değilse) sonuç "kesin değil" olarak işaretlenir */
 export const FIRM_SAMPLE_LIMIT = 50
-export const TENTATIVE_NOTE = "50'den az öneri, kesin değil"
+export const TENTATIVE_NOTE = "50'den az liste kaydı, kesin değil"
 
 /**
  * Günün ayı (YYYY-MM). Gün anahtarı zaten Türkiye takvim günüdür; saat dilimi çevrimi yapılmaz.

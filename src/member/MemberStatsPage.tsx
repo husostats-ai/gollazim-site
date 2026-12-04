@@ -17,8 +17,8 @@ type Scope = 'all' | 'shared'
 type Period = 'daily' | 'weekly' | 'monthly'
 
 const SCOPES: { id: Scope; label: string; note: string }[] = [
-  { id: 'all', label: 'Tümü', note: 'Sonuçlanan tüm öneriler sayılır.' },
-  { id: 'shared', label: 'Paylaşılan', note: 'Yalnızca sosyal medyada paylaşılan öneriler sayılır.' },
+  { id: 'all', label: 'Tümü', note: 'Sonuçlanan tüm liste kayıtları sayılır.' },
+  { id: 'shared', label: 'Paylaşılan', note: 'Yalnızca sosyal medyada paylaşılan liste kayıtları sayılır.' },
 ]
 
 interface Row {
@@ -39,7 +39,7 @@ function Rate({ tally }: { tally: MemberTally }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-nowrap">
       <span className="font-bold">{formatRate(tally.rate)}</span>
-      <span className="text-muted">· {tally.decided} öneri</span>
+      <span className="text-muted">· {tally.decided} liste kaydı</span>
       {tally.decided > 0 && tally.lowSample && <LowSample />}
     </span>
   )
@@ -128,7 +128,7 @@ export default function MemberStatsPage({ payload, initialScope = 'all', initial
 
   return (
     <>
-      <PageTitle title="İSTATİSTİK" subtitle="Yalnızca sonuçlanan öneriler sayılır. Başarı = tutan / (tutan + tutmayan)." />
+      <PageTitle title="İSTATİSTİK" subtitle="Yalnızca sonuçlanan liste kayıtları sayılır. Başarı = tutan / (tutan + tutmayan)." />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="inline-flex rounded-xl border border-navy-600 bg-navy-800 p-0.5" role="group" aria-label="Ölçü">
           {SCOPES.map((s) => (
@@ -147,7 +147,7 @@ export default function MemberStatsPage({ payload, initialScope = 'all', initial
 
       {overall.total === 0 ? (
         <div className="mt-4">
-          <EmptyState>Bu ölçüde henüz sonuçlanan öneri yok.</EmptyState>
+          <EmptyState>Bu ölçüde henüz sonuçlanan liste kaydı yok.</EmptyState>
         </div>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-4">
@@ -167,14 +167,14 @@ export default function MemberStatsPage({ payload, initialScope = 'all', initial
               <Figure label="Değerlendirilemedi" value={top.overall.void} />
               <Figure label="Bekliyor" value={top.overall.pending} />
             </div>
-            <p className="mt-2 text-xs text-muted">Aynı maç birden çok kategoride önerilebilir. “Değerlendirilemedi” ve “bekliyor” başarıya girmez.</p>
+            <p className="mt-2 text-xs text-muted">Aynı maç birden çok kategoride listelenebilir. “Değerlendirilemedi” ve “bekliyor” başarıya girmez.</p>
           </Card>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card title="KATEGORİ BAZLI BAŞARI" note="Tüm kategoriler. Çizgili çubuk: az veri (henüz az sayıda sonuçlanan öneri).">
+            <Card title="KATEGORİ BAZLI BAŞARI" note="Tüm kategoriler. Çizgili çubuk: az veri (henüz az sayıda sonuçlanan liste kaydı).">
               <Bars rows={rowsOf(stats.byCategory, categoryLabel)} />
             </Card>
-            <Card title="GEÇMİŞ VERİ MİKTARINA GÖRE BAŞARI" note="Geçmiş veri: yüzdenin kaç maçlık veriye dayandığı (önerinin sonuçlandığı andaki seviye). Maçın sonucuna güveni anlatmaz.">
+            <Card title="GEÇMİŞ VERİ MİKTARINA GÖRE BAŞARI" note="Geçmiş veri: yüzdenin kaç maçlık veriye dayandığı (liste kaydının sonuçlandığı andaki seviye). Maçın sonucuna güveni anlatmaz.">
               <Bars rows={rowsOf(stats.byReliability, (key) => MEMBER_RELIABILITY_LABELS[key as ReliabilityLevel] ?? key)} />
             </Card>
           </div>

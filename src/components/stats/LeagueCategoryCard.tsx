@@ -68,13 +68,13 @@ function GroupRow({ row }: { row: GroupCategoryRow }) {
 export default function LeagueCategoryCard({ stats }: { stats: LeagueCategoryStats }) {
   const [showAll, setShowAll] = useState(false)
   const labels = MAIN_CATEGORY_IDS.map((id) => getCategory(id).label)
-  if (stats.total.decided === 0) return <p className="text-sm text-muted">Bu kapsamda ana kategorilerde sonuçlanmış öneri yok.</p>
+  if (stats.total.decided === 0) return <p className="text-sm text-muted">Bu kapsamda ana kategorilerde sonuçlanmış liste kaydı yok.</p>
   const visible = showAll ? stats.leagues : stats.leagues.slice(0, LEAGUE_CATEGORY_VISIBLE_ROWS)
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted" data-testid="league-category-total">
-        <span className="font-bold text-white">{stats.total.decided}</span> sonuçlanmış öneri ·{' '}
+        <span className="font-bold text-white">{stats.total.decided}</span> sonuçlanmış liste kaydı ·{' '}
         <span className="font-bold text-white">{stats.total.matches}</span> benzersiz maç · {stats.leagues.length} lig
       </p>
 
@@ -154,12 +154,12 @@ export default function LeagueCategoryCard({ stats }: { stats: LeagueCategorySta
       <p className="text-xs text-muted">
         Hücre: başarı [Wilson %95] ve sonuçlanan / tutan · benzersiz maç. n &lt; {LEAGUE_CATEGORY_MIN_N} hücrelerde yüzde, aralık
         ve taban farkı yazılmaz. Çok sayıda lig ve kategori karşılaştırıldığı için en iyi/en kötü görünen hücreler şansa bağlı
-        olabilir; n&lt;50 satırlardan sonuç çıkarılmamalı. Aynı maçın önerileri bağımsız değildir. Gruplar sabit listedir;
+        olabilir; n&lt;50 satırlardan sonuç çıkarılmamalı. Aynı maçın liste kayıtları bağımsız değildir. Gruplar sabit listedir;
         listede olmayan lig “Diğer yetişkin ligler”dedir. Taban: ligin geçmiş sezonlardaki KG VAR / 2.5 ÜST oranı (
         {BASELINE_SOURCE}; hesap: {formatDay(BASELINE_COMPUTED_AT)}; sezonlar:{' '}
         {LEAGUE_BASELINES.map((b) => `${b.league} ${b.seasons}`).join(', ')}). Fark = bizim − taban, yalnızca n ≥{' '}
         {LEAGUE_CATEGORY_MIN_N} olan KG VAR ve 2.5 ÜST hücrelerinde. İY 0.5 ÜST için taban yok. Hücre sayımı:{' '}
-        {stats.cellCounts.cells} lig hücresi, sonuçlanmış önerisi olan {stats.cellCounts.withData}, n ≥ {LEAGUE_CATEGORY_MIN_N}{' '}
+        {stats.cellCounts.cells} lig hücresi, sonuçlanmış liste kaydı olan {stats.cellCounts.withData}, n ≥ {LEAGUE_CATEGORY_MIN_N}{' '}
         olan {stats.cellCounts.comparable}, taban farkı yazılan {stats.cellCounts.baselineGaps}.
       </p>
     </div>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_STORY_TEXTS, normalizeStoryTexts, type StoryTexts } from '../../config/storyTexts'
 import type { Pick, PickOutcome } from '../../types'
 import { buildDailySummary, DAILY_CATEGORY_IDS, type DailySummary } from '../stats/dailySummary'
-import { DAILY_LAYOUT, DAILY_SAFE_AREA, DAILY_TEXT, drawDailyStory, overallSentence } from './dailyStory'
+import { DAILY_LAYOUT, DAILY_SAFE_AREA, DAILY_TEXT, drawDailyStory, inSuffix, overallSentence } from './dailyStory'
 import { recordingContext, serializeCalls, type Call } from './recordingContext'
 import { AGE_NOTE } from './storyFooter'
 import { STORY, wrapText } from './storyLayout'
@@ -150,8 +150,11 @@ describe('drawDailyStory yerleşimi', () => {
   })
 
   it('genel kart gerçek sayıları yazar; veri yoksa sayı uydurmaz', () => {
-    expect(overallSentence(normal.overall)).toBe('31 maçın 20 tanesinde gerçekleşti')
-    expect(draw(normal).texts.map((t) => t.text)).toEqual(expect.arrayContaining(['%65', '31 maçın 20 tanesinde gerçekleşti', 'GENEL İSABET', '4/10', '%40']))
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 11, 23, 100, 1000].map(inSuffix)).toEqual(
+      ["0'ında", "1'inde", "2'sinde", "3'ünde", "4'ünde", "5'inde", "6'sında", "7'sinde", "8'inde", "9'unda", "10'unda", "20'sinde", "30'unda", "40'ında", "50'sinde", "60'ında", "70'inde", "80'inde", "90'ında", "11'inde", "23'ünde", "100'ünde", "1000'inde"],
+    )
+    expect(overallSentence(normal.overall)).toBe("31 listelemenin 20'sinde gerçekleşti")
+    expect(draw(normal).texts.map((t) => t.text)).toEqual(expect.arrayContaining(['%65', "31 listelemenin 20'sinde gerçekleşti", 'GENEL İSABET', '4/10', '%40']))
     const texts = draw(empty).texts.map((t) => t.text)
     expect(texts).toContain(DAILY_TEXT.noDecided)
     expect(texts.filter((t) => t === '—')).toHaveLength(6)

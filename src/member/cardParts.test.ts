@@ -77,7 +77,7 @@ describe('diğer analizler: katlanabilir bölüm', () => {
     const controls = /aria-controls="([^"]+)"/.exec(button[0])![1]
     expect(markup).toContain(`id="${controls}"`)
     expect(markup).toMatch(/class="[^"]*invisible[^"]*grid-rows-\[0fr\][^"]*motion-reduce:transition-none|class="[^"]*motion-reduce:transition-none[^"]*invisible/)
-    expect(textOf(/data-testid="member-others">([\s\S]*?)<\/p>/.exec(markup)![1])).toBe('Aynı maçın diğer önerileri: İLK YARI 0.5 ÜST %91 · KART 3.5 ÜST %79 (hesaplanan)')
+    expect(textOf(/data-testid="member-others">([\s\S]*?)<\/p>/.exec(markup)![1])).toBe('Aynı maçın diğer analizleri: İLK YARI 0.5 ÜST %91 · KART 3.5 ÜST %79 (hesaplanan)')
   })
 })
 

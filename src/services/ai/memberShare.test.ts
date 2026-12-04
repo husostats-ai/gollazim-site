@@ -24,7 +24,7 @@ const verdict = (provider: AiProvider, decision: AiDecision, savedAt = BEFORE): 
 const three = (...decisions: [AiDecision, AiDecision, AiDecision]) => decisions.map((d, i) => verdict(PROVIDERS[i], d))
 const row = (...decisions: [AiDecision, AiDecision, AiDecision]) => memberShareRow(MATCH, three(...decisions), 'over25')
 
-describe('"AI öneri güveni" satırı üyeye gider mi', () => {
+describe('"AI güven düzeyi" satırı üyeye gider mi', () => {
   it('3/3 Orta ya da Güçlü: gider', () => {
     expect(row('medium', 'medium', 'medium')).toEqual({ votes: PROVIDERS.map((provider) => ({ provider, decision: 'medium' })), count: 3, decision: 'medium' })
     expect(row('strong', 'strong', 'strong')).toMatchObject({ count: 3, decision: 'strong' })

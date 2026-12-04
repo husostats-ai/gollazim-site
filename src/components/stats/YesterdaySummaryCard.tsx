@@ -174,7 +174,7 @@ export default function YesterdaySummaryCard({
 
       {/* Öneri kümesi seçici (ana seçiciden bağımsız) */}
       <div className="mt-2">
-        <div className="inline-flex rounded-xl border border-navy-600 bg-navy-800 p-0.5" role="group" aria-label="Öneri kümesi">
+        <div className="inline-flex rounded-xl border border-navy-600 bg-navy-800 p-0.5" role="group" aria-label="Liste kaydı kümesi">
           {(['all', 'shared'] as const).map(id => (
             <button
               key={id}
@@ -285,7 +285,7 @@ export default function YesterdaySummaryCard({
                   {aiCategoryBreakdown && aiCategoryBreakdown.length > 0 && (
                     <details className="mt-1">
                       <summary className="cursor-pointer text-xs font-bold text-brand">
-                        Kategori bazında onaylanan öneri başarısı
+                        Kategori bazında onaylanan analiz başarısı
                       </summary>
                       <div className="mt-2 overflow-x-auto">
                         <table className="min-w-[380px] text-xs" data-testid="yesterday-ai-category-breakdown">
@@ -320,7 +320,7 @@ export default function YesterdaySummaryCard({
                             ))}
                           </tbody>
                         </table>
-                        <p className="mt-1 text-xs text-muted">Onaylanan (Güçlü + Orta) öneri başarısı, kategori başına.</p>
+                        <p className="mt-1 text-xs text-muted">Onaylanan (Güçlü + Orta) analiz başarısı, kategori başına.</p>
                       </div>
                     </details>
                   )}

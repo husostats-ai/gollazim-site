@@ -46,7 +46,7 @@ function Rate({ tally }: { tally: PeriodTally }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
       <span className="font-bold whitespace-nowrap">{formatRate(tally.rate)}</span>
-      <span className="whitespace-nowrap text-muted">· {tally.decided} öneri</span>
+      <span className="whitespace-nowrap text-muted">· {tally.decided} liste kaydı</span>
       {tally.decided > 0 && tally.lowSample && <LowSample />}
     </span>
   )
@@ -127,7 +127,7 @@ function MonthTable({ rows, onOpen, testPrefix }: { rows: Row[]; onOpen: (month:
         <thead className="text-xs text-muted">
           <tr className="border-b border-line">
             <th className={HEAD}>Ay</th>
-            <th className={NUM_HEAD}>Öneri</th>
+            <th className={NUM_HEAD}>Kayıt</th>
             <th className={NUM_HEAD}>Tutan</th>
             <th className={HEAD}>%</th>
             <ExtraHeads columns={columns} />
@@ -174,7 +174,7 @@ function DayLine({ title, day, testId }: { title: string; day: PeriodBucket | nu
       {day ? (
         <>
           <p className="text-sm font-bold">
-            {formatDay(day.key)} · {formatRate(day.tally.rate)} · {day.tally.decided} öneri
+            {formatDay(day.key)} · {formatRate(day.tally.rate)} · {day.tally.decided} liste kaydı
           </p>
           {isTentative(day.tally) && <Tentative testId={`${testId}-tentative`} />}
         </>
@@ -197,7 +197,7 @@ function MonthSummary({ title, summary, days, testPrefix }: { title: string; sum
       </h3>
       {isTentative(summary) && <Tentative testId={`${testPrefix}-summary-tentative`} />}
       <div className="mt-2 grid grid-cols-3 gap-2">
-        <Figure label="Öneri" value={summary.decided} />
+        <Figure label="Kayıt" value={summary.decided} />
         <Figure label="Tutan" value={summary.won} />
         <Figure label="%" value={formatRate(summary.rate)} />
       </div>

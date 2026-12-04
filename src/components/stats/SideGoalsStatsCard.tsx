@@ -4,7 +4,7 @@ import { formatNumber, formatRate } from '../../utils/format'
 import RateBars from './RateBars'
 import RateText from './RateText'
 
-const CONFLICT_LABELS = { clear: 'Çelişkisiz öneriler', conflict: 'Çelişkili öneriler' } as const
+const CONFLICT_LABELS = { clear: 'Çelişkisiz analizler', conflict: 'Çelişkili analizler' } as const
 
 /** Tahmin ile gerçekleşen arasındaki fark, işaretli yüzde puanı */
 const gapText = (predicted: number | null, actual: number | null): string => {
@@ -27,7 +27,7 @@ export default function SideGoalsStatsCard({ stats }: { stats: SideGoalsStats })
       <div className="min-w-0">
         <h3 className="text-sm font-extrabold tracking-wide">KALİBRASYON</h3>
         <p className="mt-1 mb-3 text-xs text-muted">
-          Ortalama tahmin, sonuçlanmış önerilerin ana yüzdelerinin ortalamasıdır. Gerçekleşen başarı tahmine yakınsa
+          Ortalama tahmin, sonuçlanmış liste kayıtlarının ana yüzdelerinin ortalamasıdır. Gerçekleşen başarı tahmine yakınsa
           model iyi kalibre demektir.
         </p>
         <div className="overflow-x-auto">

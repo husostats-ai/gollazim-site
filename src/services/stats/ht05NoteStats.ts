@@ -27,8 +27,8 @@ export type Ht05GroupKey = 'star' | 'nonStarAll' | 'nonStarOver25' | 'starSince'
 
 export const HT05_GROUP_LABELS: Record<Ht05GroupKey, string> = {
   star: '(*) maçları',
-  nonStarAll: '(*) olmayan tüm İY önerili maçlar',
-  nonStarOver25: '(*) olmayan, İY + 2.5 ÜST önerili maçlar',
+  nonStarAll: '(*) olmayan tüm İY listesindeki maçlar',
+  nonStarOver25: '(*) olmayan, İY + 2.5 ÜST listelerindeki maçlar',
   starSince: `(*) maçları · ${formatDay(HT05_NOTE_SINCE)} ve sonrası (uyarı yayındayken)`,
 }
 export const HT05_GROUP_KEYS = Object.keys(HT05_GROUP_LABELS) as Ht05GroupKey[]
@@ -41,7 +41,7 @@ export function ht05Share(k: number, n: number): string {
 }
 
 export const HT05_NOTE_STATS_NOTE =
-  'Geçmiş maçların sayımıdır; genel oran gibi okunmamalı, yalnızca önerilen maçların sonuçlarıdır. (*) koşulu: maçın dondurulmuş önerilerinde İLK YARI 0.5 ÜST, 2.5 ÜST ve 2. YARI 0.5 ÜST birlikte (kartlardaki notla aynı kural). Aynı maçın önerileri ve 1. / 2. yarı sonuçları birbirinden bağımsız değildir.'
+  'Geçmiş maçların sayımıdır; genel oran gibi okunmamalı, yalnızca listelenen maçların sonuçlarıdır. (*) koşulu: maçın dondurulmuş liste kayıtlarında İLK YARI 0.5 ÜST, 2.5 ÜST ve 2. YARI 0.5 ÜST birlikte (kartlardaki notla aynı kural). Aynı maçın liste kayıtları ve 1. / 2. yarı sonuçları birbirinden bağımsız değildir.'
 
 /** Kapsamdaki İY 0.5 ÜST önerilerinden keep'in kabul ettiklerinin sayımı; keep verilmezse tümü (üstteki blokla aynı kapsam) */
 export function countHt05(scopedPicks: Pick[], results: MatchResult[], keep: (p: Pick) => boolean = () => true): Ht05GroupStats {
