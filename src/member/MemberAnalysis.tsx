@@ -89,7 +89,7 @@ export default function MemberAnalysis({ payload, today, initialDay = 0, initial
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p className="min-w-0 text-xs text-muted" data-testid="member-list-meta">
-              {choices.find((c) => c.categoryId === list.categoryId)!.label} · {list.items.length} öneri · Saatler TSİ
+              {choices.find((c) => c.categoryId === list.categoryId)!.label} · {list.items.length} analiz · Saatler TSİ
             </p>
             <MemberSortToggle mode={mode} onChange={changeSort} />
           </div>

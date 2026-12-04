@@ -612,7 +612,7 @@ describe('istatistik sayfası', () => {
       expect(text).toContain('ANA KATEGORİLER BAŞARISI')
       expect(text).toContain('2.5 ÜST · KG VAR · İLK YARI 0.5 ÜST')
       expect(text).not.toContain('GENEL BAŞARI')
-      expect(text).toContain(`· ${main.overall.decided} öneri · ${main.matches.decided} benzersiz maç`)
+      expect(text).toContain(`· ${main.overall.decided} liste kaydı · ${main.matches.decided} benzersiz maç`)
       expect(text).toContain(`Tuttu ${main.overall.won} Tutmadı ${main.overall.lost} Değerlendirilemedi`)
       expect(text).not.toContain('Tüm kategoriler:')
       expect(stats(scope)).not.toContain('member-all-line')
@@ -636,7 +636,7 @@ describe('istatistik sayfası', () => {
     expect(text).not.toContain('ANA KATEGORİLER')
     expect(text).not.toContain('Tüm kategoriler:')
     expect(/data-testid="member-overall"[^>]*>([^<]*)/.exec(markup)![1]).toBe(formatRate(old.statistics.all.overall.rate))
-    expect(text).toContain(`· ${old.statistics.all.overall.decided} öneri · ${old.statistics.all.matches.decided} benzersiz maç`)
+    expect(text).toContain(`· ${old.statistics.all.overall.decided} liste kaydı · ${old.statistics.all.matches.decided} benzersiz maç`)
   })
 
   it('Tümü / Paylaşılan geçişi ve dönem seçimi çizilir', () => {
@@ -1282,5 +1282,13 @@ describe('üye kartı: admin notu (sürüm 13)', () => {
     expect(start).toBeGreaterThan(0)
     const end = withNote.indexOf('</button></div>', start) + '</button></div>'.length
     expect(kuzeyCard(v12)).toBe(withNote.slice(0, start) + withNote.slice(end))
+  })
+})
+
+describe('nötr dil: liste başlığı', () => {
+  it('liste başlığında sayı "analiz" ile yazılır, "öneri" geçmez', () => {
+    const text = textOf(html(analysis(0, 'over25')))
+    expect(text).toMatch(/· \d+ analiz · Saatler TSİ/)
+    expect(text).not.toMatch(/\d+ öneri/)
   })
 })

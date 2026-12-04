@@ -157,7 +157,7 @@ export default function MemberStatsPage({ payload, initialScope = 'all', initial
                 {formatRate(top.overall.rate)}
               </p>
               <p className="flex flex-wrap items-center gap-1.5 pb-1 text-sm text-muted">
-                · {top.overall.decided} öneri · {top.matches.decided} benzersiz maç
+                · {top.overall.decided} liste kaydı · {top.matches.decided} benzersiz maç
                 {top.overall.decided > 0 && top.overall.lowSample && <LowSample />}
               </p>
             </div>
