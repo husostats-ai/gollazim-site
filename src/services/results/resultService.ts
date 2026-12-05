@@ -1,6 +1,7 @@
 import type { MatchResult, MatchStatus, Pick } from '../../types'
-import { aiRepo, matchesRepo, picksRepo, resultsRepo, settingsRepo, teamListsRepo, uploadsRepo } from '../data'
+import { aiRepo, leagueRepo, matchesRepo, picksRepo, resultsRepo, settingsRepo, teamListsRepo, uploadsRepo } from '../data'
 import { snapshotToSave } from '../analysis/scoreForecast'
+import { verifiedSampleFloor } from '../league/standing'
 import { frozenTeamNotes } from '../teamLists/freeze'
 import { loadTeamGoalData, teamGoalInfoFor } from '../teamGoal/load'
 import { buildPicksForResult } from './freeze'
@@ -25,7 +26,7 @@ export async function saveResult(matchId: string, draft: ScoreDraft, status: Mat
 
   const now = new Date().toISOString()
   const result: MatchResult = { matchId, status, ...parsed.scores, updatedAt: now }
-  const [dayMatches, thresholds, existing, marketConflictLimit, uploads, teamLists, teamListAliases] = await Promise.all([
+  const [dayMatches, thresholds, existing, marketConflictLimit, uploads, teamLists, teamListAliases, leagueSnapshots, leagueAliases] = await Promise.all([
     matchesRepo.listByDate(match.date),
     settingsRepo.getThresholds(),
     picksRepo.listByMatch(matchId),
@@ -33,6 +34,8 @@ export async function saveResult(matchId: string, draft: ScoreDraft, status: Mat
     uploadsRepo.list(),
     teamListsRepo.list(),
     teamListsRepo.listAliases(),
+    leagueRepo.listSnapshots(),
+    leagueRepo.listAliases(),
   ])
   // Ölçüm kaydı (davranışı etkilemez). Elle düzenlenmiş maçın değerleri CSV'den gelmediği için yükleme anı yazılmaz.
   const statsUploadedAt = match.edited ? null : (uploads.find((u) => u.id === match.uploadId)?.uploadedAt ?? null)
@@ -41,6 +44,8 @@ export async function saveResult(matchId: string, draft: ScoreDraft, status: Mat
     appCommit: __APP_COMMIT__,
     statsUploadedAt,
     teamLists: (categoryId: Pick['categoryId']) => frozenTeamNotes(categoryId, match, dayMatches, teamLists, teamListAliases, new Date(now)),
+    // "En az N saha maçı": kartla aynı kural, maçtan önceki doğrulanmış tablo görüntüsünden.
+    sampleFloor: verifiedSampleFloor(match, dayMatches, leagueSnapshots, leagueAliases),
   }
   const picks = buildPicksForResult({ match, dayMatches, thresholds, result, existing, now, marketConflictLimit, record })
 

@@ -5,7 +5,7 @@ import { CALCULATORS } from './calculators'
 import { cautiousPercent } from './cautious'
 import { DEFAULT_MARKET_CONFLICT_LIMIT, marketInfo } from './market'
 import { starsFor } from './confidence'
-import { assessReliability, UNMEASURED } from './reliability'
+import { assessReliability, UNMEASURED, withReliabilityFloor } from './reliability'
 import type { CategoryAnalysis, Prediction, SortMode } from './types'
 
 /**
@@ -92,6 +92,31 @@ export function analyzeDay(
     CATEGORIES.map((c) => [
       c.id,
       analyzeCategory(matches, c.id, thresholds[c.id] ?? c.defaultThreshold, sortMode, marketConflictLimit),
+    ]),
+  ) as DayAnalysis
+}
+
+/**
+ * Örneklem sayısına maç başına tablo tabanı uygular (withReliabilityFloor): sayı büyüyebilir, seviye yeni
+ * sayıdan hesaplanır. Sıra, yıldız ve temkinli yüzde değişmez. Taban null ise öneri aynen (aynı nesne) kalır.
+ */
+export function withSampleFloors(analysis: DayAnalysis, floorOf: (match: Match) => number | null): DayAnalysis {
+  const cache = new Map<string, number | null>()
+  const floor = (match: Match): number | null => {
+    if (!cache.has(match.id)) cache.set(match.id, floorOf(match))
+    return cache.get(match.id)!
+  }
+  return Object.fromEntries(
+    Object.entries(analysis).map(([id, category]) => [
+      id,
+      {
+        ...category,
+        predictions: category.predictions.map((p) => {
+          if (p.reliability.sampleSize === null) return p
+          const reliability = withReliabilityFloor(p.reliability, floor(p.match))
+          return reliability === p.reliability ? p : { ...p, reliability }
+        }),
+      },
     ]),
   ) as DayAnalysis
 }

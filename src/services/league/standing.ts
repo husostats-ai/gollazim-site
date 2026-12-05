@@ -1,5 +1,6 @@
 import { LEAGUE_TABLE_STALE_DAYS } from '../../config/reminders'
 import type { LeagueTable, LeagueTableRow, LeagueTableSnapshot, Match, TeamAlias } from '../../types'
+import { tableSampleFloor } from '../analysis/reliability'
 import { stat } from '../analysis/stat'
 import { daysBetween } from '../daily/checklist'
 import { kickoffOf } from '../highlights/highlights'
@@ -7,7 +8,8 @@ import { snapshotAt } from './history'
 import { findStanding, matchTeams, type Standing } from './matching'
 
 // Kartta gösterilen lig tablosu bilgisi. Yalnızca gösterimdir: analize, güvenilirlik
-// seviyesine, yıldıza, sıralamaya ve dondurmaya girmez. AI prompt'una yalnızca verifiedTableRows
+// seviyesine, yıldıza ve sıralamaya girmez. Tek istisna verifiedSampleFloor: doğrulanmış satırlar,
+// "en az N saha maçı" sayısına ve ondan hesaplanan seviyeye (kart, yeni dondurma, üye paketi) taban olur. AI prompt'una yalnızca verifiedTableRows
 // (maçtan önceki görüntü + dört engel kuralı) üzerinden girer; matchStandings prompt'a girmez.
 
 export interface StandingInfo {
@@ -178,6 +180,16 @@ export function verifiedTableRows(match: Match, dayMatches: Match[], snapshots: 
     return { row, blocked }
   }
   return { home: verified(match.home, 'homeOverallPpg'), away: verified(match.away, 'awayOverallPpg') }
+}
+
+/**
+ * "En az N saha maçı" için doğrulanmış tablo tabanı (tableSampleFloor). Yalnızca iki taraf da maçtan önceki
+ * görüntüde eşleşmiş ve engelsizse (verifiedTableRows, blocked === null); yoksa null ve mevcut hesap aynen kalır.
+ */
+export function verifiedSampleFloor(match: Match, dayMatches: Match[], snapshots: LeagueTableSnapshot[], aliases: TeamAlias[]): number | null {
+  const { home, away } = verifiedTableRows(match, dayMatches, snapshots, aliases)
+  if (!home || !away || home.blocked !== null || away.blocked !== null) return null
+  return tableSampleFloor(home.row.played, away.row.played)
 }
 
 /**

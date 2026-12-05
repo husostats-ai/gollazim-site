@@ -1,7 +1,7 @@
 import { CATEGORIES } from '../../config/categories'
 import type { Match, MatchResult, Pick, Thresholds } from '../../types'
-import { analyzeDay } from '../analysis/engine'
-import { estimateSampleSize } from '../analysis/reliability'
+import { analyzeDay, withSampleFloors } from '../analysis/engine'
+import { estimateSampleSize, withSampleFloor } from '../analysis/reliability'
 import type { MarketInfo } from '../analysis/market'
 import type { FrozenTeamListsFields } from '../teamLists/types'
 import { evaluatePick } from './evaluator'
@@ -29,6 +29,8 @@ export interface FreezeRecord {
   statsUploadedAt: string | null
   /** Kategori için takım listesi alanları; null ya da verilmezse alanlar yazılmaz */
   teamLists?: (categoryId: Pick['categoryId']) => FrozenTeamListsFields | null
+  /** Doğrulanmış lig tablosundan örneklem tabanı (verifiedSampleFloor); yoksa sampleAtFreeze yalnızca tahmindir */
+  sampleFloor?: number | null
 }
 
 /** Öneriye yazılan piyasa alanları; oran yoksa null ya da 0 değil, açıkça 'none' */
@@ -62,8 +64,10 @@ export function buildPicksForResult({
   }
   if (result.status !== 'completed') return []
 
-  const analysis = analyzeDay(dayMatches, thresholds, 'percent', marketConflictLimit)
-  const sampleAtFreeze = record ? estimateSampleSize(match) : null
+  // Yeni dondurma: tablo tabanı varsa seviye de yeni sayıdan (kartla aynı); var olan kayıtlar yukarıda aynen döner.
+  const sampleFloor = record?.sampleFloor ?? null
+  const analysis = withSampleFloors(analyzeDay(dayMatches, thresholds, 'percent', marketConflictLimit), (m) => (m.id === match.id ? sampleFloor : null))
+  const sampleAtFreeze = record ? withSampleFloor(estimateSampleSize(match), sampleFloor) : null
   const picks: Pick[] = []
   for (const category of CATEGORIES) {
     const { predictions, threshold } = analysis[category.id]

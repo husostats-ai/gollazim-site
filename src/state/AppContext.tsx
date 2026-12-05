@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { defaultThresholds, type CategoryId } from '../config/categories'
-import { analyzeDay, listedCategoriesByMatch, type DayAnalysis } from '../services/analysis/engine'
+import { analyzeDay, listedCategoriesByMatch, withSampleFloors, type DayAnalysis } from '../services/analysis/engine'
+import { verifiedSampleFloor } from '../services/league/standing'
 import { DEFAULT_MARKET_CONFLICT_LIMIT } from '../services/analysis/market'
 import type { SortMode } from '../services/analysis/types'
 import { leagueRepo, teamListsRepo, aiRepo, aiSharesRepo, highlightsRepo, matchesRepo, matchNotesRepo, picksRepo, resultsRepo, settingsRepo, sharedRepo, storySelectionsRepo } from '../services/data'
@@ -360,8 +361,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const analysis = useMemo(
-    () => analyzeDay(matches, thresholds, sortMode, marketConflictLimit),
-    [matches, thresholds, sortMode, marketConflictLimit],
+    // "En az N saha maçı": doğrulanmış lig tablosu varsa sayı tablo tabanının altına düşmez, seviye yeni sayıdan (sıra/yıldız değişmez).
+    () => withSampleFloors(analyzeDay(matches, thresholds, sortMode, marketConflictLimit), (m) => verifiedSampleFloor(m, matches, leagueSnapshots, teamAliases)),
+    [matches, thresholds, sortMode, marketConflictLimit, leagueSnapshots, teamAliases],
   )
   // Temkinli sırada ilk 15'in içeriği değişebilir: kural yüzde listesinden hesaplanır.
   const listedCategories = useMemo(

@@ -97,6 +97,30 @@ export function estimateSampleSize(match: Match): number | null {
   return null
 }
 
+/**
+ * Doğrulanmış lig tablosundan örneklem tabanı: iki takımın tablodaki oynanan maçlarının yarısı
+ * (iç saha + deplasman maçları yaklaşık yarı yarıya). Aşağı yuvarlanır; "en az" sayısı abartılmaz.
+ */
+export const tableSampleFloor = (homePlayed: number, awayPlayed: number): number => Math.floor((homePlayed + awayPlayed) / 2)
+
+/**
+ * Puan/yüzde tahmini tablo tabanının altında kalırsa tablo tabanı. Tahmin çıkarılamadıysa (null) ya da
+ * doğrulanmış tablo yoksa (floor null) tahmin aynen döner. Sayıya göre seviye (Az/Orta/Çok) için
+ * withReliabilityFloor; yıldız, sıralama ve temkinli yüzde puan/yüzde tahmininden kalır.
+ */
+export const withSampleFloor = (estimate: number | null, floor: number | null): number | null =>
+  estimate === null || floor === null ? estimate : Math.max(estimate, floor)
+
+/**
+ * Tablo tabanını güvenilirliğe uygular: sayı withSampleFloor, seviye YENİ sayıdan (aynı 8 / 16 eşikleri).
+ * Yalnızca örneklemden gelen seviyeler (Az/Orta/Çok) değişir; sayı değişmezse ya da taban null ise aynı nesne döner.
+ */
+export const withReliabilityFloor = (reliability: Reliability, floor: number | null): Reliability => {
+  if (reliability.level !== 'low' && reliability.level !== 'medium' && reliability.level !== 'high') return reliability
+  const sampleSize = withSampleFloor(reliability.sampleSize, floor)
+  return sampleSize === reliability.sampleSize ? reliability : { level: levelForSample(sampleSize), sampleSize }
+}
+
 export const assessReliability = (match: Match): Reliability => {
   const sampleSize = estimateSampleSize(match)
   return { level: levelForSample(sampleSize), sampleSize }

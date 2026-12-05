@@ -3,10 +3,10 @@ import { onlyMainCategories } from '../../config/mainCategories'
 import type { MemberTexts } from '../../config/memberTexts'
 import type { LeagueTable, LeagueTableSnapshot, Match, MatchResult, MatchStatus, Pick, PickOutcome, SharedPick, TeamAlias, Thresholds } from '../../types'
 import { formatScore } from '../../utils/score'
-import { analyzeDay } from '../analysis/engine'
+import { analyzeDay, withSampleFloors } from '../analysis/engine'
 import { highlightOutcome } from '../highlights/highlights'
 import type { Prediction, ReliabilityLevel } from '../analysis/types'
-import { matchForms, verifiedTableRows, type TeamForm, type VerifiedTableRow } from '../league/standing'
+import { matchForms, verifiedSampleFloor, verifiedTableRows, type TeamForm, type VerifiedTableRow } from '../league/standing'
 import { resultDetail } from '../stats/categoryResult'
 import { buildHt05NoteStats } from '../stats/ht05NoteStats'
 import { buildMainStats } from '../stats/mainStats'
@@ -520,7 +520,10 @@ export const conflictKindOf = (categoryId: CategoryId): MemberConflict => (getCa
 
 function dayOf(input: MemberPayloadInput, day: MemberDayInput, sentAi: SentAiKey[]): MemberDay {
   // Admin ekranındaki listelerle aynı çağrı; sıra her zaman yüzdeye göredir.
-  const analysis = analyzeDay(day.matches, input.thresholds, 'percent', input.marketConflictLimit)
+  // Doğrulanmış lig tablosu varsa sayı tablo tabanının altına düşmez, seviye yeni sayıdan (kartla aynı kural).
+  const analysis = withSampleFloors(analyzeDay(day.matches, input.thresholds, 'percent', input.marketConflictLimit), (m) =>
+    verifiedSampleFloor(m, day.matches, input.leagueTableSnapshots ?? [], input.teamAliases),
+  )
   const resultById = new Map(day.results.map((r) => [r.matchId, r]))
   const pickByKey = new Map(input.picks.filter((p) => p.date === day.date).map((p) => [`${p.matchId}|${p.categoryId}`, p]))
 
