@@ -868,11 +868,45 @@ describe('seri takibi sayfası', () => {
     expect(mixedText.replace(MEMBER_STREAK_TEXTS.note, '').toLocaleLowerCase('tr')).not.toMatch(/güvenilirlik|oran|tutar|kupon|kasa|bahis|katla|rolling|kazanç|ortalama/)
   })
 
-  it('yüzde, yıldız, skor ve yasak sözcükler yazmaz', () => {
+  it('yüzde, yıldız ve yasak sözcükler yazmaz', () => {
     expect(text).not.toContain('%')
     expect(text).not.toMatch(/[★☆]/)
-    expect(text).not.toMatch(/(İY|MS) \d/)
-    expect(text.replace(MEMBER_STREAK_TEXTS.note, '').toLocaleLowerCase('tr')).not.toMatch(/güvenilirlik|oran|tutar|kupon|kasa|bahis|katla|rolling|kazanç|ortalama/)
+    expect(text.replace(MEMBER_STREAK_TEXTS.note, '').toLocaleLowerCase('tr')).not.toMatch(/güvenilirlik|oran|tutar|kupon|kasa|bahis|katla|rolling|kazanç|ortalama|garanti/)
+  })
+
+  it('skor (sürüm 15): tutan adımda rozetin yanında, bekleyen ve kaldırılan adımda yok; biten serinin son maçında', () => {
+    const steps = page.split('data-testid="member-streak-step"').slice(1)
+    const stateOf = (chunk: string) => /data-state="([a-z]+)"/.exec(chunk)![1]
+    const won = steps.filter((c) => stateOf(c) === 'won')
+    expect(won.length).toBeGreaterThan(0)
+    expect(textOf(won[0].split('</li>')[0])).toContain('✓ Tuttu · İY 1-0 · MS 3-1')
+    for (const c of steps.filter((c) => stateOf(c) !== 'won')) expect(c.split('</li>')[0]).not.toContain('member-streak-score')
+    expect(textOf(block('member-streak-run').split('</li>')[0])).toContain('Doğu Gençlik – Batı Akademi · İY 0-0 · MS 0-0 · 2.5 ÜST')
+  })
+
+  it('skor kısmi ya da yok: olan bölüm yazılır; hiç yoksa satıra hiçbir şey eklenmez', () => {
+    const withScore = (score: string | null) => {
+      const s = JSON.parse(JSON.stringify(streak)) as typeof streak
+      for (const step of s.steps) if (step.state === 'won') step.score = score
+      s.past[0].last.score = score
+      return html(createElement(MemberStreak, { streak: s }))
+    }
+    expect(textOf(withScore('MS 2-0'))).toContain('✓ Tuttu · MS 2-0')
+    expect(textOf(withScore('İY 1-1'))).toContain('Batı Akademi · İY 1-1 · 2.5 ÜST')
+    const none = withScore(null)
+    expect(none).not.toContain('member-streak-score')
+    expect(none).not.toContain('member-streak-run-score')
+    expect(textOf(none)).not.toMatch(/(İY|MS) \d/)
+    expect(textOf(none)).toContain('Batı Akademi · 2.5 ÜST')
+  })
+
+  it('sürüm 14 paket (skor anahtarı yok) skorsuz çizilir', () => {
+    const old = JSON.parse(JSON.stringify(streak)) as typeof streak
+    for (const step of old.steps) delete step.score
+    for (const run of old.past) delete run.last.score
+    const oldText = textOf(html(createElement(MemberStreak, { streak: old })))
+    expect(oldText).not.toMatch(/(İY|MS) \d/)
+    expect(oldText).toContain('1. adım ✓ Tuttu Ova')
   })
 
   it('boş seri: "Henüz seri yok"; biten seri varken aktif seri yoksa ayrı metin', () => {

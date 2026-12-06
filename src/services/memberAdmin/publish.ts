@@ -7,7 +7,7 @@ import { AI_CATEGORY_IDS } from '../../config/ai'
 import type { CategoryId } from '../../config/categories'
 import { aiShareId, memberShareRow, type MemberShareRow } from '../ai/memberShare'
 import { buildMemberPublication, type MemberAiInput, type MemberHighlightInput, type MemberPayload, type MemberPayloadInput, type MemberStreakInput } from '../member/payload'
-import { buildStreak, type StreakView } from '../streak/streak'
+import { buildStreak, stepScore, type StreakView } from '../streak/streak'
 import { factsFrom } from '../streak/streakFacts'
 import { scanForLeaks } from './leakScan'
 import { activeKeys } from './registry'
@@ -113,7 +113,8 @@ export const highlightInputOf = (record: Highlight): MemberHighlightInput => ({
 /**
  * Seri görünümünü paket kurucusunun girdisine indirger. Alanlar tek tek yazılır: kayıt kimlikleri,
  * sıra numarası, eklenme, yayın ve düzeltme zamanları kurucuya hiç verilmez. Maç kaydı duruyorsa
- * takım ve lig adı ondan, silinmişse adımın kaydından okunur.
+ * takım ve lig adı ondan, silinmişse adımın kaydından okunur. Skor (sürüm 15) yalnızca sonuçlanan adımda,
+ * kartlardaki maç sonucu kaydından ve kartlarla aynı biçimle yazılır (stepScore).
  */
 export function streakInputOf(view: StreakView, matches: readonly Match[]): MemberStreakInput {
   const matchById = new Map(matches.map((m) => [m.id, m]))
@@ -124,14 +125,15 @@ export function streakInputOf(view: StreakView, matches: readonly Match[]): Memb
   const steps = view.current?.steps ?? []
   return {
     status: steps.some((s) => s.step !== null) ? 'active' : 'idle',
-    steps: steps.map(({ record, state, step }) => {
+    steps: steps.map(({ record, state, step, result }) => {
       const { home, away, league } = names(record)
-      return { date: record.date, home, away, league, time: record.time, categoryId: record.categoryId, state, step }
+      return { date: record.date, home, away, league, time: record.time, categoryId: record.categoryId, state, step, score: stepScore({ state, result }) }
     }),
     past: [...view.past].reverse().map((run) => {
-      const { record } = run.steps[run.steps.length - 1]
+      const lastStep = run.steps[run.steps.length - 1]
+      const { record } = lastStep
       const { home, away, league } = names(record)
-      return { length: run.length, ended: record.date, last: { home, away, league, categoryId: record.categoryId }, ...(run.manuallyClosed && { manuallyClosed: true }) }
+      return { length: run.length, ended: record.date, last: { home, away, league, categoryId: record.categoryId, score: stepScore(lastStep) }, ...(run.manuallyClosed && { manuallyClosed: true }) }
     }),
     totals: { longest: view.totals.longest, current: view.totals.current, count: view.totals.count, mean: view.totals.mean, won: view.totals.won, lost: view.totals.lost, lowSample: view.totals.lowSample },
   }

@@ -4,9 +4,11 @@ import { MEMBER_HT_SCORELESS } from '../schema'
 /**
  * Testlerde paketi eski sürüme çevirirken istatistik alanı: sürüm 10-13'te eski htScoreless ({ n, over }; az maçta over
  * null) bulunur, ht05Note bulunmaz; sürüm 1-9'da ikisi de yoktur. Sayılar bu testlerin konusu değildir, biçim uyar.
- * Birden çok kez çağrılabilir (ör. önce sürüm 12'ye, sonra 9'a).
+ * Birden çok kez çağrılabilir (ör. önce sürüm 12'ye, sonra 9'a). Sürüm 15'ten eski her pakette seri skoru da
+ * bulunmadığı için onu da çıkarır (withoutStreakScore).
  */
 export function withOldStats(p: MemberPayload, version: number): void {
+  if (version < 15) withoutStreakScore(p)
   for (const scope of ['all', 'shared'] as const) {
     const s = p.statistics[scope]
     const source = s.ht05Note ?? (s.htScoreless && { n: s.htScoreless.n, over: s.htScoreless.over ?? 0 })
@@ -14,4 +16,11 @@ export function withOldStats(p: MemberPayload, version: number): void {
     delete s.htScoreless
     if (version >= 10 && version <= 13 && source) s.htScoreless = { n: source.n, over: source.n < MEMBER_HT_SCORELESS.min ? null : source.over }
   }
+}
+
+/** Sürüm 8-14 paketlerde seri adımında ve biten serinin son maçında score anahtarı yoktur */
+export function withoutStreakScore(p: MemberPayload): void {
+  if (!p.streak) return
+  for (const step of p.streak.steps) delete step.score
+  for (const run of p.streak.past) delete run.last.score
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getCategory } from '../config/categories'
-import { closeUndoBlock, deletionBlock, removalReasonOf, STREAK_LOW_SAMPLE_LIMIT, undoBlock, withdrawalBlock, type ResolvedStep, type StepState, type StreakRun } from '../services/streak/streak'
+import { closeUndoBlock, deletionBlock, removalReasonOf, STREAK_LOW_SAMPLE_LIMIT, stepScore, undoBlock, withdrawalBlock, type ResolvedStep, type StepState, type StreakRun } from '../services/streak/streak'
 import { STREAK_NOTE, STREAK_PANEL_TEXTS as T, STREAK_REFUSAL_TEXTS, STREAK_STATE_LABELS, STREAK_TITLE } from '../services/streak/texts'
 import { useApp } from '../state/AppContext'
 import { useNow } from '../state/useNow'
@@ -50,6 +50,7 @@ export default function StreakPanel() {
     // Yayınlanmış adım silinemez; maç başlamadan "geri çekildi" olarak seriden çıkarılır.
     const canWithdraw = withdrawalBlock(step, now) === null
     const canUndo = undoBlock(streak, record, now) === null
+    const score = stepScore(step)
     return (
       <li key={record.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 py-2.5" data-testid="streak-row" data-state={step.state} data-step={step.step ?? ''}>
         <div className="min-w-0">
@@ -79,6 +80,11 @@ export default function StreakPanel() {
           <span className={`${PILL} ${STATE_TONE[step.state]}`} data-testid="streak-state" data-state={step.state}>
             {STREAK_STATE_LABELS[step.state]}
           </span>
+          {score && (
+            <span className="text-[11px] font-bold whitespace-nowrap" data-testid="streak-score">
+              · {score}
+            </span>
+          )}
           {actions && canDelete && (
             <button type="button" onClick={() => void takeBackFromStreak(record.id).then(report)} className={ACTION} data-testid="streak-delete">
               {T.delete}

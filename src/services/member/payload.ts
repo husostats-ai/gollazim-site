@@ -47,14 +47,17 @@ import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
  *    açık notta ve yalnızca pakete giren maçta yazılır.
  * 14: istatistiklerde eski "İY 0.5 ÜST tutmadığında 2. yarı" sayımı (htScoreless) yok; yerine yalnızca İY 0.5 ÜST
  *    (*) notunu sağlayan maçların sayımı (ht05Note: iki sayı) var.
+ * 15: seri adımında ve biten serinin son maçında skor (score: "İY 1-0 · MS 3-1", kartlardaki biçim) var;
+ *    yalnızca sonuçlanan (tuttu / tutmadı) adımda dolu, diğerlerinde null.
  * Sürüm 1 (others alanı olmayan), sürüm 2 (main alanı olmayan), sürüm 3 (highlights alanı olmayan),
  * sürüm 4 (sample alanı olmayan), sürüm 5 (ai alanı olmayan), sürüm 6 (ai alanı maçta olan) ve
  * sürüm 7 (streak alanı olmayan), sürüm 8 (form alanları olmayan), sürüm 9 (htScoreless alanı olmayan) ve
  * sürüm 10 (mkt alanı olmayan), sürüm 11 (withdrawn durumu olmayan), sürüm 12 (note alanı olmayan) ve
- * sürüm 13 (htScoreless alanı olan; üye sayfası bu alanı artık göstermez) paketler üye sayfasında hâlâ açılır;
+ * sürüm 13 (htScoreless alanı olan; üye sayfası bu alanı artık göstermez) ve sürüm 14 (seri skoru olmayan; skorsuz
+ * gösterilir) paketler üye sayfasında hâlâ açılır;
  * sürüm 6'daki maç geneli satır gösterilmez.
  */
-export const MEMBER_PAYLOAD_VERSION = 14
+export const MEMBER_PAYLOAD_VERSION = 15
 
 /** Günlük dökümde pakete giren en fazla gün sayısı (en yeniler) */
 export const MEMBER_DAILY_LIMIT = 90
@@ -310,8 +313,8 @@ export interface MemberDay {
 export type MemberStreakState = 'won' | 'lost' | 'pending' | 'unplayed' | 'void' | 'withdrawn'
 
 /**
- * "Seri takibi" adımı. Yalnızca maçın adı, ligi, günü ve saati, kategori, durum ve adım numarası:
- * yüzde, geçmiş veri seviyesi, skor, yapay zekâ kararı, kayıt kimlikleri ve eklenme zamanı pakete GİRMEZ.
+ * "Seri takibi" adımı. Yalnızca maçın adı, ligi, günü ve saati, kategori, durum, adım numarası ve (sürüm 15)
+ * skoru: yüzde, geçmiş veri seviyesi, yapay zekâ kararı, kayıt kimlikleri ve eklenme zamanı pakete GİRMEZ.
  */
 export interface MemberStreakStep {
   /** YYYY-MM-DD */
@@ -326,6 +329,11 @@ export interface MemberStreakStep {
   state: MemberStreakState
   /** Serideki adım numarası; seriden kaldırılan adımda null */
   step: number | null
+  /**
+   * Sürüm 15: "İY 1-0 · MS 3-1" (kartlardaki biçim); yalnızca sonuçlanan adımda ve skor girilmişse dolu, yoksa null.
+   * Sürüm 8-14 paketlerde anahtar yoktur.
+   */
+  score?: string | null
 }
 
 /** Biten seri: uzunluğu (tutan adım sayısı), bittiği gün ve seriyi bitiren maç */
@@ -333,7 +341,8 @@ export interface MemberStreakRun {
   length: number
   /** YYYY-MM-DD */
   ended: string
-  last: { home: string; away: string; league: string | null; categoryId: CategoryId }
+  /** score: adımdaki gibi (sürüm 15); eski paketlerde anahtar yoktur */
+  last: { home: string; away: string; league: string | null; categoryId: CategoryId; score?: string | null }
   /** Yalnızca elle bitirilen seriler için; kayıpla bitenlerde ve eski paketlerde bulunmaz */
   manuallyClosed?: boolean
 }
@@ -362,7 +371,7 @@ export interface MemberStreak {
 }
 
 export interface MemberPayload {
-  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | typeof MEMBER_PAYLOAD_VERSION
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof MEMBER_PAYLOAD_VERSION
   /** Yayın numarası */
   n: number
   /** Yayın anı (ISO) */
@@ -637,9 +646,9 @@ const EMPTY_STREAK: MemberStreakInput = { status: 'idle', steps: [], past: [], t
 function streakOf(input: MemberStreakInput): MemberStreak {
   return {
     status: input.status,
-    steps: input.steps.slice(-MEMBER_STREAK_LIMITS.steps).map((s) => ({ date: s.date, home: s.home, away: s.away, league: s.league, time: s.time, categoryId: s.categoryId, state: s.state, step: s.step })),
+    steps: input.steps.slice(-MEMBER_STREAK_LIMITS.steps).map((s) => ({ date: s.date, home: s.home, away: s.away, league: s.league, time: s.time, categoryId: s.categoryId, state: s.state, step: s.step, score: s.score ?? null })),
     past: input.past.slice(0, MEMBER_STREAK_LIMITS.past).map((r) => {
-      const run: MemberStreakRun = { length: r.length, ended: r.ended, last: { home: r.last.home, away: r.last.away, league: r.last.league, categoryId: r.last.categoryId } }
+      const run: MemberStreakRun = { length: r.length, ended: r.ended, last: { home: r.last.home, away: r.last.away, league: r.last.league, categoryId: r.last.categoryId, score: r.last.score ?? null } }
       if (r.manuallyClosed) run.manuallyClosed = true
       return run
     }),

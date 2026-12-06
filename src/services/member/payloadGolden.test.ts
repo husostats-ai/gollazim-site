@@ -8,15 +8,17 @@ import { formSha256, GOLDEN_VARIANTS, payloadSha256, tableFlags } from './__fixt
 // kuralıyla değişti: sıra satırı artık form satırı gibi maçtan önceki görüntüden ve yalnızca doğrulandıysa yazılır.
 // Sonra paket sürümü 14 ile yeniden değişti: v 13 → 14 ve istatistikte htScoreless yerine ht05Note. Bu iki alan
 // çıkarılınca 8 paketin hepsi bir önceki sürümle (968ddc9) birebir aynıydı (tek seferlik karşılaştırma).
+// Sonra paket sürümü 15 ile değişti: v 14 → 15 ve seri adımında / biten serinin son maçında score. v 14'e çevrilip
+// score anahtarları çıkarılınca 8 paketin hepsi bir önceki özetle birebir aynıydı (tek seferlik karşılaştırma).
 const PAYLOAD: Record<string, string> = {
-  dogrulanmis: '365fb11bd305a4005e955ed1d23b0a6899debfeb826deeba8e9df2b5461ae90a',
-  ppgFarkli: '4f1a3cb9ad91ed9b3623a4b3a1044cb19b3c5da2545877443f0598a7d6ff0344',
-  ppgYok: '9f86e574e2a32a742ae719905f4da3ad414b033aa1ff6edda7f784475564d646',
-  eskiGoruntu: '9f86e574e2a32a742ae719905f4da3ad414b033aa1ff6edda7f784475564d646',
-  golSutunuYok: 'eec201a1f4539e44898d4f336700d7f936816ab5485ec6092c2fa2db48f8ba44',
-  formVeCsYok: 'f93179e90617b106ea6d7eed444819a47a8e3f09000bb3103047c89267bd0692',
-  tablodaYok: 'b2f407d55d346d63fa5307994df9d45c0824c239f9f983c88a3d6c0ef5854c8d',
-  gecmisYok: '9f86e574e2a32a742ae719905f4da3ad414b033aa1ff6edda7f784475564d646',
+  dogrulanmis: '7d2e9541e653143c795d472b35a3b9709954f62a6074526b33e07022a4b93554',
+  ppgFarkli: '65bb758b79ec6b461ff3082c1298ac04ef4a4f775f264ed93ad777e9222d7848',
+  ppgYok: 'a46a66e9c90a6ec46c0bc3a8d87c5aee7a24b49bca9d2a95f47d74e366613a7b',
+  eskiGoruntu: 'a46a66e9c90a6ec46c0bc3a8d87c5aee7a24b49bca9d2a95f47d74e366613a7b',
+  golSutunuYok: 'f54a6164341c51f509f6fb9f3ac0ec1550f00a21b6a3adf8603f04ce6bf75226',
+  formVeCsYok: 'bab0b765b526bc1aa67df7c8a906bf6cb8cf127fe854d1dcab2a7f5782b5db5f',
+  tablodaYok: '69a5248990db747dc5ef0cfeab3bbf2d0b0f53cb89346bceb7768d4d668c6e8f',
+  gecmisYok: 'a46a66e9c90a6ec46c0bc3a8d87c5aee7a24b49bca9d2a95f47d74e366613a7b',
 }
 
 // Yalnızca form satırlarının özeti; sıra satırı kuralı değişmeden ÖNCEKİ kodla (d15ed57) alınmıştır. Sıra satırı

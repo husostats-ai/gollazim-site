@@ -28,7 +28,8 @@ function Figure({ label, value, testId }: { label: string; value: string | numbe
 
 /**
  * "Seri takibi" sayfası: paketteki aktif seriyi, sayıları ve geçmiş serileri olduğu gibi gösterir.
- * Hesap yapmaz. Yüzde, geçmiş veri seviyesi ve skor pakette yoktur, burada da gösterilmez.
+ * Hesap yapmaz. Yüzde ve geçmiş veri seviyesi pakette yoktur, burada da gösterilmez. Skor (sürüm 15) paketten
+ * olduğu gibi yazılır; sürüm 14 ve öncesi pakette yoktur ve satır skorsuz çizilir.
  */
 export default function MemberStreak({ streak }: { streak: Streak }) {
   const { steps, past, totals } = streak
@@ -91,6 +92,11 @@ export default function MemberStreak({ streak }: { streak: Streak }) {
                     <span className={`${BADGE} font-bold whitespace-nowrap ${STATE_TONE[item.state]}`} data-testid="member-streak-state">
                       <span aria-hidden="true">{state.mark}</span> {state.label}
                     </span>
+                    {item.score && (
+                      <span className="text-xs font-bold whitespace-nowrap" data-testid="member-streak-score">
+                        · {item.score}
+                      </span>
+                    )}
                   </div>
                 </li>
               )
@@ -115,6 +121,12 @@ export default function MemberStreak({ streak }: { streak: Streak }) {
                 </p>
                 <p className="mt-0.5 text-[11px] break-words text-muted">
                   {run.manuallyClosed ? T.runEndedManual : T.runEnded}: <span className="text-white">{run.last.home} – {run.last.away}</span>
+                  {run.last.score && (
+                    <span className="font-bold whitespace-nowrap text-white" data-testid="member-streak-run-score">
+                      {' · '}
+                      {run.last.score}
+                    </span>
+                  )}
                   {' · '}
                   <span className="font-bold text-brand">{categoryLabel(run.last.categoryId)}</span>
                   {run.last.league && ` · ${run.last.league}`}

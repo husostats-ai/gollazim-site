@@ -15,10 +15,14 @@ export const MEMBER_KEYS = {
   /** Sürüm 1-7 paketler (streak alanı yok) */
   payloadV7: ['v', 'n', 'publishedAt', 'texts', 'days', 'statistics'],
   streak: ['status', 'steps', 'past', 'totals'],
-  streakStep: ['date', 'home', 'away', 'league', 'time', 'categoryId', 'state', 'step'],
+  streakStep: ['date', 'home', 'away', 'league', 'time', 'categoryId', 'state', 'step', 'score'],
+  /** Sürüm 8-14 paketlerdeki seri adımı (score alanı yok) */
+  streakStepV14: ['date', 'home', 'away', 'league', 'time', 'categoryId', 'state', 'step'],
   streakRun: ['length', 'ended', 'last'],
   streakRunOptional: ['manuallyClosed'],
-  streakLast: ['home', 'away', 'league', 'categoryId'],
+  streakLast: ['home', 'away', 'league', 'categoryId', 'score'],
+  /** Sürüm 8-14 paketlerde biten serinin son maçı (score alanı yok) */
+  streakLastV14: ['home', 'away', 'league', 'categoryId'],
   streakTotals: ['longest', 'current', 'count', 'mean', 'won', 'lost', 'lowSample'],
   texts: ['disclaimer', 'account'],
   day: ['date', 'matches', 'lists', 'highlights'],
@@ -403,7 +407,7 @@ function streak(value: unknown, path: string, version: number): void {
   let wonListed = 0
   array(s.steps, `${path}.steps`, MEMBER_STREAK_LIMITS.steps).forEach((entry, i) => {
     const p = `${path}.steps[${i}]`
-    const step = object(entry, p, MEMBER_KEYS.streakStep)
+    const step = object(entry, p, version >= 15 ? MEMBER_KEYS.streakStep : MEMBER_KEYS.streakStepV14)
     text(step.date, `${p}.date`, 10, DATE)
     text(step.home, `${p}.home`, MAX_NAME)
     text(step.away, `${p}.away`, MAX_NAME)
@@ -411,6 +415,11 @@ function streak(value: unknown, path: string, version: number): void {
     text(step.time, `${p}.time`, 5, TIME)
     categoryKey(step.categoryId, `${p}.categoryId`)
     const state = oneOf(step.state, `${p}.state`, version >= 12 ? STREAK_STEP_STATES_V12 : STREAK_STEP_STATES)
+    if (version >= 15) {
+      nullable(step.score, (v) => text(v, `${p}.score`, 20, SCORE))
+      // Skor yalnızca sonuçlanan adımda bulunur; aktif seride sonuçlanan adım yalnızca 'won' olabilir.
+      if (step.score !== null && state !== 'won') fail(`${p}.score`, 'yalnızca tutan adımda skor bulunabilir')
+    }
     const counted = state === 'won' || state === 'pending'
     if (!counted) {
       if (step.step !== null) fail(`${p}.step`, 'seriden kaldırılan adımın numarası olamaz')
@@ -443,11 +452,12 @@ function streak(value: unknown, path: string, version: number): void {
     const run = object(entry, p, MEMBER_KEYS.streakRun, MEMBER_KEYS.streakRunOptional)
     integer(run.length, `${p}.length`, 0, longest)
     text(run.ended, `${p}.ended`, 10, DATE)
-    const last = object(run.last, `${p}.last`, MEMBER_KEYS.streakLast)
+    const last = object(run.last, `${p}.last`, version >= 15 ? MEMBER_KEYS.streakLast : MEMBER_KEYS.streakLastV14)
     text(last.home, `${p}.last.home`, MAX_NAME)
     text(last.away, `${p}.last.away`, MAX_NAME)
     nullable(last.league, (v) => text(v, `${p}.last.league`, MAX_NAME))
     categoryKey(last.categoryId, `${p}.last.categoryId`)
+    if (version >= 15) nullable(last.score, (v) => text(v, `${p}.last.score`, 20, SCORE))
     if ('manuallyClosed' in run && typeof run.manuallyClosed !== 'boolean') fail(`${p}.manuallyClosed`, 'doğru/yanlış bekleniyor')
   })
 }
@@ -455,7 +465,7 @@ function streak(value: unknown, path: string, version: number): void {
 /** Paketi şemaya karşı denetler; uymuyorsa MemberPayloadError fırlatır. */
 export function assertMemberPayload(value: unknown): asserts value is MemberPayload {
   const version = typeof value === 'object' && value !== null ? (value as Obj).v : undefined
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14) fail('paket.v', 'desteklenmeyen paket sürümü')
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15) fail('paket.v', 'desteklenmeyen paket sürümü')
   const p = object(value, 'paket', (version as number) >= 8 ? MEMBER_KEYS.payload : MEMBER_KEYS.payloadV7)
   integer(p.n, 'paket.n', 1, COUNT_MAX)
   text(p.publishedAt, 'paket.publishedAt', 24, ISO)

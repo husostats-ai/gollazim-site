@@ -1,6 +1,7 @@
 import type { CategoryId } from '../../config/categories'
 import type { Match, MatchResult, Pick, PickOutcome, StreakRemovalReason, StreakStep } from '../../types'
 import { highlightOutcome, lockState } from '../highlights/highlights'
+import { formatScore } from '../../utils/score'
 
 // "Seri takibi": admin'in sırayla seriye gönderdiği öneriler ve onlardan türeyen seriler.
 // Saf fonksiyonlardır. Önerileri, dondurmayı, istatistikleri ve öne çıkanları değiştirmez.
@@ -47,6 +48,13 @@ export interface ResolvedStep {
   /** Serideki adım numarası (1'den başlar); kaldırılan adımda null */
   step: number | null
 }
+
+/**
+ * Seri adımının skoru ("İY 1-0 · MS 3-1"): kartlardaki maç sonucu kaydından, kartlarla aynı biçimle (formatScore).
+ * Yalnızca sonuçlanan (tuttu / tutmadı) adımda; bekleyen ve seriden kaldırılan adımda null. Yeni hesap yoktur.
+ */
+export const stepScore = (step: { state: StepState; result?: MatchResult }): string | null =>
+  step.state === 'won' || step.state === 'lost' ? formatScore(step.result) : null
 
 /** Adımın şu anki sonucu. Maç ve dondurulmuş önerisi silinmişse son görülen kesin sonuç kullanılır. */
 export function resolveStep(record: StreakStep, facts: StepFacts): Omit<ResolvedStep, 'step'> {
