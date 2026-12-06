@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ALL_MONTHS,
   dailyIsPartial,
+  DAY_EXTREMES_MIN_DAYS,
+  DAY_EXTREMES_NOTE,
+  dayCandidates,
   dayExtremes,
   daysOfMonth,
   extraColumns,
@@ -179,16 +182,20 @@ function DayLine({ title, day, testId }: { title: string; day: PeriodBucket | nu
           {isTentative(day.tally) && <Tentative testId={`${testId}-tentative`} />}
         </>
       ) : (
-        <p className="mt-0.5">
-          <LowSample />
+        <p className="mt-0.5 text-sm font-bold text-muted" data-testid={`${testId}-none`}>
+          yeterli günlük veri yok
         </p>
       )}
+      <p className="mt-0.5 text-[11px] text-muted" data-testid={`${testId}-note`}>
+        {DAY_EXTREMES_NOTE}
+      </p>
     </div>
   )
 }
 
 function MonthSummary({ title, summary, days, testPrefix }: { title: string; summary: PeriodTally; days: PeriodBucket[]; testPrefix: string }) {
-  const extremes = dayExtremes(days)
+  // Karşılaştırma için en az iki aday gün gerekir; seçim kuralı dayExtremes'te değişmeden kalır.
+  const extremes = dayCandidates(days).length >= DAY_EXTREMES_MIN_DAYS ? dayExtremes(days) : null
   return (
     <div className="mb-4" data-testid={`${testPrefix}-month-summary`}>
       <h3 className="flex flex-wrap items-center gap-1.5 text-sm font-bold">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { monthKey } from '../services/stats/periods'
-import { ALL_MONTHS, dailyIsPartial, dayExtremes, daysOfMonth, extraColumns, isTentative, monthOfDay, monthsWithData, resolveMonth, stepMonth, type PeriodBucket, type PeriodTally } from './periodView'
+import { LOW_SAMPLE_LIMIT } from '../services/stats/statsEngine'
+import { ALL_MONTHS, DAY_EXTREMES_NOTE, LOW_SAMPLE_SHOWN, dayCandidates, dailyIsPartial, dayExtremes, daysOfMonth, extraColumns, isTentative, monthOfDay, monthsWithData, resolveMonth, stepMonth, type PeriodBucket, type PeriodTally } from './periodView'
 
 const tally = (won: number, lost: number, extra: Partial<PeriodTally> = {}): PeriodTally => {
   const decided = won + lost
@@ -105,5 +106,12 @@ describe('eksik günlük döküm', () => {
     expect(dailyIsPartial(days, tally(4, 3, { void: 1, total: 8 }))).toBe(false)
     expect(dailyIsPartial(days, tally(10, 3, { void: 1, total: 14 }))).toBe(true)
     expect(dailyIsPartial([], tally(1, 0))).toBe(true)
+  })
+
+  it('kutu notundaki eşik hesaptaki LOW_SAMPLE_LIMIT ile aynıdır; adaylar n>=eşik günlerdir', () => {
+    expect(LOW_SAMPLE_SHOWN).toBe(LOW_SAMPLE_LIMIT)
+    expect(DAY_EXTREMES_NOTE).toBe(`En az ${LOW_SAMPLE_LIMIT} liste kaydı olan günler arasında`)
+    const days = [bucket('2026-10-01', tally(19, 0)), bucket('2026-10-02', tally(20, 0))]
+    expect(dayCandidates(days).map((d) => d.key)).toEqual(['2026-10-02'])
   })
 })

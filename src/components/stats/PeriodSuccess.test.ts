@@ -73,10 +73,24 @@ describe('ZAMAN İÇİNDE BAŞARI ortak kartı', () => {
     expect(partOf(low, 'x-month-summary')).toContain('Kasım 2026 özeti ⚠ az veri')
   })
 
-  it('n>=20 gün yoksa en iyi ve en kötü gün "az veri" yazar', () => {
+  it('kutularda eşik notu var', () => {
+    const markup = render({ initialMonth: '2026-10' })
+    for (const id of ['x-best-day', 'x-worst-day']) expect(partOf(markup, `${id}-note`)).toContain('En az 20 liste kaydı olan günler arasında')
+  })
+
+  it('n>=20 gün yoksa en iyi ve en kötü gün "yeterli günlük veri yok" yazar', () => {
     const markup = render({ initialMonth: '2026-11' })
-    expect(partOf(markup, 'x-best-day')).toContain('En iyi gün ⚠ az veri')
-    expect(partOf(markup, 'x-worst-day')).toContain('En kötü gün ⚠ az veri')
+    expect(partOf(markup, 'x-best-day')).toContain('En iyi gün yeterli günlük veri yok En az 20 liste kaydı olan günler arasında')
+    expect(partOf(markup, 'x-worst-day')).toContain('En kötü gün yeterli günlük veri yok')
+    expect(text(markup.slice(markup.indexOf('x-best-day'), markup.indexOf('x-worst-day')))).not.toContain('az veri ')
+  })
+
+  it('n>=20 tek gün varsa da kutular "yeterli günlük veri yok" yazar; tablo ve özet değişmez', () => {
+    const markup = render({ initialMonth: '2026-10', daily: DAILY.filter((d) => d.key !== '2026-10-02') })
+    expect(has(markup, 'x-best-day-none')).toBe(true)
+    expect(has(markup, 'x-worst-day-none')).toBe(true)
+    expect(partOf(markup, 'x-month-summary')).toContain('Kayıt 94 Tutan 59')
+    expect(partOf(markup, 'x-period-table')).toContain('1 Eki 2026')
   })
 
   it('"Tümü": tüm günler, genel toplam, tüm dönemin en iyi günü', () => {

@@ -69,11 +69,24 @@ export interface DayExtremes<T> {
 }
 
 /**
+ * "az veri" eşiği (liste kaydı). Hesabı yapan statsEngine'deki LOW_SAMPLE_LIMIT'tir; burada yalnızca metinde
+ * yazılır (üye tarafı services/stats'tan alamaz). İkisinin eşitliği testle denetlenir.
+ */
+export const LOW_SAMPLE_SHOWN = 20
+/** En iyi / en kötü gün kutularındaki eşik notu */
+export const DAY_EXTREMES_NOTE = `En az ${LOW_SAMPLE_SHOWN} liste kaydı olan günler arasında`
+/** Kutular bu sayıdan az aday günde karşılaştırma yapmaz, "yeterli günlük veri yok" yazar */
+export const DAY_EXTREMES_MIN_DAYS = 2
+
+/** En iyi / en kötü güne aday günler: "az veri" olmayan ve yüzdesi olan */
+export const dayCandidates = <T extends PeriodBucket>(days: readonly T[]): T[] => days.filter((d) => !d.tally.lowSample && d.tally.rate !== null)
+
+/**
  * En iyi ve en kötü gün; yalnızca "az veri" olmayan günler aday olur, aday yoksa null. Yüzdeler eşitse
  * öneri sayısı büyük olan, o da eşitse yeni olan gün seçilir.
  */
 export function dayExtremes<T extends PeriodBucket>(days: readonly T[]): DayExtremes<T> | null {
-  const eligible = days.filter((d) => !d.tally.lowSample && d.tally.rate !== null)
+  const eligible = dayCandidates(days)
   if (eligible.length === 0) return null
   const pick = (better: (a: number, b: number) => boolean): T =>
     eligible.reduce((held, day) => {
