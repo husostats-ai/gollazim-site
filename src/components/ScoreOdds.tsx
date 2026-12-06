@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { scoreForecast, sourceLabel } from '../services/analysis/scoreForecast'
+import { SCORE_PICK_TEXT, scoreForecast, sourceLabel } from '../services/analysis/scoreForecast'
 import type { Match } from '../types'
 
 const percent = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -10,8 +10,8 @@ const TOTAL_LABELS = ['0 gol', '1 gol', '2 gol', '3 gol', '4+ gol']
  * Kartta açılır "Skor olasılıkları" detayı. Taraf & Gol'deki skor modelinden okunur;
  * yalnızca iç kullanım içindir (görsellere ve paylaşım metinlerine girmez).
  */
-export default function ScoreOdds({ match }: { match: Match }) {
-  const [open, setOpen] = useState(false)
+export default function ScoreOdds({ match, defaultOpen = false }: { match: Match; /** Yalnızca testler için */ defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen)
   // Hesap yalnızca detay açılınca yapılır.
   const forecast = open ? scoreForecast(match) : null
   return (
@@ -35,6 +35,12 @@ export default function ScoreOdds({ match }: { match: Match }) {
               <span className="font-semibold" data-testid="score-odds-top">
                 {forecast.top.map((s) => `${s.home}-${s.away} ${pct(s.probability)}`).join(' · ')}
               </span>
+            </p>
+            {/* Dondurulan tahminle aynı kaynak: scoreForecast().best (önce en olası sonuç, sonra o sonucun en olası skoru) */}
+            <p className="mt-1.5" data-testid="score-odds-pick">
+              <span className="text-muted">Tahmin skoru: </span>
+              <span className="font-bold">{forecast.best.home}-{forecast.best.away}</span>
+              <span className="text-muted"> ({SCORE_PICK_TEXT})</span>
             </p>
             <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-muted" data-testid="score-odds-totals">
               {forecast.totals.map((p, i) => (

@@ -38,6 +38,8 @@ export const TOP_SCORE_COUNT = 3
  * Gerekçe: ~/gollazim-analiz/skor_backtest_2026-12-06.md (aday B).
  */
 export const SCORE_PICK_RULE = 'outcome-first' as const
+/** Kartta tahmin skorunun yanındaki açıklama */
+export const SCORE_PICK_TEXT = 'önce en olası sonuç, sonra o sonucun en olası skoru'
 /** Yeni kuralın yürürlüğe girdiği gün (İstatistik notu için) */
 export const SCORE_PICK_RULE_SINCE = '2026-12-06'
 
