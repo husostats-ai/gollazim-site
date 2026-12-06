@@ -20,7 +20,7 @@ import { buildMarginStats, MARGIN_BANDS } from './marginStats'
 import { backfillMarket, buildMarketStats } from './marketStats'
 import { buildGoalModelSourceStats, buildScoreSourceStats, deriveUnknownSources, MODEL_SOURCE_LABELS } from './modelSourceStats'
 import { pickRanks, RANK_BANDS, rankStatsOf } from './rankStats'
-import { actualScore, buildScoreStats } from './scoreStats'
+import { actualScore, buildScoreStats, MODEL_SCORE_TEXT, SCORE_RULE_NOTE } from './scoreStats'
 import { buildStarStats, frozenStars, recomputedNote, STAR_LEVELS } from './starStats'
 import { buildStats, decidedBuckets, LOW_SAMPLE_LIMIT, tally, type Tally } from './statsEngine'
 
@@ -521,9 +521,9 @@ export function buildStatsSummary(input: SummaryInput): string {
       scores.rows.map((r) => [r.label, formatRate(r.exact), formatRate(r.outcome), r.totalGoalsError === null ? '—' : formatNumber(r.totalGoalsError), r.n, r.n > 0 && r.lowSample ? 'az veri' : '']),
     ),
     '',
-    `Kapsamda skoru girilmiş ${scores.scored} maç. Yalnızca skoru girilmiş ve o kaynağın tahmini olan maçlar sayılır. Model: maç ilk "tamamlandı" kaydedilirken alınan en olası skor. Referanslar (her maçta aynı skor) skoru girilmiş tüm maçlarda ölçülür.${
+    `Kapsamda skoru girilmiş ${scores.scored} maç. Yalnızca skoru girilmiş ve o kaynağın tahmini olan maçlar sayılır. Model: ${MODEL_SCORE_TEXT}. Referanslar (her maçta aynı skor) skoru girilmiş tüm maçlarda ölçülür.${
       scores.late > 0 ? ` ${scores.late} yapay zekâ tahmini maç başladıktan sonra kaydedildiği için sayılmadı.` : ''
-    }`,
+    } ${SCORE_RULE_NOTE}`,
     '',
   )
   const scoreSources = buildScoreSourceStats(input.matches.filter((m) => inScope(m.date, bounds)), input.results ?? [])

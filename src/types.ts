@@ -60,8 +60,13 @@ export interface ScoreSnapshot {
   source: 'market' | 'market-side' | 'xg' | 'none'
   /** Anlık görüntünün alındığı an (ISO) */
   takenAt: string
-  /** En olası skor */
+  /**
+   * Tahmin edilen skor. bestRule 'outcome-first' ise önce en olası 1/X/2 sonucu, sonra o sonucun en olası skoru;
+   * alan yoksa (eski görüntü) tablonun tek en yüksek hücresi (çoğunlukla 1-1). Eski görüntüler değiştirilmez.
+   */
   best?: ScoreLine
+  /** best'in seçim kuralı; yalnızca yeni kuralla alınan görüntülerde vardır */
+  bestRule?: 'outcome-first'
   /** En olası üç skor ve yüzdeleri (bir ondalık) */
   top?: (ScoreLine & { percent: number })[]
   /** 1 / X / 2 olasılıkları, yüzde (bir ondalık) */

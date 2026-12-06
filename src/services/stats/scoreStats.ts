@@ -1,10 +1,18 @@
 import { AI_PROVIDERS, type AiProvider } from '../../config/ai'
 import type { AiVerdict, Match, MatchResult, ScoreLine } from '../../types'
 import { LOW_SAMPLE_LIMIT } from './statsEngine'
+import { SCORE_PICK_RULE_SINCE } from '../analysis/scoreForecast'
+import { formatPlainDate } from '../../utils/format'
 
 // Skor tahminleri deneyi: skor modelinin ve yapay zekâların tahmin ettiği skor,
 // girilen gerçek skorla karşılaştırılır. Yalnızca ölçer; önerileri, dondurmayı ve
 // diğer istatistikleri etkilemez.
+
+/** Modelin tahmin skorunun nasıl seçildiği (kart ve yorum özeti aynı metni kullanır) */
+export const MODEL_SCORE_TEXT = 'maç ilk "tamamlandı" kaydedilirken alınan tahmin skoru (önce en olası sonuç, sonra o sonucun en olası skoru)'
+
+/** Kural değişikliği notu: eski dondurulmuş tahminler değiştirilmediği için iki dönem aynı satırda karışır */
+export const SCORE_RULE_NOTE = `${formatPlainDate(SCORE_PICK_RULE_SINCE)}'dan itibaren skor seçimi: önce en olası sonuç, sonra o sonucun en olası skoru; öncesi eski kuralla (1-1 ağırlıklı) yazıldı, iki dönem karışır.`
 
 /** ref11 / ref21: her maçta aynı skoru söyleyen karşılaştırma referansları */
 export type ScoreSourceId = 'model' | AiProvider | 'ref11' | 'ref21'

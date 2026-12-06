@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { buildScoreStats } from '../../services/stats/scoreStats'
+import { buildScoreStats, MODEL_SCORE_TEXT, SCORE_RULE_NOTE } from '../../services/stats/scoreStats'
 import { inScope, scopeBounds, scopeLabelOf, type SummaryScope } from '../../services/stats/statsSummary'
 import { useApp } from '../../state/AppContext'
 import type { AiVerdict, Match, MatchResult } from '../../types'
@@ -80,9 +80,12 @@ export default function ScoreStatsCard({ matches, results, verdicts, month = nul
         </table>
       </div>
       <p className="mt-2 text-xs text-muted" data-testid="score-stats-note">
-        Kapsamda skoru girilmiş {stats.scored} maç. Yalnızca skoru girilmiş ve o kaynağın tahmini olan maçlar sayılır. Model:
-        maç ilk “Tamamlandı” kaydedilirken alınan en olası skor. Referanslar skoru girilmiş tüm maçlarda ölçülür.
+        Kapsamda skoru girilmiş {stats.scored} maç. Yalnızca skoru girilmiş ve o kaynağın tahmini olan maçlar sayılır. Model:{' '}
+        {MODEL_SCORE_TEXT}. Referanslar skoru girilmiş tüm maçlarda ölçülür.
         {stats.late > 0 && ` ${stats.late} yapay zekâ tahmini maç başladıktan sonra kaydedildiği için sayılmadı.`}
+      </p>
+      <p className="mt-1 text-[11px] text-muted" data-testid="score-rule-note">
+        {SCORE_RULE_NOTE}
       </p>
     </div>
   )

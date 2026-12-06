@@ -153,6 +153,14 @@ sıralamaya, üye paketine, görsellere ve AI prompt'una girmez (`recordFields.t
   Havuz sitedeki (seçilmiş) maçlardan oluşur ve genel lig ortalamasından gollüdür. Ön ölçüm:
   `~/gollazim-analiz/takim-golu-endeks-olcumu-2026-12-04.md`; plan: `docs/takim-golu-bilgi-plan.md` (repo dışında).
 
+## Skor tahmini (yalnızca admin)
+
+Kartın açılır "Skor olasılıkları" detayı ve İstatistik'teki "Skor tahminleri" kartı Taraf & Gol'ün skor modelinden okunur (`src/services/analysis/scoreForecast.ts`): 1X2 ve 2.5 Alt/Üst oranlarına kalibre (oran yoksa xG), ev ve deplasman golleri bağımsız Poisson. Üye paketine, Story görsellerine ve paylaşım metinlerine girmez.
+
+- **Tahmin skoru (6 Aralık 2026'dan itibaren):** önce en olası sonuç (1/X/2; eşitlikte ev > beraberlik > deplasman), sonra o sonucun içindeki en olası skor. Olasılıklar, ilk 3 skor ve toplam gol dağılımı değişmedi; yalnız seçilen skor değişti. Eski kural (tablonun tek en yüksek hücresi) maçların yaklaşık yarısında 1-1 seçiyordu. Gerekçe: `~/gollazim-analiz/skor_backtest_2026-12-06.md` (10 Kasım–3 Aralık, 499 maç: skordan okunan 1/X/2 doğruluğu %45,3 → %60,7). Sonuç pratikte piyasanın favorisiyle aynıdır; beraberlik ancak en olası sonuç beraberlikse seçilir.
+- **Dondurma:** tahmin maç ilk kez "tamamlandı" kaydedilirken bir kez yazılır (`scoreSnapshot`). Yeni kuralla alınanlarda `bestRule: 'outcome-first'` vardır; bu alanı olmayan eski tahminler eski kuralla yazılmıştır ve değiştirilmez. İstatistik kartı ve yorum özeti bu yüzden iki dönemi birlikte sayar (kartta not var).
+- **Yerel kontrol:** `SKOR_YEDEK=<yedek dosyası> npx vitest run src/services/stats/scorePickRule.test.ts` yeni kuralın backtest sonuçlarıyla aynı olduğunu denetler (CI'da atlanır).
+
 ## Yayın sırası
 
 Bütün yayın adımlarının tek listesi; diğer bölümler buraya bağlanır. Üç ayrı yayın vardır: üye sitesi (`gollazim-uye`), admin sitesi (`gollazim-site`, GitHub Pages) ve şifreli paket (`gollazim-yayin`). Örnek sayfa (`gollazim-ornek`) bunlardan bağımsızdır.

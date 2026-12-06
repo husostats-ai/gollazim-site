@@ -21,6 +21,18 @@ const SOURCE_FIELDS = ['secondSource', 'modelSource']
 export const withoutSource = <T,>(value: T): T =>
   JSON.parse(JSON.stringify(value, (key, v: unknown) => (SOURCE_FIELDS.includes(key) ? undefined : v))) as T
 
+/**
+ * Skor seçim kuralı (6 Aralık 2026) bilerek değişti: tahmin skoru artık "önce en olası sonuç, sonra o sonucun en
+ * olası skoru" (forecast.best, snapshot.best + bestRule). Görüntü o değişiklikten önce üretildiği için karşılaştırmada
+ * bu iki alan eski kurala çevrilir (best = tablonun en yüksek hücresi, top[0]); olasılıklar, ilk 3 ve diğer her şey
+ * görüntüyle birebir aynı kalmalıdır. Yeni kural scorePickRule.test.ts'te denetlenir.
+ */
+function withOldScorePick(forecast: ReturnType<typeof scoreForecast>, snapshot: ReturnType<typeof buildScoreSnapshot>) {
+  const oldForecast = forecast && (({ best: _best, ...rest }) => rest)(forecast)
+  const { bestRule: _rule, ...oldSnapshot } = snapshot
+  return { forecast: oldForecast, snapshot: oldSnapshot.top ? { ...oldSnapshot, best: { home: oldSnapshot.top[0].home, away: oldSnapshot.top[0].away } } : oldSnapshot }
+}
+
 /** Hesabın tüm çıktıları: listeler (iki sıralama, eşik 0 ve varsayılan eşikler), skor, dondurma, prompt */
 export function analysisOutputs(matches: Match[]) {
   const thresholds = defaultThresholds()
@@ -34,7 +46,7 @@ export function analysisOutputs(matches: Match[]) {
     allByPercent: list('percent', () => 0),
     allByCautious: list('cautious', () => 0),
     thresholdByPercent: list('percent', (id) => thresholds[id]),
-    score: matches.map((m) => ({ id: m.id, forecast: scoreForecast(m), snapshot: buildScoreSnapshot(m, '2026-10-05T21:00:00.000Z') })),
+    score: matches.map((m) => ({ id: m.id, ...withOldScorePick(scoreForecast(m), buildScoreSnapshot(m, '2026-10-05T21:00:00.000Z')) })),
     frozen: matches.map((m) => buildPicksForResult({ match: m, dayMatches: matches, thresholds, result: result(m.id), existing: [], now: '2026-10-05T21:00:00.000Z' })),
     frozenAtZero: matches.map((m) => buildPicksForResult({ match: m, dayMatches: matches, thresholds: Object.fromEntries(CATEGORIES.map((c) => [c.id, 0])) as typeof thresholds, result: result(m.id), existing: [], now: '2026-10-05T21:00:00.000Z' })),
     prompt: collectAiMatches(day).map((item, i) => matchBlock(item, i + 1)),

@@ -15,8 +15,13 @@ export interface ScoreProbability {
 
 export interface ScoreForecast {
   source: SideGoalsSource
-  /** En olası skorlar, olasılığı yüksekten düşüğe */
+  /** En olası skorlar, olasılığı yüksekten düşüğe (dağılım; seçim kuralından bağımsız) */
   top: ScoreProbability[]
+  /**
+   * Tahmin edilen skor (SCORE_PICK_RULE): önce en olası sonuç (1/X/2), sonra o sonucun içindeki en olası skor.
+   * Tek hücre olarak en yüksek skor (top[0]) çoğu maçta 1-1 olduğu için bu kural kullanılır.
+   */
+  best: ScoreProbability
   /** Toplam gol dağılımı: [0, 1, 2, 3, 4+] gol olasılıkları (0-1) */
   totals: [number, number, number, number, number]
   outcome: OutcomeProbs
@@ -25,6 +30,19 @@ export interface ScoreForecast {
 }
 
 export const TOP_SCORE_COUNT = 3
+
+/**
+ * Anlık görüntüdeki en olası skorun seçim kuralı. 'outcome-first': önce en olası 1/X/2 sonucu (eşitlikte
+ * ev > beraberlik > deplasman), sonra o sonucun içindeki en olası skor. Bu alan olmayan eski görüntüler
+ * tablonun tek en yüksek hücresiyle yazılmıştır ('top-cell'); sonradan değiştirilmez.
+ * Gerekçe: ~/gollazim-analiz/skor_backtest_2026-12-06.md (aday B).
+ */
+export const SCORE_PICK_RULE = 'outcome-first' as const
+/** Yeni kuralın yürürlüğe girdiği gün (İstatistik notu için) */
+export const SCORE_PICK_RULE_SINCE = '2026-12-06'
+
+const OUTCOME_ORDER = ['home', 'draw', 'away'] as const
+const outcomeOf = (s: { home: number; away: number }): (typeof OUTCOME_ORDER)[number] => (s.home > s.away ? 'home' : s.home < s.away ? 'away' : 'draw')
 
 /** Piyasa oranı kullanılan iki kaynak da "Piyasa tabanlı", yalnızca xG olan "xG tabanlı" */
 export const sourceLabel = (source: SideGoalsSource | 'none'): string =>
@@ -47,7 +65,10 @@ export function scoreForecast(match: Match): ScoreForecast | null {
   )
   // Eşit olasılıkta daha az gollü skor öne gelir ki sıra kararlı olsun.
   cells.sort((x, y) => y.probability - x.probability || x.home + x.away - (y.home + y.away) || x.home - y.home)
-  return { source: model.source, top: cells.slice(0, TOP_SCORE_COUNT), totals, outcome, expectedGoals: model.main.home + model.main.away }
+  // Önce en olası sonuç (eşitlikte ev > beraberlik > deplasman), sonra o sonucun en olası hücresi (aynı sıra).
+  const likely = OUTCOME_ORDER.reduce((held, o) => (outcome[o] > outcome[held] ? o : held))
+  const best = cells.find((c) => outcomeOf(c) === likely)!
+  return { source: model.source, top: cells.slice(0, TOP_SCORE_COUNT), best, totals, outcome, expectedGoals: model.main.home + model.main.away }
 }
 
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits
@@ -63,7 +84,8 @@ export function buildScoreSnapshot(match: Match, now: string): ScoreSnapshot {
   return {
     source: forecast.source,
     takenAt: now,
-    best: { home: top[0].home, away: top[0].away },
+    best: { home: forecast.best.home, away: forecast.best.away },
+    bestRule: SCORE_PICK_RULE,
     top,
     outcome: { home: round(forecast.outcome.home * 100, 1), draw: round(forecast.outcome.draw * 100, 1), away: round(forecast.outcome.away * 100, 1) },
     expectedGoals: round(forecast.expectedGoals, 2),
