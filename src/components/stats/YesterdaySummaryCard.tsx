@@ -9,6 +9,9 @@ import type { AiVerdict, Match, Pick, SharedPick } from '../../types'
 import { formatPlainDate, formatRate, shiftDate } from '../../utils/format'
 import LowSampleBadge from './LowSampleBadge'
 
+/** Bölümün üstündeki tek not; kategori satırlarındaki "az veri" rozetlerinin yerine */
+export const YESTERDAY_NOTE = 'Günlük sonuç özeti. Tek günün oranları kesin başarıyı göstermez.'
+
 const SOURCE_LABELS: Record<AiSource, string> = {
   chatgpt: 'ChatGPT',
   gemini: 'Gemini',
@@ -189,6 +192,9 @@ export default function YesterdaySummaryCard({
             </button>
           ))}
         </div>
+        <p className="mt-1.5 text-[11px] text-muted" data-testid="yesterday-note">
+          {YESTERDAY_NOTE}
+        </p>
       </div>
 
       {isEmpty ? (
@@ -252,10 +258,8 @@ export default function YesterdaySummaryCard({
                         <td className="py-1.5 pr-3 text-right">{t.won}</td>
                         <td className="py-1.5 pr-3 text-right">{t.lost}</td>
                         <td className="py-1.5 text-right">
-                          <span className="inline-flex flex-wrap items-center justify-end gap-1">
-                            <span className="font-semibold">{formatRate(t.rate)}</span>
-                            {t.decided > 0 && t.lowSample && <LowSampleBadge />}
-                          </span>
+                          {/* Bu bölümde "az veri" rozeti yok: tek günün satırları hep az örneklidir; bölüm notu bunu söyler. */}
+                          <span className="font-semibold">{formatRate(t.rate)}</span>
                         </td>
                       </tr>
                     ))}
