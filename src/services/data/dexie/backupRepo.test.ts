@@ -65,6 +65,7 @@ function fullBackup(): BackupFile {
         { id: teamListId('shots', PL, LIST_AT), type: 'shots', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [], rows: [{ team: 'Arsenal', played: 13, shots: 124, goals: 20 }] },
       ],
       teamListAliases: [{ id: aliasId(PL, 'Arsenal FC'), league: PL, csvTeam: 'Arsenal FC', tableTeam: 'Arsenal' }],
+      memberships: [{ username: 'ali', baslangicTarihi: '2026-10-01', sureGun: 60, yenilemeler: [{ tarih: '2026-10-28T09:00:00.000Z', oncekiBitis: '2026-10-31', yeniBitis: '2026-11-30' }] }],
       streakSteps: [{ id: streakStepId(MATCH, 'over25'), matchId: MATCH, categoryId: 'over25', seq: 1, addedAt: '2026-10-15T09:45:00.000Z', date: DAY, home: 'Aston Villa', away: 'Viking', time: '22:00', league: LEAGUE, publishedAt: '2026-10-15T10:00:00.000Z', lastOutcome: 'won' }],
     },
     new Date('2026-10-16T06:00:00.000Z'),
@@ -88,7 +89,7 @@ describe('yedek gidiş-dönüş (gerçek Dexie şeması, bellekte IndexedDB)', (
     const original = fullBackup()
     // Fikstür gerçekten her alanı dolduruyor: boş bir tablo gidiş-dönüşü sınamaz.
     for (const [key, value] of Object.entries(original)) if (Array.isArray(value)) expect(value.length, key).toBeGreaterThan(0)
-    expect(Object.keys(original).sort()).toEqual(['aiPrompts', 'aiShares', 'aiVerdicts', 'app', 'exportedAt', 'highlights', 'leagueTableSnapshots', 'leagueTables', 'marketConflictLimit', 'matchNotes', 'matches', 'picks', 'results', 'sharedPicks', 'storySelections', 'storyTexts', 'streakSteps', 'teamAliases', 'teamListAliases', 'teamLists', 'thresholds', 'uploads', 'version'])
+    expect(Object.keys(original).sort()).toEqual(['aiPrompts', 'aiShares', 'aiVerdicts', 'app', 'exportedAt', 'highlights', 'leagueTableSnapshots', 'leagueTables', 'marketConflictLimit', 'matchNotes', 'matches', 'memberships', 'picks', 'results', 'sharedPicks', 'storySelections', 'storyTexts', 'streakSteps', 'teamAliases', 'teamListAliases', 'teamLists', 'thresholds', 'uploads', 'version'])
 
     await backupRepo.importAll(original)
     const first = await backupRepo.exportAll()
@@ -127,7 +128,7 @@ describe('yedek gidiş-dönüş (gerçek Dexie şeması, bellekte IndexedDB)', (
   })
 
   it('isteğe bağlı alanları olmayan eski bir yedek de açılır; eksik tablolar boş gelir', async () => {
-    const { aiVerdicts: _a, aiPrompts: _p, storySelections: _s, sharedPicks: _sh, leagueTables: _l, teamAliases: _t, leagueTableSnapshots: _ls, highlights: _h, aiShares: _as, streakSteps: _st, matchNotes: _n, teamLists: _tl, teamListAliases: _ta, storyTexts: _tx, marketConflictLimit: _m, ...old } = fullBackup()
+    const { memberships: _ms, aiVerdicts: _a, aiPrompts: _p, storySelections: _s, sharedPicks: _sh, leagueTables: _l, teamAliases: _t, leagueTableSnapshots: _ls, highlights: _h, aiShares: _as, streakSteps: _st, matchNotes: _n, teamLists: _tl, teamListAliases: _ta, storyTexts: _tx, marketConflictLimit: _m, ...old } = fullBackup()
     // Ölçüm kayıt alanlarından önce dondurulmuş öneri
     const oldPicks = old.picks.map(({ sampleAtFreeze: _sa, rankAtFreeze: _r, appCommit: _c, statsUploadedAt: _u, ...pick }) => pick)
     // Oran geçmişinden ve takım golü bilgisinden önce yüklenmiş maç
@@ -234,8 +235,36 @@ describe('maç notu: maç ve yükleme silinince not da silinir', () => {
   })
 })
 
-describe('Dexie sürüm 12 ve 13 yükseltmesi', () => {
-  it.each([11, 12])('sürüm %i veritabanı açılınca eski kayıtlar aynen kalır, yeni tablolar boş gelir', async (from) => {
+describe('üyelik süresi takibi yedekte', () => {
+  it('kayıtlar dışa aktarılır, geri yüklenince birebir döner; anahtar alanı yoktur', async () => {
+    await backupRepo.importAll(fullBackup())
+    const exported = await backupRepo.exportAll()
+    expect(exported.memberships).toEqual(fullBackup().memberships)
+    expect(JSON.stringify(exported.memberships)).not.toMatch(/kek|idKey|password|sifre/i)
+  })
+
+  it('alanı olmayan eski yedek hatasız açılır ve bu tarayıcıdaki üyelik kayıtlarına dokunmaz', async () => {
+    const kept = { username: 'veli', baslangicTarihi: '2026-11-20', sureGun: 30, yenilemeler: [] }
+    await db.memberships.put(kept)
+    const { memberships: _m, ...old } = fullBackup()
+    await backupRepo.importAll(old as BackupFile)
+    expect(await db.memberships.toArray()).toEqual([kept])
+  })
+
+  it('alanı olan yedek kayıtları yedektekiyle değiştirir; bozuk kayıt alınmaz', async () => {
+    await db.memberships.put({ username: 'veli', baslangicTarihi: '2026-11-20', sureGun: 30, yenilemeler: [] })
+    const backup = fullBackup()
+    await backupRepo.importAll({ ...backup, memberships: [...backup.memberships!, { username: 'bozuk', baslangicTarihi: 'dün', sureGun: 30, yenilemeler: [] }] })
+    expect(await db.memberships.toArray()).toEqual(backup.memberships)
+  })
+
+  it('kayıt yoksa yedekte alan yazılmaz', async () => {
+    expect('memberships' in (await backupRepo.exportAll())).toBe(false)
+  })
+})
+
+describe('Dexie sürüm 12, 13 ve 14 yükseltmesi', () => {
+  it.each([11, 12, 13])('sürüm %i veritabanı açılınca eski kayıtlar aynen kalır, yeni tablolar boş gelir', async (from) => {
     db.close()
     await Dexie.delete('gollazim')
     // Sürüm 11 şeması (db.ts'teki ilk 11 sürümün birleşimi)
@@ -260,6 +289,7 @@ describe('Dexie sürüm 12 ve 13 yükseltmesi', () => {
       streakSteps: 'id, seq',
       leagueTableSnapshots: 'id, league, pastedAt',
       ...(from >= 12 && { matchNotes: 'matchId' }),
+      ...(from >= 13 && { teamLists: 'id, type, league, pastedAt', teamListAliases: 'id, league' }),
     })
     const backup = fullBackup()
     await old.open()
@@ -270,7 +300,7 @@ describe('Dexie sürüm 12 ve 13 yükseltmesi', () => {
     old.close()
 
     await db.open()
-    expect(db.verno).toBe(13)
+    expect(db.verno).toBe(14)
     expect(await db.matches.toArray()).toEqual(backup.matches)
     expect(await db.results.toArray()).toEqual(backup.results)
     expect(await db.picks.toArray()).toEqual(backup.picks)
@@ -278,7 +308,8 @@ describe('Dexie sürüm 12 ve 13 yükseltmesi', () => {
     expect(await db.matchNotes.count()).toBe(0)
     expect(await db.teamLists.count()).toBe(0)
     expect(await db.teamListAliases.count()).toBe(0)
+    expect(await db.memberships.count()).toBe(0)
     const exported = await backupRepo.exportAll()
-    for (const key of ['matchNotes', 'teamLists', 'teamListAliases']) expect(key in exported, key).toBe(false)
+    for (const key of ['matchNotes', 'teamLists', 'teamListAliases', 'memberships']) expect(key in exported, key).toBe(false)
   })
 })

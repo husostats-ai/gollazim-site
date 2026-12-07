@@ -7,7 +7,7 @@ import type { MemberAdminData } from './useMemberAdmin'
 
 // Şifrelerin bir kez gösterildiği kutu (tarayıcısız çizim). Değerler sentetiktir.
 
-const data: MemberAdminData = { members: [], publications: [], meta: { siteSalt: null, publishCounter: 0, texts: DEFAULT_MEMBER_TEXTS, keysChangedAt: null, lastKeyBackupAt: null } }
+const data: MemberAdminData = { members: [], publications: [], meta: { siteSalt: null, publishCounter: 0, texts: DEFAULT_MEMBER_TEXTS, keysChangedAt: null, lastKeyBackupAt: null }, memberships: new Map() }
 const noop = () => undefined
 const draw = (issued: Issued) => renderToStaticMarkup(createElement(IssuedBox, { issued, data, busy: false, onClose: noop, onDownloaded: noop, onRepublish: noop }))
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')

@@ -14,6 +14,8 @@ import { formatDay, formatPlainDate } from '../../utils/format'
 import { visibleRows } from '../../utils/visibleRows'
 import { downloadText, notifyMemberAdminChanged, publishSources, useMemberAdminData, type MemberAdminData } from './useMemberAdmin'
 import { NO_AUTOFILL } from '../../utils/noAutofill'
+import { DEFAULT_MEMBERSHIP_DAYS, membershipOf, SOON_DAYS } from '../../services/membership/membership'
+import MembershipCell from './MembershipCell'
 
 // Admin sayfasının "ÜYE SAYFASI" bölümü: üye yönetimi, yayın ve üye anahtar yedeği.
 // Düz şifreler yalnızca bu bileşenin belleğinde, üretildikleri ekran kapanana dek durur.
@@ -528,12 +530,13 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
           </p>
         ) : (
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-sm" data-testid="member-list">
+            <table className="w-full min-w-[760px] text-left text-sm" data-testid="member-list">
               <thead className="text-xs text-muted">
                 <tr className="border-b border-line">
                   <th className="py-2 pr-3 font-semibold">Kullanıcı adı</th>
                   <th className="py-2 pr-3 font-semibold">Durum</th>
                   <th className="py-2 pr-3 font-semibold">Oluşturma</th>
+                  <th className="py-2 pr-3 font-semibold">Süre</th>
                   <th className="py-2 font-semibold">İşlem</th>
                 </tr>
               </thead>
@@ -548,6 +551,7 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
                       {m.active && m.renewedAt && <span className="block text-[11px] text-muted">şifre yenilendi · {stamp(m.renewedAt)}</span>}
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap text-muted">{stamp(m.createdAt)}</td>
+                    <td className="py-2 pr-3 align-top">{m.active ? <MembershipCell membership={membershipOf(m, data.memberships)} today={today} disabled={busy} /> : <span className="text-muted">—</span>}</td>
                     <td className="py-2">
                       {m.active && (
                         <span className="flex flex-wrap gap-1.5">
@@ -569,7 +573,8 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
             </table>
           </div>
         )}
-        <p className="mt-2 text-xs text-muted">Çıkarılan üye yeniden etkinleştirilmez; gerekirse başka bir kullanıcı adıyla yeni hesap açılır. Çıkarılan üye, çıkarılmadan önce gördüğü içeriği saklamış olabilir.</p>
+        <p className="mt-2 text-xs text-muted" data-testid="membership-note">Süre yalnızca takip içindir: süresi geçen üyenin erişimi sitede kendiliğinden kesilmez. Kaydı olmayan üyenin süresi, oluşturulduğu günden {DEFAULT_MEMBERSHIP_DAYS} gün sayılır; “Düzenle” ile başlangıç ve süre değiştirilebilir. Kırmızı: süresi geçti · turuncu: bugün ya da {SOON_DAYS} gün içinde doluyor.</p>
+        <p className="mt-1 text-xs text-muted">Çıkarılan üye yeniden etkinleştirilmez; gerekirse başka bir kullanıcı adıyla yeni hesap açılır. Çıkarılan üye, çıkarılmadan önce gördüğü içeriği saklamış olabilir.</p>
       </Card>
 
       <Card title="ÜYE SAYFASI: ÜYE ANAHTAR YEDEĞİ" testId="member-admin-keybackup">

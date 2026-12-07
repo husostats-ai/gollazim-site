@@ -17,9 +17,9 @@ import { homedir, tmpdir } from 'node:os'
 import { extname, join, normalize, resolve } from 'node:path'
 
 /** Denenen geçiş: eski sürümün Dexie sürümü ve tablo sayısı, yeni sürümde eklenen tablo (geçiş değişince güncellenir) */
-const OLD_VERSION = 12
-const OLD_TABLE_COUNT = 19
-const NEW_TABLES = ['teamLists', 'teamListAliases']
+const OLD_VERSION = 13
+const OLD_TABLE_COUNT = 21
+const NEW_TABLES = ['memberships']
 const oldDist = resolve(process.env.ESKI_DIST ?? '')
 const newDist = resolve(process.env.YENI_DIST ?? 'dist')
 const backupFile = resolve(process.env.UYE_BACKUP ?? '')

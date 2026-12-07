@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { ensurePersistence, restoreBackup, saveBackup, SAVE_OUTCOME_TEXT } from '../services/data/backupFile'
 import { PERSISTENCE_LABELS, PERSISTENCE_NOTE, type PersistenceStatus } from '../services/data/backupFlow'
 import { useApp } from '../state/AppContext'
+import { notifyMemberAdminChanged } from './member/useMemberAdmin'
 
 type Status = { kind: 'ok' | 'info' | 'error'; text: string } | null
 
@@ -49,6 +50,8 @@ export default function BackupPanel() {
       const outcome = await restoreBackup(file)
       if (outcome.kind === 'cancelled') return { kind: 'info', text: outcome.reason }
       await refresh()
+      // Yedekteki üyelik süreleri ÜYELER ekranına ve üstteki özet şeride de yansısın.
+      notifyMemberAdminChanged()
       const safety = outcome.safety === 'skipped' ? '' : ' Önceki verinin güvenlik yedeği kaydedildi.'
       return { kind: 'ok', text: `Yedek yüklendi: ${outcome.backup.matches.length} maç, ${outcome.backup.results.length} skor.${safety}` }
     })

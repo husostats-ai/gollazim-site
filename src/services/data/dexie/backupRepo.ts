@@ -12,10 +12,11 @@ import { normalizeAiShares } from '../../ai/memberShare'
 import { normalizeStreakSteps } from '../../streak/streak'
 import { normalizeMatchNotes } from '../../notes/matchNote'
 import { normalizeTeamLists } from '../../teamLists/normalize'
+import { normalizeMemberships } from '../../membership/membership'
 
 export const backupRepo: BackupRepo = {
   async exportAll() {
-    const [uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases] =
+    const [uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships] =
       await Promise.all([
       db.uploads.toArray(),
       db.matches.toArray(),
@@ -37,12 +38,13 @@ export const backupRepo: BackupRepo = {
       db.matchNotes.toArray(),
       db.teamLists.toArray(),
       db.teamListAliases.toArray(),
+      db.memberships.toArray(),
     ])
-    return assembleBackup({ uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases }, new Date())
+    return assembleBackup({ uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships }, new Date())
   },
 
   async importAll(backup) {
-    const tables = [db.uploads, db.matches, db.results, db.picks, db.settings, db.aiVerdicts, db.aiPrompts, db.storySelections, db.sharedPicks, db.leagueTables, db.teamAliases, db.highlights, db.aiShares, db.streakSteps, db.leagueTableSnapshots, db.matchNotes, db.teamLists, db.teamListAliases]
+    const tables = [db.uploads, db.matches, db.results, db.picks, db.settings, db.aiVerdicts, db.aiPrompts, db.storySelections, db.sharedPicks, db.leagueTables, db.teamAliases, db.highlights, db.aiShares, db.streakSteps, db.leagueTableSnapshots, db.matchNotes, db.teamLists, db.teamListAliases, db.memberships]
     await db.transaction('rw', tables, async () => {
       // Son yedek zamanı bu tarayıcıya aittir: yedekten gelmez, içe aktarma da onu silmez.
       const lastBackup = await db.settings.get(LAST_BACKUP_KEY)
@@ -97,6 +99,12 @@ export const backupRepo: BackupRepo = {
       // Listesi olmayan eski yedekte liste gelmez; takma adlar lig tablosununkilerle aynı biçimde okunur.
       await db.teamLists.bulkPut(normalizeTeamLists(backup.teamLists))
       await db.teamListAliases.bulkPut(normalizeAliases(backup.teamListAliases))
+      // Üyelik süreleri: alanı olmayan (eski) yedek bu tarayıcıdaki kayıtlara dokunmaz; alan varsa
+      // kayıtlar yedektekiyle değiştirilir. Kaydı olmayan üye, oluşturulduğu günden 30 gün sayılır.
+      if (backup.memberships !== undefined) {
+        await db.memberships.clear()
+        await db.memberships.bulkPut(normalizeMemberships(backup.memberships))
+      }
     })
   },
 }

@@ -22,6 +22,7 @@ import type {
 } from '../../types'
 import type { MemberMeta, MemberRecord, MemberSnapshot, PublicationRecord } from '../memberAdmin/types'
 import type { TeamList } from '../teamLists/types'
+import type { Membership } from '../membership/membership'
 
 // Uygulamanın geri kalanı sadece bu arayüzleri bilir. Supabase'e geçiş:
 // bu arayüzleri uygulayan yeni dosyalar yazıp index.ts'te değiştirmek.
@@ -193,4 +194,11 @@ export interface MemberAdminRepo {
   addPublication(record: PublicationRecord): Promise<void>
   /** Üye anahtar yedeğinden: üye kayıtlarının tamamını yedektekiyle değiştirir */
   restore(snapshot: MemberSnapshot, restoredAt: string): Promise<void>
+}
+
+/** Üyelik süresi takibi (yalnızca admin). Normal yedeğe girer; üye anahtarlarından ayrıdır. */
+export interface MembershipsRepo {
+  listAll(): Promise<Membership[]>
+  /** Aynı kullanıcı adı varsa üzerine yazar */
+  put(record: Membership): Promise<void>
 }

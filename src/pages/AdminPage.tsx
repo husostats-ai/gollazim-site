@@ -14,6 +14,7 @@ import MatchEditPanel from '../components/MatchEditPanel'
 import MemberAdminSection from '../components/member/MemberAdminSection'
 import MemberKeyReminder from '../components/member/MemberKeyReminder'
 import MemberTextsPanel from '../components/member/MemberTextsPanel'
+import MembershipStrip from '../components/member/MembershipStrip'
 import { useMemberAdminData, useSiteVersionStatus } from '../components/member/useMemberAdmin'
 import PageTitle from '../components/PageTitle'
 import RawComparePanel from '../components/RawComparePanel'
@@ -89,6 +90,7 @@ export default function AdminPage() {
   return (
     <>
       <PageTitle title="ADMİN" />
+      {memberData && <MembershipStrip data={memberData} onOpen={() => openCard('uyeler', 'member-admin-members')} />}
       <AdminTabBar active={active} badges={badges} onSelect={select} />
       <BackupReminder status={daily} />
       <AdminBehindMain />

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import { aiRepo, aiSharesRepo, highlightsRepo, leagueRepo, matchesRepo, matchNotesRepo, memberAdminRepo, picksRepo, resultsRepo, settingsRepo, sharedRepo, streakRepo } from '../../services/data'
+import { aiRepo, aiSharesRepo, highlightsRepo, leagueRepo, matchesRepo, matchNotesRepo, memberAdminRepo, membershipsRepo, picksRepo, resultsRepo, settingsRepo, sharedRepo, streakRepo } from '../../services/data'
 import type { PublishSources } from '../../services/memberAdmin/publish'
 import { aiShareId, recordAiShares } from '../../services/ai/memberShare'
 import { MEMBER_SITE_VERSION_URL } from '../../config/member'
 import { MEMBER_PAYLOAD_VERSION } from '../../services/member/payload'
 import { fetchSiteVersion, siteVersionStatus, type SiteVersionStatus } from '../../services/memberAdmin/siteVersion'
 import type { MemberMeta, MemberRecord, PublicationRecord } from '../../services/memberAdmin/types'
+import type { Membership } from '../../services/membership/membership'
 
 export interface MemberAdminData {
   members: MemberRecord[]
   meta: MemberMeta
   publications: PublicationRecord[]
+  /** Üyelik süresi kayıtları (kullanıcı adına göre); kaydı olmayan üye varsayılanla gösterilir */
+  memberships: Map<string, Membership>
 }
 
 // Üye kayıtları değişince (ekleme, çıkarma, yayın, yedek) bu veriyi okuyan tüm paneller yenilenir.
@@ -21,8 +24,8 @@ export const notifyMemberAdminChanged = (): void => listeners.forEach((listener)
 export function useMemberAdminData(): MemberAdminData | null {
   const [data, setData] = useState<MemberAdminData | null>(null)
   const load = useCallback(async () => {
-    const [members, meta, publications] = await Promise.all([memberAdminRepo.listMembers(), memberAdminRepo.getMeta(), memberAdminRepo.listPublications()])
-    setData({ members, meta, publications })
+    const [members, meta, publications, memberships] = await Promise.all([memberAdminRepo.listMembers(), memberAdminRepo.getMeta(), memberAdminRepo.listPublications(), membershipsRepo.listAll()])
+    setData({ members, meta, publications, memberships: new Map(memberships.map((m) => [m.username, m])) })
   }, [])
   useEffect(() => {
     void load()

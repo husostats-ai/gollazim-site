@@ -4,6 +4,7 @@ import type { StoryTexts } from './config/storyTexts'
 import type { ReliabilityLevel } from './services/analysis/types'
 import type { FrozenTeamListsFields, TeamList } from './services/teamLists/types'
 import type { TeamGoalInfo } from './services/teamGoal/info'
+import type { Membership } from './services/membership/membership'
 
 export type StatValue = number | string | null
 
@@ -483,4 +484,6 @@ export interface BackupFile {
   /** Elle yapıştırılan takım listeleri (geçmiş dahil) ve onların takma adları; yalnızca admin, eski yedeklerde ve hiç liste yokken bulunmaz */
   teamLists?: TeamList[]
   teamListAliases?: TeamAlias[]
+  /** Üyelik süresi takibi (yalnızca kullanıcı adı ve tarihler); eski yedeklerde ve hiç kayıt yokken bulunmaz */
+  memberships?: Membership[]
 }

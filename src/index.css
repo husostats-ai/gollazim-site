@@ -45,6 +45,8 @@
   --color-info-soft: #103c5a;
   --color-info-line: #1f6c95;
   --color-warn: #fcd34d;
+  /* Üyelik süresi: bugün ya da 3 gün içinde dolan (turuncu; brand düğmelerinden açık) */
+  --color-due: #fb923c;
   --color-info: #7dd3fc;
   --color-loss-text: #fca5a5;
   --color-line: #0e3250;

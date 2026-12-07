@@ -745,8 +745,9 @@ describe('normal yedek üye kayıtlarından bağımsızdır', () => {
   it('normal yedeğin dışa ve içe aktarımı üye tablolarına hiç dokunmaz (kaynak denetimi)', () => {
     // Gerçek IndexedDB ile aynı denetim uçtan uca denemede yapılır (scripts/uye-admin-e2e.mjs).
     const backupRepo = readFileSync('src/services/data/dexie/backupRepo.ts', 'utf8')
-    expect(backupRepo).not.toMatch(/db\.(members|memberMeta|publications)|memberAdmin/)
-    for (const file of ['uploadsRepo', 'matchesRepo', 'settingsRepo']) expect(readFileSync(`src/services/data/dexie/${file}.ts`, 'utf8')).not.toMatch(/db\.(members|memberMeta|publications)/)
+    // Üyelik süresi tablosu (db.memberships: yalnızca kullanıcı adı ve tarihler) yedeğe bilerek girer; üye tabloları girmez.
+    expect(backupRepo).not.toMatch(/db\.(members|memberMeta|publications)\b|memberAdmin/)
+    for (const file of ['uploadsRepo', 'matchesRepo', 'settingsRepo', 'membershipsRepo']) expect(readFileSync(`src/services/data/dexie/${file}.ts`, 'utf8')).not.toMatch(/db\.(members|memberMeta|publications)\b/)
     const db = readFileSync('src/services/data/dexie/db.ts', 'utf8')
     expect(db).toContain("db.version(7).stores({\n  members: 'username',\n  memberMeta: 'key',\n  publications: 'n',\n})")
   })

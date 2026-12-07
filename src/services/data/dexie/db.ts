@@ -4,6 +4,7 @@ import type { AiPromptBatch, AiShare, AiVerdict, Highlight, LeagueTable, LeagueT
 import { assessReliability } from '../../analysis/reliability'
 import { seedSnapshots } from '../../league/history'
 import type { MemberRecord, PublicationRecord } from '../../memberAdmin/types'
+import type { Membership } from '../../membership/membership'
 import type { TeamList } from '../../teamLists/types'
 
 export interface SettingRow {
@@ -33,6 +34,7 @@ export const db = new Dexie('gollazim') as Dexie & {
   matchNotes: EntityTable<MatchNote, 'matchId'>
   teamLists: EntityTable<TeamList, 'id'>
   teamListAliases: EntityTable<TeamAlias, 'id'>
+  memberships: EntityTable<Membership, 'username'>
 }
 
 db.version(1).stores({
@@ -126,4 +128,11 @@ db.version(12).stores({
 db.version(13).stores({
   teamLists: 'id, type, league, pastedAt',
   teamListAliases: 'id, league',
+})
+
+// v14: üyelik süresi takibi (kullanıcı adı, başlangıç, süre, yenileme geçmişi). Yalnızca admin;
+// anahtar içermez ve normal yedeğe girer. Mevcut tablolara dokunmaz; tablo boş başlar (kaydı
+// olmayan üye, oluşturulduğu günden 30 gün sayılır).
+db.version(14).stores({
+  memberships: 'username',
 })
