@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { MEMBER_VERSION_FILE, memberBuildDigest } from './scripts/lib/uye-derleme-ozeti.mjs'
 
 // AYRI ÜYE SİTESİNİN derlemesi: https://husostats-ai.github.io/gollazim-uye/
 // Giriş uye.html -> src/member/main.tsx; çıktıda yalnızca üye uygulaması bulunur.
@@ -34,8 +36,18 @@ const memberSite = (commit: string): Plugin => ({
     if (!page) this.error('uye.html çıktıda bulunamadı')
     page.fileName = 'index.html'
     for (const name of STATIC_FILES) this.emitFile({ type: 'asset', fileName: name, source: readFileSync(`public/${name}`) })
-    // Sürüm bilgisi: Admin'in "Yayınla" ekranı üye sitesinin güncel olup olmadığını buradan okur.
-    this.emitFile({ type: 'asset', fileName: 'surum.json', source: `${JSON.stringify({ commit, payloadVersion: MEMBER_SITE_PAYLOAD_VERSION })}\n` })
+  },
+  // Sürüm bilgisi: Admin'in "Yayınla" ekranı üye sitesinin güncel olup olmadığını buradan okur.
+  // buildDigest, diske yazılmış son çıktının özetidir (scripts/lib/uye-derleme-ozeti.mjs); admin
+  // derlemesine gömülen üye derleme özetiyle karşılaştırılır. Bellekte (write: false) yapılan
+  // derlemede bu adım çalışmaz; surum.json zaten özete girmez.
+  writeBundle(options) {
+    const dir = options.dir!
+    const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => ({ path: relative(dir, join(entry.parentPath, entry.name)).split('\\').join('/'), content: readFileSync(join(entry.parentPath, entry.name)) }))
+    const buildDigest = memberBuildDigest(files)
+    writeFileSync(join(dir, MEMBER_VERSION_FILE), `${JSON.stringify({ commit, payloadVersion: MEMBER_SITE_PAYLOAD_VERSION, buildDigest })}\n`)
   },
 })
 

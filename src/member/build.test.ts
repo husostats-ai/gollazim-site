@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { memberBuildDigest } from '../../scripts/lib/uye-derleme-ozeti.mjs'
 import { MEMBER_MARKET_LABEL, MEMBER_MARKET_NOTE } from '../services/member/labels'
 
 // AYRI ÜYE SİTESİNİN derleme çıktısı denetimi (scripts/lib/uye-cikti-denetim.mjs).
@@ -15,11 +16,15 @@ interface Check {
   totalBytes: number
   commit: string | null
   payloadVersion: number | null
+  buildDigest: string | null
 }
 let checkMemberBuild: (dir: string) => Check
 let allowedPhrases: string[]
 const work = mkdtempSync(join(tmpdir(), 'gollazim-uye-cikti-'))
 const PAGE = `<!doctype html><html lang="tr"><head><meta name="robots" content="noindex, nofollow, noarchive" /><link rel="icon" type="image/png" href="./favicon.png" /><title>GOLLAZIM</title><script type="module" crossorigin src="/gollazim-uye/assets/uye-AbCd1234.js"></script><link rel="stylesheet" crossorigin href="/gollazim-uye/assets/uye-AbCd1234.css"></head><body><div id="root"></div></body></html>`
+
+/** surum.json yerine konursa: çıktının gerçek derleme özetiyle geçerli sürüm bilgisi yazılır */
+const autoVersion = (commit = 'abc1234') => `@@otomatik-surum:${commit}`
 
 /** Geçerli, küçük bir üye sitesi çıktısı kurar; changes ile dosya eklenir, değiştirilir ya da (null) silinir */
 function site(changes: Record<string, string | null> = {}): string {
@@ -29,7 +34,7 @@ function site(changes: Record<string, string | null> = {}): string {
     'favicon.png': 'png',
     'logo-256.png': 'png',
     'robots.txt': 'User-agent: *\nDisallow: /\n',
-    'surum.json': '{"commit":"abc1234","payloadVersion":2}\n',
+    'surum.json': autoVersion(),
     'assets/uye-AbCd1234.js': 'console.log("üye")',
     'assets/uye-AbCd1234.css': 'body{color:#fff}',
     'assets/inter-latin-wght-normal-Dx4kXJAl.woff2': 'font',
@@ -37,6 +42,11 @@ function site(changes: Record<string, string | null> = {}): string {
     ...changes,
   }
   mkdirSync(join(dir, 'assets'), { recursive: true })
+  const auto = files['surum.json']?.startsWith('@@otomatik-surum:') ? files['surum.json'].slice('@@otomatik-surum:'.length) : null
+  if (auto !== null) {
+    const others = Object.entries(files).flatMap(([path, content]) => (content === null || path === 'surum.json' ? [] : [{ path, content }]))
+    files['surum.json'] = `${JSON.stringify({ commit: auto, payloadVersion: 2, buildDigest: memberBuildDigest(others) })}\n`
+  }
   for (const [path, content] of Object.entries(files)) {
     if (content === null) continue
     mkdirSync(join(dir, path, '..'), { recursive: true })
@@ -65,6 +75,7 @@ describe('üye sitesi çıktı denetimi', () => {
     expect(result.ok).toBe(true)
     expect(result.files.map((f) => f.path)).toEqual(['assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2', 'assets/inter-latin-wght-normal-Dx4kXJAl.woff2', 'assets/uye-AbCd1234.css', 'assets/uye-AbCd1234.js', 'favicon.png', 'index.html', 'logo-256.png', 'robots.txt', 'surum.json'])
     expect(result).toMatchObject({ commit: 'abc1234', payloadVersion: 2 })
+    expect(result.buildDigest).toMatch(/^[0-9a-f]{64}$/)
     expect(result.files.every((f) => /^[0-9a-f]{64}$/.test(f.sha256))).toBe(true)
   })
 
@@ -167,7 +178,29 @@ describe('üye sitesi çıktı denetimi', () => {
     expect(problems({ 'surum.json': 'bozuk' })).toContain('surum.json geçersiz')
     expect(problems({ 'surum.json': '{"commit":"abc1234"}' })).toContain('surum.json geçersiz')
     expect(problems({ 'surum.json': '{"commit":"abc1234","payloadVersion":2,"ek":1}' })).toContain('surum.json geçersiz')
-    expect(checkMemberBuild(site({ 'surum.json': '{"commit":"bilinmiyor","payloadVersion":2}' })).ok).toBe(true)
+    expect(checkMemberBuild(site({ 'surum.json': autoVersion('bilinmiyor') })).ok).toBe(true)
+  })
+
+  it('surum.json derleme özetini taşır ve özet çıktıdaki dosyalarla tutar', () => {
+    // Özetsiz (eski biçim) ya da bozuk özet kabul edilmez.
+    expect(problems({ 'surum.json': '{"commit":"abc1234","payloadVersion":2}' })).toContain('surum.json geçersiz (alanlar)')
+    expect(problems({ 'surum.json': `{"commit":"abc1234","payloadVersion":2,"buildDigest":"${'g'.repeat(64)}"}` })).toContain('surum.json geçersiz (derleme özeti)')
+    // Biçimi doğru ama başka bir derlemenin özeti: reddedilir.
+    expect(problems({ 'surum.json': `{"commit":"abc1234","payloadVersion":2,"buildDigest":"${'0'.repeat(64)}"}` })).toContain('derleme özeti dosyalarla tutmuyor')
+    // Bir dosyanın içeriği değişince özet de değişir; surum.json özete girmez.
+    const a = checkMemberBuild(site()).buildDigest
+    expect(checkMemberBuild(site({ 'assets/uye-AbCd1234.css': 'body{color:#000}' })).buildDigest).not.toBe(a)
+    expect(checkMemberBuild(site({ 'surum.json': autoVersion('0000000') })).buildDigest).toBe(a)
+  })
+
+  it('derleme özeti: yol sırasından bağımsız, yol ve içerik değişince değişir, surum.json hariç', () => {
+    const files = [{ path: 'index.html', content: 'a' }, { path: 'assets/x.js', content: Buffer.from('b') }]
+    const digest = memberBuildDigest(files)
+    expect(digest).toMatch(/^[0-9a-f]{64}$/)
+    expect(memberBuildDigest([...files].reverse())).toBe(digest)
+    expect(memberBuildDigest([...files, { path: 'surum.json', content: '{}' }])).toBe(digest)
+    expect(memberBuildDigest([files[0], { path: 'assets/y.js', content: 'b' }])).not.toBe(digest)
+    expect(memberBuildDigest([files[0], { path: 'assets/x.js', content: 'c' }])).not.toBe(digest)
   })
 
   it('çıktı klasörü yoksa açık hata', () => {

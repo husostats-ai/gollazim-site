@@ -37,6 +37,37 @@ describe('üye sitesi sürüm karşılaştırması', () => {
     expect(siteVersionStatus({ commit: '0000000', payloadVersion: 15 }, { commit: 'abc1234', payloadVersion: MEMBER_PAYLOAD_VERSION }).level).toBe('older')
   })
 
+  describe('üye derleme özeti (buildDigest) ile karşılaştırma', () => {
+    const A = 'a'.repeat(64)
+    const B = 'b'.repeat(64)
+    const adminD = { commit: 'abc1234', payloadVersion: 2, buildDigest: A }
+
+    it('özet aynı, commit farklı: uyarı ÇIKMAZ (admin değişikliği üye derlemesini etkilemedi)', () => {
+      expect(siteVersionStatus({ commit: '0000000', payloadVersion: 2, buildDigest: A }, adminD)).toEqual({ level: 'ok', text: 'Üye sitesi güncel (üye derlemesi aynı; üye sitesi: 0000000, bu sürüm: abc1234).' })
+      expect(siteVersionStatus({ commit: 'abc1234', payloadVersion: 2, buildDigest: A }, adminD)).toEqual({ level: 'ok', text: 'Üye sitesi güncel (abc1234).' })
+    })
+
+    it('özet farklı: mevcut uyarı çıkar (commit aynı olsa bile)', () => {
+      for (const commit of ['0000000', 'abc1234']) expect(siteVersionStatus({ commit, payloadVersion: 2, buildDigest: B }, adminD)).toEqual({ level: 'older', text: `Üye sitesi eski sürümde olabilir (üye sitesi: ${commit}, bu sürüm: abc1234).` })
+    })
+
+    it('özet bir tarafta yoksa commit karşılaştırmasına düşer (özetsiz eski üye sitesi, geliştirmedeki admin)', () => {
+      expect(siteVersionStatus({ commit: '0000000', payloadVersion: 2 }, adminD).level).toBe('older')
+      expect(siteVersionStatus({ commit: 'abc1234', payloadVersion: 2 }, adminD).level).toBe('ok')
+      expect(siteVersionStatus({ commit: '0000000', payloadVersion: 2, buildDigest: A }, { ...adminD, buildDigest: 'bilinmiyor' }).level).toBe('older')
+      expect(siteVersionStatus({ commit: 'abc1234', payloadVersion: 2, buildDigest: A }, { ...adminD, buildDigest: 'bilinmiyor' }).level).toBe('ok')
+    })
+
+    it('özet aynı olsa da paket sürümü geride kalan üye sitesi paketi açamaz', () => {
+      expect(siteVersionStatus({ commit: '0000000', payloadVersion: 1, buildDigest: A }, adminD).level).toBe('incompatible')
+    })
+
+    it('özet alanı isteğe bağlı ama varsa katı doğrulanır', () => {
+      expect(parseSiteVersion({ commit: 'abc1234', payloadVersion: 15, buildDigest: A })).toEqual({ commit: 'abc1234', payloadVersion: 15, buildDigest: A })
+      for (const buildDigest of ['', 'bilinmiyor', 'A'.repeat(64), 'a'.repeat(63), 42, null]) expect(parseSiteVersion({ commit: 'abc1234', payloadVersion: 15, buildDigest })).toBeNull()
+    })
+  })
+
   it('okunamayan sürüm: bilinmiyor', () => {
     expect(siteVersionStatus(null, admin).level).toBe('unknown')
   })

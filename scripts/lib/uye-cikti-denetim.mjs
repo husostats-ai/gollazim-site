@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { memberBuildDigest } from './uye-derleme-ozeti.mjs'
 
 export const MEMBER_SITE_BASE = '/gollazim-uye/'
 
@@ -112,16 +113,21 @@ export function checkMemberBuild(dir) {
   // 4) Sürüm bilgisi
   let commit = null
   let payloadVersion = null
+  let buildDigest = null
   try {
     const version = JSON.parse(files.find((f) => f.path === 'surum.json').content.toString('utf8'))
-    if (Object.keys(version).sort().join() !== 'commit,payloadVersion') throw new Error('alanlar')
+    if (Object.keys(version).sort().join() !== 'buildDigest,commit,payloadVersion') throw new Error('alanlar')
     if (typeof version.commit !== 'string' || !/^([0-9a-f]{7}|bilinmiyor)$/.test(version.commit)) throw new Error('commit')
     if (!Number.isInteger(version.payloadVersion) || version.payloadVersion < 1) throw new Error('paket sürümü')
+    if (typeof version.buildDigest !== 'string' || !/^[0-9a-f]{64}$/.test(version.buildDigest)) throw new Error('derleme özeti')
+    // Özet, çıktıdaki gerçek dosyalarla tutmalı (Admin bu özeti kendi üye derlemesininkiyle karşılaştırır).
+    if (version.buildDigest !== memberBuildDigest(files)) throw new Error('derleme özeti dosyalarla tutmuyor')
     commit = version.commit
     payloadVersion = version.payloadVersion
+    buildDigest = version.buildDigest
   } catch (error) {
     problems.push(`surum.json geçersiz (${error.message})`)
   }
 
-  return { ok: problems.length === 0, problems, files: files.map(({ path, bytes, sha256: hash }) => ({ path, bytes, sha256: hash })), totalBytes: files.reduce((sum, f) => sum + f.bytes, 0), commit, payloadVersion }
+  return { ok: problems.length === 0, problems, files: files.map(({ path, bytes, sha256: hash }) => ({ path, bytes, sha256: hash })), totalBytes: files.reduce((sum, f) => sum + f.bytes, 0), commit, payloadVersion, buildDigest }
 }

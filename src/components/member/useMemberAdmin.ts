@@ -45,7 +45,7 @@ export function useSiteVersionStatus(): SiteVersionStatus | null {
   useEffect(() => {
     let cancelled = false
     void fetchSiteVersion(MEMBER_SITE_VERSION_URL, (url, init) => fetch(url, init), Date.now()).then((site) => {
-      if (!cancelled) setStatus(siteVersionStatus(site, { commit: __APP_COMMIT__, payloadVersion: MEMBER_PAYLOAD_VERSION }))
+      if (!cancelled) setStatus(siteVersionStatus(site, { commit: __APP_COMMIT__, payloadVersion: MEMBER_PAYLOAD_VERSION, buildDigest: __MEMBER_BUILD_DIGEST__ }))
     })
     return () => {
       cancelled = true
