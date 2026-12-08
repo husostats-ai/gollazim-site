@@ -104,13 +104,15 @@ describe('Bugünün ligleri: listelenen maçlar', () => {
 })
 
 describe('Bugünün ligleri: Telegram metni', () => {
-  it('başlık, lig başına 3 satır, sonda not; tavsiye dili yok', () => {
+  it('başlık, ana bölümde lig başına 3 satır, diğer bölümde kaydı yoksa "kayıt yok", sonda not; tavsiye dili yok', () => {
     const d = history('England · Premier League', [...of(21, 'won'), ...of(13, 'lost')])
     const rows = buildTodayLeagues([todayMatch('England · Premier League'), todayMatch('Turkey · Süper Lig')], d.picks, d.matches)
     const text = todayLeaguesText(rows)
     expect(text).toBe(
       [
         '📊 BUGÜNÜN LİGLERİ · geçmiş listeleme sonuçları',
+        '',
+        'ANA KATEGORİLER',
         '',
         '⚽ England · Premier League',
         'İY 0.5 ÜST: henüz kayıt yok',
@@ -121,6 +123,14 @@ describe('Bugünün ligleri: Telegram metni', () => {
         'İY 0.5 ÜST: henüz kayıt yok',
         '2.5 ÜST: henüz kayıt yok',
         'KG VAR: henüz kayıt yok',
+        '',
+        'DİĞER KATEGORİLER',
+        '',
+        '⚽ England · Premier League',
+        'kayıt yok',
+        '',
+        '⚽ Turkey · Süper Lig',
+        'kayıt yok',
         '',
         'Bu oranlar bizim geçmiş listelerimizde gerçekleşme sıklığıdır; olasılık ya da tavsiye değildir. 18+',
       ].join('\n'),
@@ -151,7 +161,7 @@ describe('Bugünün ligleri kartı', () => {
     expect(text).toContain('BUGÜNÜN LİGLERİ')
     expect(text).toContain('Lig İY 0.5 ÜST 2.5 ÜST KG VAR')
     expect(text).toContain("England · Premier League bugün 1 maç henüz kayıt yok 34'te 21 tuttu · %61,8 henüz kayıt yok")
-    expect(text).toContain('listesindeki maçların ligleri · İY 0.5 ÜST, 2.5 ÜST, KG VAR · bütün zamanların')
+    expect(text).toContain('listesindeki maçların ligleri · ana kategoriler (İY 0.5 ÜST, 2.5 ÜST, KG VAR) ve diğer kategoriler')
     expect(text).toContain('Telegram metnini kopyala')
     expect(text).not.toMatch(/az veri|çok veri/i)
   })
@@ -160,5 +170,86 @@ describe('Bugünün ligleri kartı', () => {
     const markup = render([])
     expect(markup).toContain('Bugün için listelenen maç yok.')
     expect(markup).not.toContain('Telegram metnini kopyala')
+  })
+})
+
+describe('Bugünün ligleri: diğer kategoriler', () => {
+  const league = 'Germany · Bundesliga'
+  const parts = [
+    history(league, [...of(8, 'won'), ...of(4, 'lost')], 'corners85'),
+    history(league, [...of(3, 'won'), ...of(3, 'lost')], 'corners95'),
+    history(league, ['won', 'lost', 'lost'], 'corners105'),
+    history(league, of(2, 'won'), 'cards35'),
+    history(league, ['won', 'lost'], 'homeWin15'),
+    history(league, ['lost'], 'awayWin25'),
+    history(league, ['won', 'won', 'lost', 'lost'], 'over35'),
+    history(league, ['pending', 'void'], 'over45'), // sonuçlanmış kayıt yok → satır yazılmaz
+    history(league, ['won'], 'sh05'),
+    history(league, ['won', 'lost', 'won'], 'over25btts'),
+    history('Spain · La Liga', of(5, 'won'), 'cards45'), // bugün listede olmayan lig
+  ]
+  const picks = parts.flatMap((d) => d.picks)
+  const matches = parts.flatMap((d) => d.matches)
+  const [row] = buildTodayLeagues([todayMatch(league)], picks, matches)
+
+  it('her baraj / alt tür ayrı satır; tek yüzdede birleştirilmez', () => {
+    const byId = Object.fromEntries(row.others.map((l) => [l.id, l]))
+    expect(byId.corners85.cell).toEqual({ decided: 12, won: 8, rate: (8 / 12) * 100 })
+    expect(byId.corners95.cell).toEqual({ decided: 6, won: 3, rate: 50 })
+    expect(byId.corners105.cell).toEqual({ decided: 3, won: 1, rate: (1 / 3) * 100 })
+    expect(byId.homeWin15.label).toBe('TARAF & GOL · EV & 1.5 ÜST')
+    expect(byId.awayWin25.label).toBe('TARAF & GOL · DEP & 2.5 ÜST')
+    expect(row.others.filter((l) => l.label.startsWith('KORNER'))).toHaveLength(3)
+  })
+
+  it('kaydı olmayan (ya da yalnız sonuçsuz kaydı olan) satır yazılmaz; sıra sabit liste sırası', () => {
+    expect(row.others.map((l) => `${l.label}: ${cellText(l.cell)}`)).toEqual([
+      "2Y 0.5 ÜST: 1'de 1 tuttu · %100",
+      "KART · 3.5 ÜST: 2'de 2 tuttu · %100",
+      "KORNER · 8.5 ÜST: 12'de 8 tuttu · %66,7",
+      "KORNER · 9.5 ÜST: 6'da 3 tuttu · %50",
+      "KORNER · 10.5 ÜST: 3'te 1 tuttu · %33,3",
+      "BOL GOL · 3.5 ÜST: 4'te 2 tuttu · %50",
+      "TARAF & GOL · EV & 1.5 ÜST: 2'de 1 tuttu · %50",
+      "TARAF & GOL · DEP & 2.5 ÜST: 1'de 0 tuttu · %0",
+      "2.5 ÜST & KG VAR: 3'te 2 tuttu · %66,7",
+    ])
+    expect(row.others.some((l) => l.id === 'over45' || l.id === 'cards45' || l.id === 'ht15')).toBe(false)
+  })
+
+  it('ana bölüm diğer kategori kayıtlarından etkilenmez', () => {
+    for (const cell of Object.values(row.cells)) expect(cell.decided).toBe(0)
+  })
+
+  it('N = 0: diğer kategorilerde hiç kaydı olmayan lig "kayıt yok"', () => {
+    const [empty] = buildTodayLeagues([todayMatch('Japan · J1 League')], picks, matches)
+    expect(empty.others).toEqual([])
+    expect(todayLeaguesText([empty])).toContain('DİĞER KATEGORİLER\n\n⚽ Japan · J1 League\nkayıt yok\n\n')
+  })
+
+  it('Telegram metni iki bölümlü: her lig kendi bölümünde kendi satırlarıyla', () => {
+    const text = todayLeaguesText([row])
+    const [, main, other] = text.split(/\n\n(?=ANA KATEGORİLER|DİĞER KATEGORİLER)/)
+    expect(main.startsWith('ANA KATEGORİLER\n\n⚽ Germany · Bundesliga\nİY 0.5 ÜST: henüz kayıt yok')).toBe(true)
+    expect(main).not.toContain('KORNER')
+    expect(other).toContain("DİĞER KATEGORİLER\n\n⚽ Germany · Bundesliga\n2Y 0.5 ÜST: 1'de 1 tuttu · %100\nKART · 3.5 ÜST")
+    expect(other).not.toContain('İY 0.5 ÜST: ')
+    expect(text.endsWith(TODAY_LEAGUES_FOOTER)).toBe(true)
+    expect(text.replace('tavsiye değildir', '')).not.toMatch(/tavsiye|garanti|öneri|kesin|banko/i)
+    expect(text).not.toMatch(/az veri|çok veri/i)
+  })
+
+  it('kart: ayrı "DİĞER KATEGORİLER" bölümü ana tablonun altında; satırlar ve "kayıt yok"', () => {
+    const markup = renderToStaticMarkup(
+      createElement(TodayLeaguesCard, { today: TODAY, listedToday: [todayMatch(league), todayMatch('Japan · J1 League')], picks, matches }),
+    )
+    const text = markup.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+    expect(markup.indexOf('today-leagues-main')).toBeLessThan(markup.indexOf('today-leagues-other'))
+    expect(text).toContain('ANA KATEGORİLER')
+    expect(text).toContain("DİĞER KATEGORİLER Yalnız kaydı olan baraj / alt tür satırları yazılır. Germany · Bundesliga 2Y 0.5 ÜST 1'de 1 tuttu · %100")
+    expect(text).toContain("KORNER · 9.5 ÜST 6'da 3 tuttu · %50")
+    expect(text).toContain('Japan · J1 League kayıt yok')
+    expect(text).toContain('diğer kategoriler (2Y 0.5 ÜST, KART, KORNER, BOL GOL, TARAF & GOL, 2.5 ÜST & KG VAR; her baraj ayrı satır)')
+    expect(text).not.toMatch(/az veri|çok veri/i)
   })
 })

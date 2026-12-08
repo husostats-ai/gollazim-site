@@ -167,7 +167,8 @@ Kartın açılır "Skor olasılıkları" detayı ve İstatistik'teki "Skor tahmi
 
 - **Ligler:** yalnız bugün (CSV tarihi = bugün) listeye giren maçların ligleri: herhangi bir kategoride yüzde sırasıyla ilk 15 (ana sayfadaki kuralla aynı). CSV'deki diğer ligler gelmez. Lig anahtarı `leagueNameOf` ("ülke · lig adı"); CSV'nin ülke / lig sütunu ile "Ülke · Lig" yazımı tek lig sayılır (ör. Şampiyonlar Ligi).
 - **Sayım:** her lig için İY 0.5 ÜST, 2.5 ÜST, KG VAR'da (kartta ve metinde bu sırayla) bütün zamanların sonuçlanmış (tuttu + tutmadı) liste kayıtları: "N'de K tuttu · %P". Sonucu girilmemiş ve değerlendirilemeyen kayıtlar sayılmaz; N = 0 ise "henüz kayıt yok". Az / çok veri rozeti yoktur. Kapsam her zaman "Tümü"dür; ay seçicisi etkilemez.
-- **Telegram metni:** "Telegram metnini kopyala" başlık, lig başına üç satır ve sonda "olasılık ya da tavsiye değildir. 18+" notuyla düz metni panoya kopyalar.
+- **Diğer kategoriler:** ana tablonun altında ayrı bölüm (ayrı başlık, boşluk, farklı zemin). 2Y 0.5 ÜST, KART, KORNER, BOL GOL (3.5 ÜST, 4.5 ÜST, İY 1.5 ÜST), TARAF & GOL (ev / dep × 1.5 / 2.5), 2.5 ÜST & KG VAR; her baraj / alt tür ayrı satırdır, tek yüzdede birleştirilmez ("KORNER · 9.5 ÜST: 6'da 3 tuttu · %50"). Sayım kuralı ana bölümle aynı; yalnız sonuçlanmış kaydı olan (N > 0) satırlar yazılır, hiç satırı olmayan lig için "kayıt yok".
+- **Telegram metni:** "Telegram metnini kopyala" başlık, "ANA KATEGORİLER" (lig başına üç satır) ve "DİĞER KATEGORİLER" (lig başına kaydı olan satırlar ya da "kayıt yok") bölümleri ve sonda "olasılık ya da tavsiye değildir. 18+" notuyla düz metni panoya kopyalar.
 
 ## Yayın sırası
 

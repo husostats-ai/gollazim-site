@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react'
-import { buildTodayLeagues, cellText, TODAY_LEAGUE_CATEGORIES, todayLeaguesText } from '../../services/stats/todayLeagues'
+import {
+  buildTodayLeagues,
+  cellText,
+  MAIN_SECTION_TITLE,
+  NO_OTHER_RECORD_TEXT,
+  OTHER_SECTION_TITLE,
+  TODAY_LEAGUE_CATEGORIES,
+  todayLeaguesText,
+} from '../../services/stats/todayLeagues'
 import type { Match, Pick } from '../../types'
 import { copyText } from '../../utils/clipboard'
 import { formatPlainDate } from '../../utils/format'
@@ -46,7 +54,8 @@ export default function TodayLeaguesCard({
         )}
       </div>
       <p className="mt-1 text-[11px] text-muted">
-        {formatPlainDate(today)} listesindeki maçların ligleri · {TODAY_LEAGUE_CATEGORIES.map((c) => c.label).join(', ')} · bütün zamanların sonuçlanmış liste
+        {formatPlainDate(today)} listesindeki maçların ligleri · ana kategoriler ({TODAY_LEAGUE_CATEGORIES.map((c) => c.label).join(', ')}) ve diğer
+        kategoriler (2Y 0.5 ÜST, KART, KORNER, BOL GOL, TARAF & GOL, 2.5 ÜST & KG VAR; her baraj ayrı satır) · bütün zamanların sonuçlanmış liste
         kayıtları (sonucu girilmemiş kayıtlar sayılmaz)
       </p>
 
@@ -55,38 +64,67 @@ export default function TodayLeaguesCard({
           Bugün için listelenen maç yok.
         </p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[420px] text-sm" data-testid="today-leagues-table">
-            <thead className="text-xs text-muted">
-              <tr className="border-b border-line">
-                <th className="pb-1.5 pr-3 text-left font-semibold">Lig</th>
-                {TODAY_LEAGUE_CATEGORIES.map((c) => (
-                  <th key={c.id} className="pb-1.5 pr-3 text-right font-semibold last:pr-0">
-                    {c.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="tabular-nums">
-              {rows.map((row) => (
-                <tr key={row.name} className="border-b border-line align-top last:border-0">
-                  <td className="py-1.5 pr-3">
-                    <span className="font-semibold">{row.name}</span>
-                    <span className="block text-[11px] text-muted">bugün {row.todayMatches} maç</span>
-                  </td>
-                  {TODAY_LEAGUE_CATEGORIES.map((c) => {
-                    const cell = row.cells[c.id]
-                    return (
-                      <td key={c.id} className={`py-1.5 pr-3 text-right text-xs last:pr-0 ${cell.decided === 0 ? 'text-muted' : ''}`}>
-                        {cellText(cell)}
+        <>
+          <div className="mt-3" data-testid="today-leagues-main">
+            <p className="mb-2 text-xs font-extrabold tracking-wide text-muted">{MAIN_SECTION_TITLE}</p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-sm" data-testid="today-leagues-table">
+                <thead className="text-xs text-muted">
+                  <tr className="border-b border-line">
+                    <th className="pb-1.5 pr-3 text-left font-semibold">Lig</th>
+                    {TODAY_LEAGUE_CATEGORIES.map((c) => (
+                      <th key={c.id} className="pb-1.5 pr-3 text-right font-semibold last:pr-0">
+                        {c.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                  {rows.map((row) => (
+                    <tr key={row.name} className="border-b border-line align-top last:border-0">
+                      <td className="py-1.5 pr-3">
+                        <span className="font-semibold">{row.name}</span>
+                        <span className="block text-[11px] text-muted">bugün {row.todayMatches} maç</span>
                       </td>
-                    )
-                  })}
-                </tr>
+                      {TODAY_LEAGUE_CATEGORIES.map((c) => {
+                        const cell = row.cells[c.id]
+                        return (
+                          <td key={c.id} className={`py-1.5 pr-3 text-right text-xs last:pr-0 ${cell.decided === 0 ? 'text-muted' : ''}`}>
+                            {cellText(cell)}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="mt-6 rounded-xl border border-navy-500 bg-navy-800 p-3" data-testid="today-leagues-other">
+            <p className="text-xs font-extrabold tracking-wide text-muted">{OTHER_SECTION_TITLE}</p>
+            <p className="mt-0.5 text-[11px] text-muted">Yalnız kaydı olan baraj / alt tür satırları yazılır.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {rows.map((row) => (
+                <div key={row.name} className="min-w-0 border-l-2 border-navy-500 pl-2.5" data-testid="today-leagues-other-league">
+                  <p className="text-sm font-semibold">{row.name}</p>
+                  {row.others.length === 0 ? (
+                    <p className="text-xs text-muted">{NO_OTHER_RECORD_TEXT}</p>
+                  ) : (
+                    <ul className="mt-0.5 space-y-0.5 text-xs tabular-nums">
+                      {row.others.map((line) => (
+                        <li key={line.id} className="flex flex-wrap justify-between gap-x-3">
+                          <span className="text-muted">{line.label}</span>
+                          <span>{cellText(line.cell)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </div>
+        </>
       )}
     </section>
   )
