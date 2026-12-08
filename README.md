@@ -161,6 +161,14 @@ Kartın açılır "Skor olasılıkları" detayı ve İstatistik'teki "Skor tahmi
 - **Dondurma:** tahmin maç ilk kez "tamamlandı" kaydedilirken bir kez yazılır (`scoreSnapshot`). Yeni kuralla alınanlarda `bestRule: 'outcome-first'` vardır; bu alanı olmayan eski tahminler eski kuralla yazılmıştır ve değiştirilmez. İstatistik kartı ve yorum özeti bu yüzden iki dönemi birlikte sayar (kartta not var).
 - **Yerel kontrol:** `SKOR_YEDEK=<yedek dosyası> npx vitest run src/services/stats/scorePickRule.test.ts` yeni kuralın backtest sonuçlarıyla aynı olduğunu denetler (CI'da atlanır).
 
+## Bugünün ligleri (yalnızca admin)
+
+İstatistik sekmesinde "Dünün özeti"nin altındaki kart (`src/services/stats/todayLeagues.ts`, `TodayLeaguesCard.tsx`). Üye sitesine, pakete (`payloadVersion` değişmedi) ve Story'ye girmez.
+
+- **Ligler:** yalnız bugün (CSV tarihi = bugün) listeye giren maçların ligleri: herhangi bir kategoride yüzde sırasıyla ilk 15 (ana sayfadaki kuralla aynı). CSV'deki diğer ligler gelmez. Lig anahtarı `leagueNameOf` ("ülke · lig adı"); CSV'nin ülke / lig sütunu ile "Ülke · Lig" yazımı tek lig sayılır (ör. Şampiyonlar Ligi).
+- **Sayım:** her lig için 2.5 ÜST, KG VAR, İY 0.5 ÜST'te bütün zamanların sonuçlanmış (tuttu + tutmadı) liste kayıtları: "N'de K tuttu · %P". Sonucu girilmemiş ve değerlendirilemeyen kayıtlar sayılmaz; N = 0 ise "henüz kayıt yok". Az / çok veri rozeti yoktur. Kapsam her zaman "Tümü"dür; ay seçicisi etkilemez.
+- **Telegram metni:** "Telegram metnini kopyala" başlık, lig başına üç satır ve sonda "olasılık ya da tavsiye değildir. 18+" notuyla düz metni panoya kopyalar.
+
 ## Yayın sırası
 
 Bütün yayın adımlarının tek listesi; diğer bölümler buraya bağlanır. Üç ayrı yayın vardır: üye sitesi (`gollazim-uye`), admin sitesi (`gollazim-site`, GitHub Pages) ve şifreli paket (`gollazim-yayin`). Örnek sayfa (`gollazim-ornek`) bunlardan bağımsızdır.

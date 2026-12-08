@@ -15,6 +15,7 @@ import LowSampleBadge from '../components/stats/LowSampleBadge'
 import PeriodSuccess from '../components/stats/PeriodSuccess'
 import RateBars from '../components/stats/RateBars'
 import StatsTable from '../components/stats/StatsTable'
+import TodayLeaguesCard from '../components/stats/TodayLeaguesCard'
 import YesterdaySummaryCard from '../components/stats/YesterdaySummaryCard'
 import { CATEGORIES, getCategory } from '../config/categories'
 import { MAIN_SCOPE_NOTE, onlyMainCategories } from '../config/mainCategories'
@@ -28,6 +29,7 @@ import { buildHtScorelessStats } from '../services/stats/htScoreless'
 import { buildHt05NoteStats } from '../services/stats/ht05NoteStats'
 import { buildLeagueCategoryStats } from '../services/stats/leagueCategoryStats'
 import { buildMainStats } from '../services/stats/mainStats'
+import { listedMatchesOf } from '../services/stats/todayLeagues'
 import { backfillMarket, buildMarketStats } from '../services/stats/marketStats'
 import { buildStats, decidedBuckets, LOW_SAMPLE_LIMIT } from '../services/stats/statsEngine'
 import { useApp } from '../state/AppContext'
@@ -64,7 +66,7 @@ function TableToggle({ children }: { children: ReactNode }) {
 }
 
 export default function StatsPage() {
-  const { dataVersion, today, marketConflictLimit } = useApp()
+  const { dataVersion, today, marketConflictLimit, thresholds } = useApp()
   const [picks, setPicks] = useState<Pick[] | null>(null)
   const [verdicts, setVerdicts] = useState<AiVerdict[]>([])
   /** Önerilerin maç kayıtları: geriye dönük piyasa yüzdesi ve özet / CSV için */
@@ -78,6 +80,8 @@ export default function StatsPage() {
   const [shared, setShared] = useState<SharedPick[]>([])
   /** CSV yüklemeleri: özetteki "türetme" bilgi satırı yükleme zamanını buradan okur */
   const [uploads, setUploads] = useState<Upload[]>([])
+  /** "Bugünün ligleri": bugünün (CSV tarihi = bugün) maç kayıtları; okunana dek null */
+  const [todayMatches, setTodayMatches] = useState<Match[] | null>(null)
   /** Başarı tablolarının hangi öneriler üzerinden hesaplandığı; kalibrasyon kartlarını etkilemez */
   const [scope, setScope] = useState<StatsScope>('all')
   /**
@@ -125,6 +129,19 @@ export default function StatsPage() {
     }
   }, [dataVersion])
 
+  useEffect(() => {
+    let stale = false
+    void matchesRepo.listByDate(today).then((list) => !stale && setTodayMatches(list))
+    return () => {
+      stale = true
+    }
+  }, [dataVersion, today])
+  /** Bugün listeye giren maçlar (herhangi bir kategoride, yüzde sırasıyla ilk 15; ana sayfadaki kuralla aynı) */
+  const listedToday = useMemo(
+    () => (todayMatches ? listedMatchesOf(todayMatches, thresholds, marketConflictLimit) : null),
+    [todayMatches, thresholds, marketConflictLimit],
+  )
+
   const scopedPicks = useMemo(() => (scope === 'shared' ? sharedPicksOnly(monthPicks, shared) : monthPicks), [scope, monthPicks, shared])
   /** Yalnızca "Kategori bazlı başarı": tüm kategoriler, seçili ölçüde */
   const categoryStats = useMemo(() => buildStats(scopedPicks), [scopedPicks])
@@ -171,6 +188,7 @@ export default function StatsPage() {
         legacyMatches={legacyMatches}
         today={today}
       />
+      <TodayLeaguesCard today={today} listedToday={listedToday} picks={picks} matches={legacyMatches} />
       {months.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="stats-month">
           <label className="flex items-center gap-2 text-sm font-bold">
