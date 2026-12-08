@@ -161,6 +161,15 @@ Kartın açılır "Skor olasılıkları" detayı ve İstatistik'teki "Skor tahmi
 - **Dondurma:** tahmin maç ilk kez "tamamlandı" kaydedilirken bir kez yazılır (`scoreSnapshot`). Yeni kuralla alınanlarda `bestRule: 'outcome-first'` vardır; bu alanı olmayan eski tahminler eski kuralla yazılmıştır ve değiştirilmez. İstatistik kartı ve yorum özeti bu yüzden iki dönemi birlikte sayar (kartta not var).
 - **Yerel kontrol:** `SKOR_YEDEK=<yedek dosyası> npx vitest run src/services/stats/scorePickRule.test.ts` yeni kuralın backtest sonuçlarıyla aynı olduğunu denetler (CI'da atlanır).
 
+## Dünün özeti: Instagram Story görseli (yalnızca admin)
+
+İstatistik sekmesindeki "Dünün özeti" kartında "Instagram Story görseli indir" düğmesi (`src/services/image/yesterdayStory.ts`). Kartta seçili gün ve Tümü / Paylaşılan seçimi neyse onu 1080 × 1920 PNG olarak indirir; hesap kartın kendisiyle aynıdır (`buildStats`). Diğer Story görsellerinin altyapısını kullanır (arka plan, logo rozeti, alt blok, yazı tipi, PNG). Üye sitesine, pakete (`payloadVersion` değişmedi) ve paylaşım kayıtlarına girmez.
+
+- **İçerik:** başlık "DÜNÜN SONUÇLARI" (daha eski bir gün seçiliyse "GÜNÜN SONUÇLARI") + tarih + ölçü; üstte "N'si gerçekleşti · M'si gerçekleşmedi" (oran yalnız küçük yazılır); kategori tablosu (Kategori, Gerçekleşti, Gerçekleşmedi, Oran; kayıt defteri sırası); alt blokta Telegram (`https://` yazılmadan), Instagram ve uyarı + 18+ (Admin'deki Story metinleri).
+- **Satır kuralları:** sonuçlanmış kaydı olmayan (N = 0; yalnız değerlendirilemedi / bekliyor) kategori yazılmaz. Tek maçlık (N = 1) satırda yüzde yok, oran sütununda soluk "1/1" ya da "0/1". Terimler görselde "gerçekleşti / gerçekleşmedi"dir; "öneri" sözcüğü geçmez.
+- **Sığdırma:** satırlar kısalarak tek görsele sığar (17 kategorinin tamamı sığar); gerekirse alt bloktaki "aynı maç birden fazla listede" notu düşer. En kısa satırla da sığmazsa satırlar eşit bölünüp ikinci görsel (`…-2.png`, başlıkta "1/2") üretilir.
+- **Güvenli alan:** metinler üst 250, alt 340 px ve sağ kenardan 120 px içeride kalır (Instagram arayüzü); testle kilitli.
+
 ## Bugünün ligleri (yalnızca admin)
 
 İstatistik sekmesinde "Dünün özeti"nin altındaki kart (`src/services/stats/todayLeagues.ts`, `TodayLeaguesCard.tsx`). Üye sitesine, pakete (`payloadVersion` değişmedi) ve Story'ye girmez.

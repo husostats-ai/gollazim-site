@@ -1,13 +1,30 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { decisionLabel } from '../../config/ai'
 import { getCategory } from '../../config/categories'
 import { onlyMainCategories } from '../../config/mainCategories'
 import { AI_SOURCES, buildLegacyAiStats, buildPreMatchAiStats, MAIN_AI_CATEGORY_IDS, type AiSource, type AiStats } from '../../services/ai/aiStats'
+import { settingsRepo } from '../../services/data'
+import { createYesterdayStoryPngs, yesterdayStoryFileName, yesterdayStoryRows } from '../../services/image/yesterdayStory'
 import { buildStats } from '../../services/stats/statsEngine'
 import { sharedPicksOnly, type StatsScope } from '../../services/story/shared'
 import type { AiVerdict, Match, Pick, SharedPick } from '../../types'
 import { formatPlainDate, formatRate, shiftDate } from '../../utils/format'
 import LowSampleBadge from './LowSampleBadge'
+
+export const STORY_BUTTON_LABEL = 'Instagram Story görseli indir'
+
+/** İndirmeyi başlatır; birden çok görselde tarayıcı ikinciyi engellemesin diye arada kısa bekleme */
+async function downloadAll(blobs: Blob[], names: string[]) {
+  for (let i = 0; i < blobs.length; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 400))
+    const url = URL.createObjectURL(blobs[i])
+    const a = document.createElement('a')
+    a.href = url
+    a.download = names[i]
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+}
 
 /** Bölümün üstündeki tek not; kategori satırlarındaki "az veri" rozetlerinin yerine */
 export const YESTERDAY_NOTE = 'Günlük sonuç özeti. Tek günün oranları kesin başarıyı göstermez.'
@@ -138,10 +155,36 @@ export default function YesterdaySummaryCard({
     [dayMainPicks, dayVerdicts],
   )
 
+  /** Görsele girecek satırlar: yalnızca sonuçlanmış (N > 0) kategoriler, kart tablosuyla aynı sıra */
+  const storyRows = useMemo(() => yesterdayStoryRows(stats.byCategory), [stats])
+  const [storyBusy, setStoryBusy] = useState(false)
+  const [storyStatus, setStoryStatus] = useState<string | null>(null)
+  // Gün ya da ölçü değişince eski "indirildi" bilgisi geçersizdir.
+  useEffect(() => setStoryStatus(null), [viewDate, scope])
+
   const isEmpty = dayPicks.length === 0
   const canGoNext = viewDate < yesterday
   const isYesterday = viewDate === yesterday
   const dateLabel = isYesterday ? `Dün · ${formatPlainDate(viewDate)}` : formatPlainDate(viewDate)
+
+  const onStory = async () => {
+    setStoryBusy(true)
+    setStoryStatus(null)
+    try {
+      // Alt metinler (Telegram, Instagram, uyarı) Admin ayarlarından okunur; diğer Story görselleriyle aynı.
+      const texts = await settingsRepo.getStoryTexts()
+      const blobs = await createYesterdayStoryPngs(
+        { dateLabel: formatPlainDate(viewDate), isYesterday, scope, overall: stats.overall, rows: storyRows },
+        texts,
+      )
+      await downloadAll(blobs, blobs.map((_, i) => yesterdayStoryFileName(viewDate, i, blobs.length)))
+      setStoryStatus(blobs.length > 1 ? `${blobs.length} görsel indirildi (kategoriler tek görsele sığmadı).` : 'Görsel indirildi.')
+    } catch (e) {
+      setStoryStatus(e instanceof Error ? e.message : 'Görsel oluşturulamadı.')
+    } finally {
+      setStoryBusy(false)
+    }
+  }
 
   return (
     <section
@@ -195,6 +238,25 @@ export default function YesterdaySummaryCard({
         <p className="mt-1.5 text-[11px] text-muted" data-testid="yesterday-note">
           {YESTERDAY_NOTE}
         </p>
+        {!isEmpty && storyRows.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void onStory()}
+              disabled={storyBusy}
+              data-testid="yesterday-story"
+              className="rounded-xl bg-brand px-3 py-1.5 text-xs font-bold text-navy-950 hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {storyBusy ? 'Görsel hazırlanıyor…' : STORY_BUTTON_LABEL}
+            </button>
+            <span className="text-[11px] text-muted">1080 × 1920 PNG · seçili gün ve {scope === 'shared' ? 'Paylaşılan' : 'Tümü'}</span>
+            {storyStatus && (
+              <span className="text-[11px] text-muted" role="status" data-testid="yesterday-story-status">
+                {storyStatus}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {isEmpty ? (

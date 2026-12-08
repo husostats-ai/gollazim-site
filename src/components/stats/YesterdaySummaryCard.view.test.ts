@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { CategoryId } from '../../config/categories'
 import type { Pick, PickOutcome } from '../../types'
-import YesterdaySummaryCard, { YESTERDAY_NOTE } from './YesterdaySummaryCard'
+import YesterdaySummaryCard, { STORY_BUTTON_LABEL, YESTERDAY_NOTE } from './YesterdaySummaryCard'
 
 // "Dünün özeti" görünümü: kategori satırlarında "az veri" rozeti yok, bölümde tek bir not var.
 // n < 20 kuralı ve hesap değişmez (yesterdaySummaryCard.test.ts); rozet diğer tablolarda durur.
@@ -40,5 +40,25 @@ describe('Dünün özeti: az veri rozeti yerine tek not', () => {
     const empty = render([])
     expect(empty).toContain('data-testid="yesterday-empty"')
     expect(text(part(empty, 'yesterday-note'))).toContain(YESTERDAY_NOTE)
+  })
+})
+
+describe('Dünün özeti: Instagram Story görseli düğmesi', () => {
+  it('sonuçlanmış kaydı olan günde düğme var; etiket ve ölçü bilgisi yazılı', () => {
+    const markup = render([...many(2, 'won', 'over25'), ...many(1, 'lost', 'btts')])
+    expect(STORY_BUTTON_LABEL).toBe('Instagram Story görseli indir')
+    expect(markup).toMatch(/<button[^>]*data-testid="yesterday-story"[^>]*>Instagram Story görseli indir<\/button>/)
+    expect(text(part(markup, 'yesterday-story'))).toContain('1080 × 1920 PNG · seçili gün ve Tümü')
+  })
+
+  it('düğme Tümü / Paylaşılan seçicisinin altında, tablodan önce', () => {
+    const markup = render(many(2, 'won', 'over25'))
+    expect(markup.indexOf('yesterday-note')).toBeLessThan(markup.indexOf('yesterday-story'))
+    expect(markup.indexOf('yesterday-story')).toBeLessThan(markup.indexOf('yesterday-overall-rate'))
+  })
+
+  it('boş günde ve yalnız değerlendirilemedi / bekliyor kaydı olan günde düğme yok', () => {
+    expect(render([])).not.toContain('data-testid="yesterday-story"')
+    expect(render([...many(2, 'void', 'over25'), ...many(1, 'pending', 'btts')])).not.toContain('data-testid="yesterday-story"')
   })
 })
