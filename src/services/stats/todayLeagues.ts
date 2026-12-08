@@ -10,9 +10,9 @@ import { leagueNameOf } from './leagueStats'
 
 /** Kartta ve metinde bu sırayla; etiketler kısa yazımdır */
 export const TODAY_LEAGUE_CATEGORIES = [
+  { id: 'ht05', label: 'İY 0.5 ÜST' },
   { id: 'over25', label: '2.5 ÜST' },
   { id: 'btts', label: 'KG VAR' },
-  { id: 'ht05', label: 'İY 0.5 ÜST' },
 ] as const satisfies readonly { id: Pick['categoryId']; label: string }[]
 
 export type TodayLeagueCategoryId = (typeof TODAY_LEAGUE_CATEGORIES)[number]['id']

@@ -46,7 +46,7 @@ export default function TodayLeaguesCard({
         )}
       </div>
       <p className="mt-1 text-[11px] text-muted">
-        {formatPlainDate(today)} listesindeki maçların ligleri · 2.5 ÜST, KG VAR, İY 0.5 ÜST · bütün zamanların sonuçlanmış liste
+        {formatPlainDate(today)} listesindeki maçların ligleri · {TODAY_LEAGUE_CATEGORIES.map((c) => c.label).join(', ')} · bütün zamanların sonuçlanmış liste
         kayıtları (sonucu girilmemiş kayıtlar sayılmaz)
       </p>
 

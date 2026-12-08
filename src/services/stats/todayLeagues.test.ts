@@ -113,14 +113,14 @@ describe('Bugünün ligleri: Telegram metni', () => {
         '📊 BUGÜNÜN LİGLERİ · geçmiş listeleme sonuçları',
         '',
         '⚽ England · Premier League',
+        'İY 0.5 ÜST: henüz kayıt yok',
         "2.5 ÜST: 34'te 21 tuttu · %61,8",
         'KG VAR: henüz kayıt yok',
-        'İY 0.5 ÜST: henüz kayıt yok',
         '',
         '⚽ Turkey · Süper Lig',
+        'İY 0.5 ÜST: henüz kayıt yok',
         '2.5 ÜST: henüz kayıt yok',
         'KG VAR: henüz kayıt yok',
-        'İY 0.5 ÜST: henüz kayıt yok',
         '',
         'Bu oranlar bizim geçmiş listelerimizde gerçekleşme sıklığıdır; olasılık ya da tavsiye değildir. 18+',
       ].join('\n'),
@@ -149,7 +149,9 @@ describe('Bugünün ligleri kartı', () => {
     const markup = render([todayMatch('England · Premier League')], d.picks, d.matches)
     const text = markup.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
     expect(text).toContain('BUGÜNÜN LİGLERİ')
-    expect(text).toContain("England · Premier League bugün 1 maç 34'te 21 tuttu · %61,8 henüz kayıt yok henüz kayıt yok")
+    expect(text).toContain('Lig İY 0.5 ÜST 2.5 ÜST KG VAR')
+    expect(text).toContain("England · Premier League bugün 1 maç henüz kayıt yok 34'te 21 tuttu · %61,8 henüz kayıt yok")
+    expect(text).toContain('listesindeki maçların ligleri · İY 0.5 ÜST, 2.5 ÜST, KG VAR · bütün zamanların')
     expect(text).toContain('Telegram metnini kopyala')
     expect(text).not.toMatch(/az veri|çok veri/i)
   })
