@@ -1,5 +1,6 @@
 import type { BackupFile } from '../../types'
 import { isBackupFile } from './backupFormat'
+import { backupProblems, backupProblemsText } from './backupValidate'
 import { backupFileName, requestPersistence, restoreBackupFlow, saveBackupFile, type PersistenceStatus, type RestoreOutcome, type SaveOutcome, type SaveTarget, type WritableLike } from './backupFlow'
 import { backupRepo, settingsRepo } from './index'
 
@@ -47,7 +48,7 @@ export const SAVE_OUTCOME_TEXT: Record<SaveOutcome, string> = {
   cancelled: 'Yedek kaydedilmedi; son yedek zamanı değişmedi.',
 }
 
-/** Dosyayı okur ve doğrular; geçersizse hata fırlatır. */
+/** Dosyayı okur ve doğrular (biçim ve kayıtlar tek tek); geçersizse hata fırlatır. */
 export async function readBackupFile(file: File): Promise<BackupFile> {
   let data: unknown
   try {
@@ -58,6 +59,9 @@ export async function readBackupFile(file: File): Promise<BackupFile> {
   if (!isBackupFile(data)) {
     throw new Error('Bu dosya bir GOLLAZIM yedeği değil veya sürümü desteklenmiyor.')
   }
+  // Kayıtlar tek tek denetlenir: içe aktarma mevcut veriyi sildiği için bozuk dosya hiç içeri alınmaz.
+  const problems = backupProblems(data)
+  if (problems.length > 0) throw new Error(backupProblemsText(problems))
   return data
 }
 

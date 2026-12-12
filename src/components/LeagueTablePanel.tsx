@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { LEAGUE_TABLE_STALE_DAYS } from '../config/reminders'
 import { daysBetween } from '../services/daily/checklist'
 import { leagueRepo, matchesRepo } from '../services/data'
+import { teamCountCheck, teamCountWarning } from '../services/league/expectedTeams'
 import { LEAGUE_MISMATCH_CONFIRM, leagueFit } from '../services/league/leagueFit'
 import { aliasId, canonicalRow, matchTeams, NOT_IN_TABLE, type TeamMatch } from '../services/league/matching'
 import { parseLeagueTable, type TableParseResult } from '../services/league/parser'
@@ -74,6 +75,8 @@ export default function LeagueTablePanel() {
   const unmatchedTable = rows.filter((r) => !matchedTableTeams.has(r.team))
   // Yalnızca yeni yapıştırılan (önizlenen) tablo denetlenir: başka bir ligin tablosu olabilir mi?
   const fit = preview ? leagueFit(matches.length - unmatchedCsv.length, csvTeams.length, rows.length) : null
+  // Okunan takım sayısı beklenenle (sabit liste, yoksa önceki kayıtlı tablo) uyuşuyor mu: yalnızca uyarı, kaydı engellemez.
+  const countWarning = preview && rows.length > 0 ? teamCountWarning(teamCountCheck(selected, rows.length, stored?.rows.length ?? null)) : null
 
   const reset = () => {
     setPreview(null)
@@ -186,6 +189,11 @@ export default function LeagueTablePanel() {
                   {rowWarnings > 0 && ` · ${rowWarnings} satırın ek alanları boş`}
                 </span>
               </p>
+              {countWarning && (
+                <p className="mt-2 text-sm font-bold break-words text-warn" role="status" data-testid="league-team-count">
+                  ⚠ {countWarning}
+                </p>
+              )}
               <LeagueMismatchWarning fit={fit} testId="league-mismatch" />
               {preview.errors.length > 0 && (
                 <ul className="mt-2 space-y-1.5 rounded-xl border border-loss-line bg-loss-soft p-3 text-xs" data-testid="league-errors">
