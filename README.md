@@ -46,6 +46,8 @@ npm run preview    # derlenmiş sürümü yerelde aç: http://localhost:4173/gol
 - **Veri JSON ile taşınır.** Admin sayfasında "Veriyi dışa aktar (JSON)" ile indirdiğiniz dosyayı diğer cihazda "Veriyi içe aktar (JSON)" ile yükleyin. İçe aktarma, o tarayıcıdaki mevcut verinin tamamını yedektekiyle değiştirir; iki cihazın verisi birleştirilmez.
 - **Yapay zekâ kararları da yedeğe girer.** JSON yedeği maçları, skorları, önerileri, eşikleri ve yapay zekâ kararlarını içerir; bu özellikten önce alınmış yedekler de içe aktarılabilir.
 - **Tarayıcı verisi silinirse veri kaybolur** ("site verilerini temizle", tarayıcıyı kaldırma vb.). Tek güvence JSON yedeğidir.
+- **İçe aktarmada kayıtlar tek tek denetlenir** (`src/services/data/backupValidate.ts`): maç, skor, öneri ve yükleme kayıtlarının zorunlu alanları ve türleri, kimliklerin tekrarı; diğer tablolarda kaydın anahtar alanı. Tek bir hatalı kayıt varsa dosya hiç içe aktarılmaz ve sorunlar tablo, sıra ve kimlikle gösterilir; tarayıcıdaki veri değişmez. Yalnızca yapı denetlenir, değerlerin anlamına dokunulmaz.
+- **Açılışta veri okunamazsa** admin boş ekran yerine nedenli bir hata ekranı gösterir (`src/components/LoadErrorScreen.tsx`, tür ve metinler `src/services/data/loadError.ts`): başka sekmede eski sürüm açık olduğu için bekleyen yükseltme, kapanan bağlantı, dolan kota, kullanılamayan depo ya da beklenmeyen hata. Uygun türlerde aynı ekrandan "Yedeği geri yükle (JSON)" yapılabilir (Admin → VERİ YEDEĞİ ile aynı akış, önce güvenlik yedeği). Çizim sırasındaki hatalar için kök hata sınırı da aynı ekranı gösterir. Ekran "site verilerini temizle"nin yapılmamasını söyler. Not: Dexie 4, kayıtlı veritabanı koddan yeni sürümde olsa da açar; geri alınan bir admin sürümü veriyi okuyabilir (`loadError.test.ts`).
 - **CSV ve yedek dosyaları repoya girmez.** `samples/`, `*.csv` ve `gollazim-yedek-*.json` `.gitignore`'dadır. Günlük CSV'ler uygulamadan yüklenir.
 - **Bu repo herkese açıktır (public).** Repoya eklenen her dosya ve her commit herkes tarafından görülebilir ve sonradan silinse de geçmişte kalır. CSV, yedek veya gizli bilgi içeren hiçbir dosya commit edilmemelidir.
 - **`public/` altına veri dosyası koymayın.** Bu klasördeki her dosya derlenen siteye aynen kopyalanır ve site yayınlanırsa herkese açık olur.
@@ -161,11 +163,21 @@ Kartın açılır "Skor olasılıkları" detayı ve İstatistik'teki "Skor tahmi
 - **Dondurma:** tahmin maç ilk kez "tamamlandı" kaydedilirken bir kez yazılır (`scoreSnapshot`). Yeni kuralla alınanlarda `bestRule: 'outcome-first'` vardır; bu alanı olmayan eski tahminler eski kuralla yazılmıştır ve değiştirilmez. İstatistik kartı ve yorum özeti bu yüzden iki dönemi birlikte sayar (kartta not var).
 - **Yerel kontrol:** `SKOR_YEDEK=<yedek dosyası> npx vitest run src/services/stats/scorePickRule.test.ts` yeni kuralın backtest sonuçlarıyla aynı olduğunu denetler (CI'da atlanır).
 
+## Görsel uyarı metni
+
+Bütün Story görsellerinde (kategori, sonuç, günlük, dünün özeti, öne çıkanlar) ve onlarla kopyalanan Instagram / Telegram açıklama metinlerinde **tek, sabit** uyarı metni kullanılır (`src/config/disclaimer.ts`, `DISCLAIMER`): "Bu bir istatistik taramasıdır; bahis tavsiyesi değildir ve sonuç garantisi vermez. 18+". Admin'den değiştirilemez ve boş bırakılamaz; Admin → GÖRSEL VE AÇIKLAMA METİNLERİ'nde yalnızca gösterilir. Yedekteki eski `storyTexts.disclaimer` değeri yok sayılır (yedek biçimi değişmedi). Üye sitesi ve örnek sayfa kendi metinlerini kullanır (bu değişiklik onlara dokunmaz).
+
+Görsellerde bahis diline yakın terimler kullanılmaz: sonuç görsellerinde "GERÇEKLEŞTİ" (eskiden "İSABET"), öne çıkanlar görselinde "GÜNÜN TARAMASI" ve "N maç" (eskiden "GÜNÜN SEÇİMLERİ", "N seçim").
+
+## Lig tablosu: takım sayısı denetimi (yalnızca admin)
+
+Admin → LİG TABLOSU YAPIŞTIR önizlemesi okunan takım sayısını ligin beklenen takım sayısıyla karşılaştırır (`src/services/league/expectedTeams.ts`). Beklenen sayı elle tutulan listeden (`LEAGUE_TEAM_COUNTS`; büyük ligler ve Avrupa kupalarının lig aşaması), listede olmayan ligde o ligin bir önceki kayıtlı tablosundan gelir; ikisi de yoksa denetlenmez. Uyuşmazsa "N takım eksik / fazla" uyarısı çıkar; **kaydetmek engellenmez**. Analizi, kartı ve dondurmayı etkilemez. Sezon değişince listedeki sayılar elle güncellenir.
+
 ## Dünün özeti: Instagram Story görseli (yalnızca admin)
 
 İstatistik sekmesindeki "Dünün özeti" kartında "Instagram Story görseli indir" düğmesi (`src/services/image/yesterdayStory.ts`). Kartta seçili gün ve Tümü / Paylaşılan seçimi neyse onu 1080 × 1920 PNG olarak indirir; hesap kartın kendisiyle aynıdır (`buildStats`). Diğer Story görsellerinin altyapısını kullanır (arka plan, logo rozeti, alt blok, yazı tipi, PNG). Üye sitesine, pakete (`payloadVersion` değişmedi) ve paylaşım kayıtlarına girmez.
 
-- **İçerik:** başlık "DÜNÜN SONUÇLARI" (daha eski bir gün seçiliyse "GÜNÜN SONUÇLARI") + tarih + ölçü; üstte "N'si gerçekleşti · M'si gerçekleşmedi" (oran yalnız küçük yazılır); kategori tablosu (Kategori, Gerçekleşti, Gerçekleşmedi, Oran; kayıt defteri sırası); alt blokta Telegram (`https://` yazılmadan), Instagram ve uyarı + 18+ (Admin'deki Story metinleri).
+- **İçerik:** başlık "DÜNÜN SONUÇLARI" (daha eski bir gün seçiliyse "GÜNÜN SONUÇLARI") + tarih + ölçü; üstte "N'si gerçekleşti · M'si gerçekleşmedi" (oran yalnız küçük yazılır); kategori tablosu (Kategori, Gerçekleşti, Gerçekleşmedi, Oran; kayıt defteri sırası); alt blokta Telegram (`https://` yazılmadan), Instagram (Admin'deki Story metinleri) ve tek uyarı metni (bkz. [Görsel uyarı metni](#görsel-uyarı-metni)).
 - **Satır kuralları:** sonuçlanmış kaydı olmayan (N = 0; yalnız değerlendirilemedi / bekliyor) kategori yazılmaz. Tek maçlık (N = 1) satırda yüzde yok, oran sütununda soluk "1/1" ya da "0/1". Terimler görselde "gerçekleşti / gerçekleşmedi"dir; "öneri" sözcüğü geçmez.
 - **Sığdırma:** satırlar kısalarak tek görsele sığar (17 kategorinin tamamı sığar); gerekirse alt bloktaki "aynı maç birden fazla listede" notu düşer. En kısa satırla da sığmazsa satırlar eşit bölünüp ikinci görsel (`…-2.png`, başlıkta "1/2") üretilir.
 - **Güvenli alan:** metinler üst 250, alt 340 px ve sağ kenardan 120 px içeride kalır (Instagram arayüzü); testle kilitli.
