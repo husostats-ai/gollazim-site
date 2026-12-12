@@ -16,7 +16,6 @@ import {
   font,
   renderStoryPng,
   rowGeometry,
-  STORY_NOTE,
   storyFooterStyle,
   type Ctx,
   type RowGeometry,
@@ -26,7 +25,7 @@ import { asDense, FOOTER_GAP, HEADER, headerModeFor, planRows, SAFE_AREA, type R
 // Kategori sonuç görseli: bir günün tek kategorideki önerilerinin sonuçları.
 // Paylaşılan kaydı oluşturmaz ve değiştirmez; yalnızca mevcut kayıtları gösterir.
 
-export const RESULT_TEXT = { tail: 'SONUÇLARI', empty: 'Bu ölçüde maç yok', noDecided: 'Sonuçlanmış maç yok', hit: 'İSABET' } as const
+export const RESULT_TEXT = { tail: 'SONUÇLARI', empty: 'Bu ölçüde maç yok', noDecided: 'Sonuçlanmış maç yok', hit: 'GERÇEKLEŞTİ' } as const
 
 /** "3/4 · %75"; sonuçlanmış öneri yoksa "—" */
 export const resultSummaryText = (t: Tally): string => {
@@ -169,7 +168,7 @@ export function drawResultStory(
   drawSummary(ctx, result, summaryTop, summaryHeight)
 
   const footerStyle = storyFooterStyle(count)
-  const footer = layoutFooter(ctx, { ...texts, disclaimer: texts.disclaimer.trim() || STORY_NOTE }, footerStyle)
+  const footer = layoutFooter(ctx, texts, footerStyle)
   const footerTop = SAFE_AREA.bottom - footerHeight(footer)
   const rowsTop = summaryTop + summaryHeight + 18
 

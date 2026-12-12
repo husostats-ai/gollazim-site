@@ -28,13 +28,10 @@ import { asDense, FOOTER_GAP, HEADER, headerModeFor, pickFontSize, planRows, SAF
 /** Bir görseldeki en fazla satır; fazlası sonraki görsele geçer ("1/2", "2/2") */
 export const HIGHLIGHT_STORY_PAGE_SIZE = 15
 
-/** Alt bloktaki not sabittir; düzenlenebilir uyarı metnine bağlı değildir */
-export const HIGHLIGHT_STORY_NOTE = 'İstatistik taramasıdır, bahis tavsiyesi değildir.'
-
 export const HIGHLIGHT_STORY_TEXT = {
-  list: { title: 'ÖNE ÇIKANLAR', tail: 'GÜNÜN SEÇİMLERİ' },
+  list: { title: 'ÖNE ÇIKANLAR', tail: 'GÜNÜN TARAMASI' },
   results: { title: 'ÖNE ÇIKANLAR', tail: 'SONUÇLARI' },
-  empty: 'Bu gün için seçim yok',
+  empty: 'Bu gün için öne çıkan yok',
   noScore: '—',
 } as const
 
@@ -76,8 +73,8 @@ export function highlightStoryPages(kind: HighlightStoryKind, dateLabel: string,
 export const highlightSummaryText = (s: HighlightSummary): string =>
   [`Seçilen ${s.selected}`, `Tutan ${s.won}`, `Tutmayan ${s.lost}`, `Bekleyen ${s.pending}`, ...(s.void > 0 ? [`Değerlendirilemeyen ${s.void}`] : [])].join('  ·  ')
 
-/** Başlığın altındaki ikinci satır: "6 seçim • Saatler TSİ • 1/2" */
-const countLine = (data: HighlightStoryData): string => [`${data.total} seçim`, STORY_TIMEZONE_NOTE, ...(data.pages > 1 ? [`${data.page}/${data.pages}`] : [])].join('  •  ')
+/** Başlığın altındaki ikinci satır: "6 maç • Saatler TSİ • 1/2" */
+const countLine = (data: HighlightStoryData): string => [`${data.total} maç`, STORY_TIMEZONE_NOTE, ...(data.pages > 1 ? [`${data.page}/${data.pages}`] : [])].join('  •  ')
 
 /** Sağ blokta yazan skor; skor yoksa "—" */
 const scoreText = (row: HighlightStoryRow): string => {
@@ -178,7 +175,7 @@ export function drawHighlightStory(ctx: Ctx, data: HighlightStoryData, logo: Can
 
   const footerStyle = storyFooterStyle(count)
   // Alt bloktaki uyarı düzenlenebilir metin değil, sabit nottur.
-  const footer = layoutFooter(ctx, { ...texts, disclaimer: HIGHLIGHT_STORY_NOTE }, footerStyle)
+  const footer = layoutFooter(ctx, texts, footerStyle)
   const footerTop = SAFE_AREA.bottom - footerHeight(footer)
 
   if (count === 0) {

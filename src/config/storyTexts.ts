@@ -1,12 +1,15 @@
+import { DISCLAIMER } from './disclaimer'
+
 // Story görsellerinin alt bloğunda ve açıklama metinlerinde kullanılan, Admin
 // panelinden düzenlenebilen metinler. Boş bırakılan metnin satırı hiç yazılmaz.
+// Uyarı metni düzenlenemez: bütün görsellerde tek sabit metin (DISCLAIMER) kullanılır.
 
 export interface StoryTexts {
   /** Telegram bağlantısı */
   telegram: string
   /** Instagram kullanıcı adı */
   instagram: string
-  /** En alttaki küçük uyarı */
+  /** En alttaki uyarı: her zaman DISCLAIMER (yedek biçimi değişmesin diye alan durur; kayıtlı eski değer yok sayılır) */
   disclaimer: string
   /** Instagram açıklamasının sonuna eklenen hashtagler; varsayılan boş */
   hashtags: string
@@ -15,14 +18,13 @@ export interface StoryTexts {
 export const DEFAULT_STORY_TEXTS: StoryTexts = {
   telegram: 'https://t.me/gollazimanaliz',
   instagram: '@gollazim',
-  disclaimer: 'Bu bir istatistik taramasıdır; bahis tavsiyesi değildir ve sonuç garantisi vermez. 18+',
+  disclaimer: DISCLAIMER,
   hashtags: '',
 }
 
 export const STORY_TEXT_FIELDS: { key: keyof StoryTexts; label: string; maxLength: number }[] = [
   { key: 'telegram', label: 'Telegram bağlantısı', maxLength: 80 },
   { key: 'instagram', label: 'Instagram kullanıcı adı', maxLength: 40 },
-  { key: 'disclaimer', label: 'Uyarı metni', maxLength: 160 },
   { key: 'hashtags', label: 'Hashtagler (Instagram açıklamasının sonuna eklenir)', maxLength: 300 },
 ]
 

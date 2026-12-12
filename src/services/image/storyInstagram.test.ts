@@ -1,3 +1,4 @@
+import { DISCLAIMER } from '../../config/disclaimer'
 import { describe, expect, it } from 'vitest'
 import { CATEGORIES, defaultThresholds, isCategoryId, type CategoryId } from '../../config/categories'
 import { CATEGORY_DESCRIPTIONS } from '../../config/categoryDescriptions'
@@ -13,9 +14,8 @@ import { buildCaption, buildResultCaption, captionMatchLine, captionResultLine }
 import { recordShare } from '../story/shared'
 import { drawResultStory, resultSummaryText } from './resultStory'
 import { fakeTextWidth, recordingContext, type DrawnText } from './recordingContext'
-import { drawStory, STORY_DISCLAIMER_STYLE, STORY_MODEL_NOTE, STORY_NOTE, STORY_PERCENT_NOTE, STORY_TITLE, storyFromAnalysis, storyPercentNote, type StoryData, type StoryRow } from './storyGenerator'
+import { drawStory, STORY_DISCLAIMER_STYLE, STORY_MODEL_NOTE, STORY_PERCENT_NOTE, STORY_TITLE, storyFromAnalysis, storyPercentNote, type StoryData, type StoryRow } from './storyGenerator'
 import { asDense, fitTeamNames, FOOTER_GAP, HEADER, headerModeFor, planRows, SAFE_AREA, twoLinesFit } from './storyLayout'
-import { AGE_NOTE } from './storyFooter'
 import { percentKind } from '../../member/view'
 
 const DAY = '2026-10-05'
@@ -378,16 +378,16 @@ describe('drawStory: kategori görseli', () => {
     }
   })
 
-  it('alt blok ayarlardan gelir; boş ayarın satırı çizilmez, uyarı boşsa varsayılan not ve 18+ yazar', () => {
+  it('alt blok ayarlardan gelir; boş ayarın satırı çizilmez, uyarı her zaman tek uyarı metnidir', () => {
     const withDefaults = draw(story(4)).map((t) => t.text)
     expect(withDefaults).toEqual(expect.arrayContaining(['Telegram:', DEFAULT_STORY_TEXTS.telegram, 'Instagram:', DEFAULT_STORY_TEXTS.instagram]))
     expect(withDefaults.some((t) => DEFAULT_STORY_TEXTS.disclaimer.startsWith(t))).toBe(true)
-    expect(withDefaults).not.toContain(STORY_NOTE)
+    expect(withDefaults.join(' ')).toContain(DISCLAIMER)
 
     const empty = draw(story(4), { telegram: '', instagram: '', disclaimer: '', hashtags: '#x' }).map((t) => t.text)
     expect(empty).not.toContain('Telegram:')
     expect(empty).not.toContain('Instagram:')
-    expect(empty.join(' ')).toContain(`${STORY_NOTE} ${AGE_NOTE}`)
+    expect(empty.join(' ')).toContain(DISCLAIMER)
     expect(empty.join(' ')).not.toContain('#x')
     // Varsayılan uyarıda 18+ zaten var: ikinci kez eklenmez
     expect(withDefaults.join(' ').match(/18\+/g)).toHaveLength(1)
@@ -536,14 +536,15 @@ describe('drawResultStory: sonuç görseli', () => {
     return recorded
   }
 
-  it('uyarı metni boş bırakılsa da varsayılan not ve 18+ yazılır; düzenlenen metne 18+ eklenir', () => {
+  it('kayıtlı uyarı metni boş ya da farklı olsa da tek uyarı metni yazılır; 18+ bir kez', () => {
     const textOf = (texts: StoryTexts) => {
       const recorded = recordingContext()
       drawResultStory(recorded.ctx, many(4), '5 Ekim 2026', null, texts)
       return recorded.texts.map((t) => t.text).join(' ')
     }
-    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: '' })).toContain(`${STORY_NOTE} ${AGE_NOTE}`)
-    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: 'Ek uyarı.' })).toContain(`Ek uyarı. ${AGE_NOTE}`)
+    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: '' })).toContain(DISCLAIMER)
+    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: 'Ek uyarı.' })).toContain(DISCLAIMER)
+    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: 'Ek uyarı.' })).not.toContain('Ek uyarı.')
     expect(textOf(DEFAULT_STORY_TEXTS).match(/18\+/g)).toHaveLength(1)
   })
 
@@ -619,18 +620,18 @@ describe('açıklama metni üretimi', () => {
     expect(text).not.toContain('#')
   })
 
-  it('boş ayarın satırı yazılmaz; uyarı boşsa varsayılan not ve 18+ kullanılır; varsayılanda hashtag yoktur', () => {
+  it('boş ayarın satırı yazılmaz; uyarı her zaman tek uyarı metnidir; varsayılanda hashtag yoktur', () => {
     const bare = build('instagram', { telegram: '', instagram: '', disclaimer: '', hashtags: '' })
     expect(bare).not.toContain('Telegram')
-    expect(bare.endsWith(`${STORY_NOTE} ${AGE_NOTE}`)).toBe(true)
+    expect(bare.endsWith(DISCLAIMER)).toBe(true)
     expect(build('instagram', DEFAULT_STORY_TEXTS)).not.toContain('#')
   })
 
-  it('altyazıda 18+ görsellerdeki kuralla yazılır: boş uyarıda yedek not + 18+, ek uyarıya 18+ eklenir, tekrar edilmez', () => {
+  it('altyazıda görsellerdekiyle aynı tek uyarı metni yazılır; kayıtlı eski metin kullanılmaz; 18+ bir kez', () => {
     for (const target of ['instagram', 'telegram'] as const) {
       const bare = build(target, { telegram: '', instagram: '', disclaimer: '   ', hashtags: '' })
-      expect(bare, target).toContain(`${STORY_NOTE} ${AGE_NOTE}`)
-      expect(build(target, { ...DEFAULT_STORY_TEXTS, disclaimer: 'Ek uyarı.' }), target).toContain(`Ek uyarı. ${AGE_NOTE}`)
+      expect(bare, target).toContain(DISCLAIMER)
+      expect(build(target, { ...DEFAULT_STORY_TEXTS, disclaimer: 'Ek uyarı.' }), target).not.toContain('Ek uyarı.')
       // Varsayılan uyarıda 18+ zaten var
       expect(build(target, DEFAULT_STORY_TEXTS).match(/18\+/g), target).toHaveLength(1)
     }
@@ -681,13 +682,13 @@ describe('ayarlar: hashtagler ve yedek', () => {
     expect(normalizeStoryTexts({ telegram: 'x' })).toEqual({ ...DEFAULT_STORY_TEXTS, telegram: 'x' })
   })
 
-  it('metin ayarları yedekten aynen geri gelir', () => {
+  it('metin ayarları yedekten aynen geri gelir; eski uyarı metni yerine tek uyarı metni kullanılır', () => {
     const saved: StoryTexts = { telegram: 't', instagram: '@i', disclaimer: 'u', hashtags: '#h' }
     const file = JSON.parse(
       JSON.stringify({ app: 'gollazim', version: 1, exportedAt: '', uploads: [], matches: [], results: [], picks: [], thresholds: defaultThresholds(), storyTexts: saved }),
     ) as BackupFile
     expect(isBackupFile(file)).toBe(true)
-    expect(normalizeStoryTexts(file.storyTexts)).toEqual(saved)
+    expect(normalizeStoryTexts(file.storyTexts)).toEqual({ ...saved, disclaimer: DISCLAIMER })
     expect(isCategoryId('over25')).toBe(true)
   })
 })

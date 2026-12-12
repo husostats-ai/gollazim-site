@@ -1,11 +1,11 @@
 import { getCategory, type CategoryId } from '../../config/categories'
 import { CATEGORY_DESCRIPTIONS } from '../../config/categoryDescriptions'
 import { leagueShortName } from '../../config/leagueAbbreviations'
+import { DISCLAIMER } from '../../config/disclaimer'
 import type { StoryTexts } from '../../config/storyTexts'
 import { RESULT_TEXT, resultSummaryText } from '../image/resultStory'
-import { STORY_NOTE, STORY_TIMEZONE_NOTE } from '../image/storyGenerator'
+import { STORY_TIMEZONE_NOTE } from '../image/storyGenerator'
 import { DAILY_TEXT } from '../image/dailyStory'
-import { withAgeNote } from '../image/storyFooter'
 import { RESULT_LABELS, type CategoryResult, type ResultStatus } from '../stats/categoryResult'
 
 // Paylaşım için hazır açıklama metinleri. İstatistik / öneri dili kullanılır;
@@ -27,13 +27,13 @@ const blocks = (parts: (string | null | undefined | false)[]): string => parts.f
 /**
  * Metnin sonu: uyarı, diğer platformun adresi ve (yalnızca Instagram'da) hashtagler.
  * Instagram açıklamasında Telegram bağlantısı, Telegram mesajında Instagram hesabı yazar.
- * Uyarıda görsellerdeki kural geçerlidir: 18+ her zaman vardır, metinde zaten varsa tekrar yazılmaz.
+ * Uyarı görsellerdekiyle aynı tek metindir (DISCLAIMER).
  */
 function closing(texts: StoryTexts, target: CaptionTarget): string[] {
   const telegram = texts.telegram.trim()
   const instagram = texts.instagram.trim()
   const link = target === 'instagram' ? telegram && `Telegram: ${telegram}` : instagram && `Instagram: ${instagram}`
-  return [withAgeNote(texts.disclaimer.trim() || STORY_NOTE), link, target === 'instagram' ? texts.hashtags.trim() : '']
+  return [DISCLAIMER, link, target === 'instagram' ? texts.hashtags.trim() : '']
 }
 
 /** "15:00 – Bristol City U21 – Charlton Athletic U21 – PDL – %100" */

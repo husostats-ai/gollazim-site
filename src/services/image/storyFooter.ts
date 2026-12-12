@@ -1,25 +1,17 @@
 import { theme } from '../../config/theme'
+import { DISCLAIMER } from '../../config/disclaimer'
 import type { StoryTexts } from '../../config/storyTexts'
 import { font, type Ctx } from './storyGenerator'
 import { ellipsize, pickFontSize, wrapText } from './storyLayout'
 
 // Story görsellerinin alt bloğu: (isteğe bağlı not + ayırıcı çizgi), Telegram ve
-// Instagram satırları, uyarı. Boş bırakılan metnin satırı hiç oluşmaz; uyarı satırı ise 18+ yüzünden her zaman vardır.
+// Instagram satırları, uyarı. Boş bırakılan bağlantının satırı hiç oluşmaz; uyarı satırı her zaman vardır ve
+// bütün görsellerde aynıdır (DISCLAIMER, 18+ içinde).
 
 export const FOOTER_LABELS = { telegram: 'Telegram:', instagram: 'Instagram:' } as const
 
-/** Her Story görselinin alt bloğunda sabit duran yaş sınırı; uyarı metni boş bırakılsa da çizilir */
+/** Her Story görselinin alt bloğunda duran yaş sınırı; tek uyarı metninin (DISCLAIMER) parçasıdır */
 export const AGE_NOTE = '18+'
-
-/**
- * Görsele yazılacak uyarı satırı: düzenlenebilir uyarı metni yalnızca ek uyarıdır, 18+ her zaman vardır.
- * Metin boşsa yalnızca "18+"; metinde 18+ zaten geçiyorsa ikinci kez eklenmez.
- */
-export function withAgeNote(disclaimer: string): string {
-  const text = disclaimer.trim()
-  if (text === '') return AGE_NOTE
-  return /(^|[^0-9])18\+/.test(text) ? text : `${text} ${AGE_NOTE}`
-}
 
 export interface FooterStyle {
   left: number
@@ -50,8 +42,8 @@ export type FooterItem =
 
 const INLINE_GAP = 40
 
-/** Alt bloğun satırlarını ölçer; boş bırakılan bağlantıların satırı hiç oluşmaz, uyarı satırı (en az 18+) hep vardır. */
-export function layoutFooter(ctx: Ctx, texts: Pick<StoryTexts, 'telegram' | 'instagram' | 'disclaimer'>, style: FooterStyle): FooterItem[] {
+/** Alt bloğun satırlarını ölçer; boş bırakılan bağlantıların satırı hiç oluşmaz, uyarı satırı (DISCLAIMER) hep vardır. */
+export function layoutFooter(ctx: Ctx, texts: Pick<StoryTexts, 'telegram' | 'instagram'>, style: FooterStyle): FooterItem[] {
   const width = style.right - style.left
   const measure = (text: string) => ctx.measureText(text).width
   const items: FooterItem[] = []
@@ -88,7 +80,7 @@ export function layoutFooter(ctx: Ctx, texts: Pick<StoryTexts, 'telegram' | 'ins
     })
   }
 
-  const disclaimer = withAgeNote(texts.disclaimer)
+  const disclaimer = DISCLAIMER
   {
     const weight = style.disclaimerWeight ?? 500
     const size = pickFontSize(style.disclaimerSizes, (s) => {

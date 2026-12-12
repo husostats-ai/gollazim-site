@@ -1,3 +1,4 @@
+import { DISCLAIMER } from '../../config/disclaimer'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STORY_TEXTS, normalizeStoryTexts, type StoryTexts } from '../../config/storyTexts'
 import type { Pick, PickOutcome } from '../../types'
@@ -69,12 +70,14 @@ const NONE: StoryTexts = { telegram: '', instagram: '', disclaimer: '', hashtags
 
 describe('drawDailyStory: 18+ notu', () => {
   const textOf = (texts?: StoryTexts) => draw(normal, texts).texts.map((t) => t.text).join(' ')
-  it('uyarı metni boş bırakılsa da 18+ yazılır', () => {
-    expect(textOf(NONE)).toContain(AGE_NOTE)
-    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: '   ' })).toContain(AGE_NOTE)
+  it('kayıtlı uyarı metni boş olsa da tek uyarı metni (18+ dahil) yazılır', () => {
+    expect(textOf(NONE)).toContain(DISCLAIMER)
+    expect(textOf({ ...DEFAULT_STORY_TEXTS, disclaimer: '   ' })).toContain(DISCLAIMER)
+    expect(DISCLAIMER).toContain(AGE_NOTE)
   })
-  it('düzenlenen uyarı metni ek uyarıdır: metnin ardından 18+ gelir', () => {
-    expect(textOf({ ...NONE, disclaimer: 'Ek uyarı.' })).toContain(`Ek uyarı. ${AGE_NOTE}`)
+  it('kayıtlı farklı uyarı metni kullanılmaz', () => {
+    expect(textOf({ ...NONE, disclaimer: 'Ek uyarı.' })).not.toContain('Ek uyarı.')
+    expect(textOf({ ...NONE, disclaimer: 'Ek uyarı.' })).toContain(DISCLAIMER)
   })
   it('metinde 18+ zaten varsa ikinci kez yazılmaz', () => {
     expect(textOf(DEFAULT_STORY_TEXTS).match(/18\+/g)).toHaveLength(1)
@@ -142,7 +145,8 @@ describe('drawDailyStory yerleşimi', () => {
     const none = draw(normal, NONE).texts.map((t) => t.text)
     expect(none).not.toContain(DAILY_TEXT.telegram)
     expect(none).not.toContain(DAILY_TEXT.instagram)
-    expect(none.some((t) => DEFAULT_STORY_TEXTS.disclaimer.startsWith(t))).toBe(false)
+    // Uyarı satırı bağlantılar boş olsa da her zaman vardır (tek uyarı metni)
+    expect(none.some((t) => DEFAULT_STORY_TEXTS.disclaimer.startsWith(t))).toBe(true)
 
     const onlyInstagram = draw(normal, { ...NONE, instagram: '@gollazim' }).texts.map((t) => t.text)
     expect(onlyInstagram).toContain(DAILY_TEXT.instagram)
@@ -154,7 +158,7 @@ describe('drawDailyStory yerleşimi', () => {
       ["0'ında", "1'inde", "2'sinde", "3'ünde", "4'ünde", "5'inde", "6'sında", "7'sinde", "8'inde", "9'unda", "10'unda", "20'sinde", "30'unda", "40'ında", "50'sinde", "60'ında", "70'inde", "80'inde", "90'ında", "11'inde", "23'ünde", "100'ünde", "1000'inde"],
     )
     expect(overallSentence(normal.overall)).toBe("31 listelemenin 20'sinde gerçekleşti")
-    expect(draw(normal).texts.map((t) => t.text)).toEqual(expect.arrayContaining(['%65', "31 listelemenin 20'sinde gerçekleşti", 'GENEL İSABET', '4/10', '%40']))
+    expect(draw(normal).texts.map((t) => t.text)).toEqual(expect.arrayContaining(['%65', "31 listelemenin 20'sinde gerçekleşti", 'GENEL · GERÇEKLEŞTİ', '4/10', '%40']))
     const texts = draw(empty).texts.map((t) => t.text)
     expect(texts).toContain(DAILY_TEXT.noDecided)
     expect(texts.filter((t) => t === '—')).toHaveLength(6)

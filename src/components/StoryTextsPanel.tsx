@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DISCLAIMER } from '../config/disclaimer'
 import { DEFAULT_STORY_TEXTS, STORY_TEXT_FIELDS, type StoryTexts } from '../config/storyTexts'
 import { settingsRepo } from '../services/data'
 import { useApp } from '../state/AppContext'
@@ -43,8 +44,10 @@ export default function StoryTextsPanel() {
           <h2 className="font-extrabold tracking-wide">AYARLAR: GÖRSEL VE AÇIKLAMA METİNLERİ</h2>
           <p className="mt-1 text-sm text-muted">
             Story görsellerinin (kategori, sonuç ve günlük görsel) alt bloğunda ve açıklama metinlerinde kullanılır.
-            Değişiklik yazdığınız anda kaydedilir. Boş bırakılan satır hiç yazılmaz; uyarı boşsa kategori görsellerinde
-            “Veri destekli sinyal, garanti değil.” yazar.
+            Değişiklik yazdığınız anda kaydedilir. Boş bırakılan satır hiç yazılmaz.
+          </p>
+          <p className="mt-1 text-sm text-muted" data-testid="story-disclaimer-fixed">
+            Uyarı metni bütün görsellerde ve açıklama metinlerinde sabittir, değiştirilemez: “{DISCLAIMER}”
           </p>
         </div>
         <button

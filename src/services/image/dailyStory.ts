@@ -29,7 +29,7 @@ export const DAILY_TEXT = {
   results: 'Sonuçlar',
   subtitle: { shared: 'Paylaşılan maçların sonuçları', all: 'Tüm maçların sonuçları' },
   title: 'GÜNÜN ANALİZ SONUÇLARI',
-  overall: 'GENEL İSABET',
+  overall: 'GENEL · GERÇEKLEŞTİ',
   noDecided: 'Sonuçlanmış maç yok',
   note: 'Her listeleme kendi kategorisinde ayrı sayılmıştır; aynı maç birden fazla listede yer alabilir.',
   telegram: 'Telegram:',

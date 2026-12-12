@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { PickOutcome } from '../../types'
 import { summarizeHighlights } from '../highlights/highlights'
-import { drawHighlightStory, HIGHLIGHT_STORY_NOTE, HIGHLIGHT_STORY_PAGE_SIZE, highlightStoryFileName, highlightStoryPages, highlightSummaryText, type HighlightStoryKind, type HighlightStoryRow } from './highlightStory'
-import { AGE_NOTE } from './storyFooter'
+import { drawHighlightStory, HIGHLIGHT_STORY_PAGE_SIZE, highlightStoryFileName, highlightStoryPages, highlightSummaryText, type HighlightStoryKind, type HighlightStoryRow } from './highlightStory'
+import { DISCLAIMER } from '../../config/disclaimer'
 import { recordingContext, serializeCalls } from './recordingContext'
 import { SAFE_AREA, STORY } from './storyLayout'
 
@@ -51,7 +51,7 @@ describe('görsellere bölme', () => {
 describe('"Günün Öne Çıkanları" görseli', () => {
   it('maç, saat ve kategori yazar; sıra numarası vardır', () => {
     const { all } = draw('list', 4)
-    expect(all).toEqual(expect.arrayContaining(['8 EKİM 2026', 'ÖNE ÇIKANLAR', 'GÜNÜN SEÇİMLERİ', '4 seçim  •  Saatler TSİ', 'Galatasaray', 'Bosnia Herzegovina U21', '12:00', '2.5 ÜST', '13:45', 'KG VAR', '1', '4']))
+    expect(all).toEqual(expect.arrayContaining(['8 EKİM 2026', 'ÖNE ÇIKANLAR', 'GÜNÜN TARAMASI', '4 maç  •  Saatler TSİ', 'Galatasaray', 'Bosnia Herzegovina U21', '12:00', '2.5 ÜST', '13:45', 'KG VAR', '1', '4']))
   })
 
   it('skor, sonuç ve özet yazmaz', () => {
@@ -78,7 +78,7 @@ describe('"Öne Çıkanlar Sonuçları" görseli', () => {
 
   it('bölünmüş görselde "1/2" yazar ve özet günün tamamıdır', () => {
     const second = draw('results', 16, 1)
-    expect(second.all).toEqual(expect.arrayContaining(['16 seçim  •  Saatler TSİ  •  2/2']))
+    expect(second.all).toEqual(expect.arrayContaining(['16 maç  •  Saatler TSİ  •  2/2']))
     expect(second.all.find((t) => t.startsWith('Seçilen'))).toContain('Seçilen 16')
   })
 })
@@ -96,12 +96,12 @@ describe('iki görselde ortak kurallar', () => {
 
   it.each(cases)('%s, %i seçim: not yazılı; yüzde, güvenilirlik ve yasak sözcük yok; güvenli alanda', (kind, count) => {
     const { texts, all } = draw(kind, count)
-    // Sabit not ve ardından her görselde bulunan 18+ (satır kırılsa da metin olarak bitişik okunur)
-    expect(all.join(' ')).toContain(`${HIGHLIGHT_STORY_NOTE} ${AGE_NOTE}`)
-    expect(HIGHLIGHT_STORY_NOTE).toBe('İstatistik taramasıdır, bahis tavsiyesi değildir.')
-    const joined = all.join(' | ')
+    // Tek uyarı metni (satır kırılsa da metin olarak bitişik okunur)
+    expect(all.join(' ')).toContain(DISCLAIMER)
+    // Uyarı dışındaki yazılarda yüzde ve yasak sözcük yok ("garanti" yalnızca uyarıda geçer)
+    const joined = all.filter((t) => !DISCLAIMER.includes(t)).join(' | ')
     expect(joined).not.toContain('%')
-    expect(joined.toLocaleLowerCase('tr')).not.toMatch(/güvenilirlik|oran|tutar|kupon|oyna|yıldız|garanti/)
+    expect(joined.toLocaleLowerCase('tr')).not.toMatch(/güvenilirlik|oran|tutar|kupon|oyna|yıldız|garanti|seçim/)
     for (const t of texts) {
       expect(t.y, t.text).toBeGreaterThanOrEqual(SAFE_AREA.top)
       expect(t.y, t.text).toBeLessThanOrEqual(SAFE_AREA.bottom)
@@ -111,11 +111,11 @@ describe('iki görselde ortak kurallar', () => {
     }
   })
 
-  it('düzenlenebilir uyarı metni değişse de sabit not yazılır', () => {
+  it('kayıtlı eski uyarı metni ne olursa olsun tek uyarı metni yazılır', () => {
     const { ctx, texts } = recordingContext()
     drawHighlightStory(ctx, pagesOf('list', 3)[0], null, { telegram: 'https://t.me/x', instagram: '@x', disclaimer: 'Başka bir metin' } as never)
     const all = texts.map((t) => t.text)
-    expect(all.join(' ')).toContain(`${HIGHLIGHT_STORY_NOTE} ${AGE_NOTE}`)
+    expect(all.join(' ')).toContain(DISCLAIMER)
     expect(all.join(' | ')).not.toContain('Başka bir metin')
   })
 

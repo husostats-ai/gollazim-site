@@ -59,8 +59,6 @@ export const storyPercentNote = (categoryId: CategoryId): string => (CALCULATORS
 /** Görselin alt uyarı satırı: diğer görsellerden büyük ve daha yüksek kontrastlı; tek satıra sığmazsa küçülmez, iki satıra bölünür */
 export const STORY_DISCLAIMER_STYLE = { large: [32], compact: [28], color: theme.white, weight: 600 } as const
 
-export const STORY_NOTE = 'Veri destekli sinyal, garanti değil.'
-
 // Projeye gömülü yazı tipi (index.css); yedekler yalnızca yüklenemezse devreye girer.
 const FONT_FAMILY = '"Inter Variable"'
 const FONT = `${FONT_FAMILY}, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`
@@ -394,7 +392,6 @@ function drawRow(ctx: Ctx, row: StoryRow, top: number, plan: RowPlan, geometry: 
 }
 
 /** Uyarı ayarı boş bırakılırsa görselde bu metin yazar */
-const disclaimerFor = (texts: StoryTexts): string => texts.disclaimer.trim() || STORY_NOTE
 
 /** Alt bloğun ölçüleri: az maçta büyük; çok maçta küçük ve bağlantılar sığarsa tek satırda */
 export function storyFooterStyle(count: number): FooterStyle {
@@ -432,7 +429,7 @@ export function drawStory(ctx: Ctx, data: StoryData, logo: CanvasImageSource | n
     disclaimerColor: STORY_DISCLAIMER_STYLE.color,
     disclaimerWeight: STORY_DISCLAIMER_STYLE.weight,
   }
-  const footer = layoutFooter(ctx, { ...texts, disclaimer: disclaimerFor(texts) }, footerStyle)
+  const footer = layoutFooter(ctx, texts, footerStyle)
   const footerTop = SAFE_AREA.bottom - footerHeight(footer)
 
   const layout = (plan: RowPlan) => {
