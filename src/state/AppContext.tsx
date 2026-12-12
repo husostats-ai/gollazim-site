@@ -4,7 +4,9 @@ import { analyzeDay, listedCategoriesByMatch, withSampleFloors, type DayAnalysis
 import { verifiedSampleFloor } from '../services/league/standing'
 import { DEFAULT_MARKET_CONFLICT_LIMIT } from '../services/analysis/market'
 import type { SortMode } from '../services/analysis/types'
-import { leagueRepo, teamListsRepo, aiRepo, aiSharesRepo, highlightsRepo, matchesRepo, matchNotesRepo, picksRepo, resultsRepo, settingsRepo, sharedRepo, storySelectionsRepo } from '../services/data'
+import LoadErrorScreen from '../components/LoadErrorScreen'
+import { leagueRepo, teamListsRepo, aiRepo, aiSharesRepo, highlightsRepo, matchesRepo, matchNotesRepo, onDatabaseBlocked, picksRepo, resultsRepo, settingsRepo, sharedRepo, storySelectionsRepo } from '../services/data'
+import { BLOCKED_ERROR, describeLoadError, type LoadErrorInfo } from '../services/data/loadError'
 import { addHighlight, removeHighlight, type HighlightCandidate, type HighlightRefusal } from '../services/highlights/highlights'
 import { applyNoteChange, type NoteChange } from '../services/notes/matchNote'
 import { findActiveShared, recordShare } from '../services/story/shared'
@@ -120,6 +122,8 @@ export const pickDefaultDate = (dates: string[], today: string): string | null =
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
+  // Açılışta veri okunamazsa (eski sürüm, engellenen yükseltme, kota…) boş ekran yerine nedenli hata ekranı.
+  const [loadError, setLoadError] = useState<LoadErrorInfo | null>(null)
   const [dates, setDates] = useState<string[]>([])
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [matches, setMatches] = useState<Match[]>([])
@@ -147,9 +151,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0)
   const today = todayInAppZone()
 
+  useEffect(() => onDatabaseBlocked(() => setLoadError(BLOCKED_ERROR)), [])
+
   useEffect(() => {
     let cancelled = false
-    void (async () => {
+    const load = async () => {
       const [nextDates, nextThresholds, nextMarketLimit, nextTables, nextAliases, nextSnapshots, nextTeamLists, nextTeamListAliases] = await Promise.all([
         matchesRepo.listDates(),
         settingsRepo.getThresholds(),
@@ -192,8 +198,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setHighlights(nextHighlights)
       setAiShares(nextAiShares)
       setMatchNotes(Object.fromEntries(nextNotes.map((n) => [n.matchId, n])))
+      setLoadError(null)
       setLoading(false)
-    })()
+    }
+    load().catch((error: unknown) => {
+      if (cancelled) return
+      console.error('Tarayıcıdaki veri okunamadı:', error)
+      setLoadError(describeLoadError(error))
+    })
     return () => {
       cancelled = true
     }
@@ -424,6 +436,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     refresh,
     dataVersion: version,
   }
+  if (loadError) return <LoadErrorScreen error={loadError} />
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
 

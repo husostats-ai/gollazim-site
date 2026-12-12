@@ -136,3 +136,13 @@ db.version(13).stores({
 db.version(14).stores({
   memberships: 'username',
 })
+
+/**
+ * Veritabanı yükseltmesi başka bir sekmedeki eski sürüm yüzünden beklerken (blocked) çağrılır.
+ * Dexie bu durumda açılışı süresiz bekletir; uygulama boş ekran yerine nedeni gösterebilsin diye.
+ * Dönen işlev aboneliği kaldırır.
+ */
+export function onDatabaseBlocked(callback: () => void): () => void {
+  db.on('blocked', callback)
+  return () => db.on('blocked').unsubscribe(callback)
+}
