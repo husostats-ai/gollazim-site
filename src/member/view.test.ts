@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { CATEGORIES } from '../config/categories'
 import { MAIN_CATEGORY_IDS, MAIN_SCOPE_NOTE } from '../config/mainCategories'
 import { DEFAULT_MEMBER_TEXTS } from '../config/memberTexts'
+import { realizedTitle } from '../config/realized'
 import { MEMBER_STALE_HOURS } from '../config/member'
 import { DAY, dayHighlights, HIGHLIGHT_PERCENT, memberInput, PREVIOUS_DAY, PUBLISHED_AT } from '../services/member/__fixtures__/rawData'
 import { withOldStats } from '../services/member/__fixtures__/oldStats'
@@ -696,8 +697,10 @@ describe('SIZINTI: çizilen sayfada yasak terim yok', () => {
     const text = visible(markup)
     expect(text.length).toBeGreaterThan(100)
     expect(FORBIDDEN.exec(text)?.[0] ?? null).toBeNull()
-    // Ham veriden hiçbir ipucu (title) taşınmaz: yalnızca yıldızların erişilebilirlik adı vardır.
-    expect(markup).not.toMatch(/\stitle="/)
+    // Ham veriden hiçbir ipucu (title) taşınmaz. Tek istisna: gerçekleşen oran satırının sabit cümlesi (sürüm 16;
+    // yukarıdaki yasak terim denetiminden de geçer), içinde yalnızca paketin gün aralığı vardır.
+    const realizedTip = payload.realized ? ` title="${realizedTitle(payload.realized)}"` : null
+    expect(realizedTip === null ? markup : markup.split(realizedTip).join('')).not.toMatch(/\stitle="/)
   })
 
   it('denetim boş değil: yasak terim içeren bir metin yakalanır', () => {

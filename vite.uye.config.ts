@@ -24,7 +24,7 @@ function buildCommit(): string {
 const STATIC_FILES = ['favicon.png', 'logo-256.png', 'robots.txt']
 
 /** Üye uygulamasının açabildiği en yüksek paket sürümü (src/services/member/payload.ts ile aynı olmalı; testle denetlenir) */
-export const MEMBER_SITE_PAYLOAD_VERSION = 15
+export const MEMBER_SITE_PAYLOAD_VERSION = 16
 
 const memberSite = (commit: string): Plugin => ({
   name: 'gollazim-uye-sitesi',

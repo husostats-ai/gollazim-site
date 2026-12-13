@@ -12,6 +12,9 @@ import { buildHt05NoteStats } from '../stats/ht05NoteStats'
 import { buildMainStats } from '../stats/mainStats'
 import { buildStarStats } from '../stats/starStats'
 import { buildStats, decidedBuckets, type Bucket, type Tally } from '../stats/statsEngine'
+import { categoryRealizedRates } from '../stats/categoryRealized'
+import type { RealizedRates } from '../../config/realized'
+import { toAppDateTime } from '../../utils/date'
 import { sharedPicksOnly } from '../story/shared'
 import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
 
@@ -49,15 +52,17 @@ import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
  *    (*) notunu sağlayan maçların sayımı (ht05Note: iki sayı) var.
  * 15: seri adımında ve biten serinin son maçında skor (score: "İY 1-0 · MS 3-1", kartlardaki biçim) var;
  *    yalnızca sonuçlanan (tuttu / tutmadı) adımda dolu, diğerlerinde null.
+ * 16: paketin en üstünde kategori başlıklarının "gerçekleşen oran" satırı (realized): yayın anında
+ *    hesaplanır (services/stats/categoryRealized); hiç sonuçlanmış kayıt yoksa null.
  * Sürüm 1 (others alanı olmayan), sürüm 2 (main alanı olmayan), sürüm 3 (highlights alanı olmayan),
  * sürüm 4 (sample alanı olmayan), sürüm 5 (ai alanı olmayan), sürüm 6 (ai alanı maçta olan) ve
  * sürüm 7 (streak alanı olmayan), sürüm 8 (form alanları olmayan), sürüm 9 (htScoreless alanı olmayan) ve
  * sürüm 10 (mkt alanı olmayan), sürüm 11 (withdrawn durumu olmayan), sürüm 12 (note alanı olmayan) ve
  * sürüm 13 (htScoreless alanı olan; üye sayfası bu alanı artık göstermez) ve sürüm 14 (seri skoru olmayan; skorsuz
- * gösterilir) paketler üye sayfasında hâlâ açılır;
+ * gösterilir) ve sürüm 15 (realized alanı olmayan; satır gösterilmez) paketler üye sayfasında hâlâ açılır;
  * sürüm 6'daki maç geneli satır gösterilmez.
  */
-export const MEMBER_PAYLOAD_VERSION = 15
+export const MEMBER_PAYLOAD_VERSION = 16
 
 /** Günlük dökümde pakete giren en fazla gün sayısı (en yeniler) */
 export const MEMBER_DAILY_LIMIT = 90
@@ -370,8 +375,15 @@ export interface MemberStreak {
   totals: MemberStreakTotals
 }
 
+/**
+ * Kategori başlıklarının "gerçekleşen oran" satırı (sürüm 16): yayın anında, admin ekranıyla aynı fonksiyonla
+ * (categoryRealizedRates) tüm dondurulmuş önerilerden hesaplanır. Yalnızca gün aralığı ve kategori başına yüzde
+ * ile kayıt sayısı girer; kayıtların kendisi, maçlar ve kimlikler girmez. n < REALIZED_MIN_N ise rate null'dır.
+ */
+export type MemberRealized = RealizedRates
+
 export interface MemberPayload {
-  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof MEMBER_PAYLOAD_VERSION
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | typeof MEMBER_PAYLOAD_VERSION
   /** Yayın numarası */
   n: number
   /** Yayın anı (ISO) */
@@ -383,6 +395,8 @@ export interface MemberPayload {
   statistics: { all: MemberStats; shared: MemberStats }
   /** Seri takibi. Sürüm 1-7 paketlerde bu alan yoktur. */
   streak?: MemberStreak
+  /** Sürüm 16: kategori başlıklarındaki gerçekleşen oran; hiç sonuçlanmış kayıt yoksa null. Sürüm 1-15 paketlerde anahtar yoktur. */
+  realized?: MemberRealized | null
 }
 
 /**
@@ -640,6 +654,13 @@ function dayOf(input: MemberPayloadInput, day: MemberDayInput, sentAi: SentAiKey
   return { date: day.date, matches, lists, highlights }
 }
 
+/** Gerçekleşen oran satırı: alanlar tek tek yazılır. Gün, yayın anının Türkiye saatindeki günüdür. */
+function realizedOf(picks: Pick[], publishedAt: string): MemberRealized | null {
+  const rates = categoryRealizedRates(picks, toAppDateTime(new Date(publishedAt)).date)
+  if (!rates) return null
+  return { asOf: rates.asOf, start: rates.start, end: rates.end, categories: rates.categories.map((c) => ({ categoryId: c.categoryId, rate: c.rate, n: c.n })) }
+}
+
 const EMPTY_STREAK: MemberStreakInput = { status: 'idle', steps: [], past: [], totals: { longest: 0, current: 0, count: 0, mean: null, won: 0, lost: 0, lowSample: true } }
 
 /** Seri takibi: alanlar tek tek yazılır; en fazla son MEMBER_STREAK_LIMITS kadar adım ve seri girer. */
@@ -680,6 +701,7 @@ export function buildMemberPublication(input: MemberPayloadInput): { payload: Me
       shared: statsOf(sharedPicksOnly(input.picks, input.shared), input.picks, results),
     },
     streak: streakOf(input.streak ?? EMPTY_STREAK),
+    realized: realizedOf(input.picks, input.publishedAt),
   }
   assertMemberPayload(payload)
   return { payload, aiSent }

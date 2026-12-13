@@ -10,15 +10,17 @@ import { formSha256, GOLDEN_VARIANTS, payloadSha256, tableFlags } from './__fixt
 // çıkarılınca 8 paketin hepsi bir önceki sürümle (968ddc9) birebir aynıydı (tek seferlik karşılaştırma).
 // Sonra paket sürümü 15 ile değişti: v 14 → 15 ve seri adımında / biten serinin son maçında score. v 14'e çevrilip
 // score anahtarları çıkarılınca 8 paketin hepsi bir önceki özetle birebir aynıydı (tek seferlik karşılaştırma).
+// Sonra paket sürümü 16 ile değişti: v 15 → 16 ve paketin en üstünde realized (kategori başlıklarının gerçekleşen
+// oranı). v 15'e çevrilip realized çıkarılınca 8 paketin hepsi bir önceki özetle birebir aynıydı (tek seferlik karşılaştırma).
 const PAYLOAD: Record<string, string> = {
-  dogrulanmis: '7d2e9541e653143c795d472b35a3b9709954f62a6074526b33e07022a4b93554',
-  ppgFarkli: '65bb758b79ec6b461ff3082c1298ac04ef4a4f775f264ed93ad777e9222d7848',
-  ppgYok: 'a46a66e9c90a6ec46c0bc3a8d87c5aee7a24b49bca9d2a95f47d74e366613a7b',
-  eskiGoruntu: 'a46a66e9c90a6ec46c0bc3a8d87c5aee7a24b49bca9d2a95f47d74e366613a7b',
-  golSutunuYok: 'f54a6164341c51f509f6fb9f3ac0ec1550f00a21b6a3adf8603f04ce6bf75226',
-  formVeCsYok: 'bab0b765b526bc1aa67df7c8a906bf6cb8cf127fe854d1dcab2a7f5782b5db5f',
-  tablodaYok: '69a5248990db747dc5ef0cfeab3bbf2d0b0f53cb89346bceb7768d4d668c6e8f',
-  gecmisYok: 'a46a66e9c90a6ec46c0bc3a8d87c5aee7a24b49bca9d2a95f47d74e366613a7b',
+  dogrulanmis: '6d7afdea71227f7049c81100962fbf0596e296b6573c54e33d2a96445b441a90',
+  ppgFarkli: 'ee8366c3786ff1a856a84cab225b08237a0036ae14ef914c4251a1ec26d132c5',
+  ppgYok: '525d3d2701afd5f6d81298d5c9cc8e3239a6f53977dea61ed4d3797fe8792ece',
+  eskiGoruntu: '525d3d2701afd5f6d81298d5c9cc8e3239a6f53977dea61ed4d3797fe8792ece',
+  golSutunuYok: '88a2bfadbc3d7b63ae4e197529e6e9e8e477d607d17afc2178d8c36bea0d3604',
+  formVeCsYok: '001db6c75ba0ad81db2975a6f2e9798776f79db865e491fdf9b10be1d9c74d6e',
+  tablodaYok: 'aeb299b9b58b003bfd540f9d683220657dcd05ee5bf31086ff43d90f93a98893',
+  gecmisYok: '525d3d2701afd5f6d81298d5c9cc8e3239a6f53977dea61ed4d3797fe8792ece',
 }
 
 // Yalnızca form satırlarının özeti; sıra satırı kuralı değişmeden ÖNCEKİ kodla (d15ed57) alınmıştır. Sıra satırı

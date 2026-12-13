@@ -1,5 +1,7 @@
 import { CATEGORIES, getCategory, MAX_MATCHES_PER_CATEGORY, isCategoryId } from '../../config/categories'
 import { MEMBER_TEXT_FIELDS } from '../../config/memberTexts'
+import { REALIZED_MIN_N, REALIZED_WINDOW_DAYS } from '../../config/realized'
+import { shiftDate } from '../../utils/format'
 import type { MemberPayload } from './payload'
 
 // Yayın paketinin TAM şema denetimi. Paket şifrelenmeden hemen önce (admin) ve
@@ -11,7 +13,9 @@ export class MemberPayloadError extends Error {}
 
 /** Paketteki her nesne türünün izinli anahtarları (başka hiçbir anahtar bulunamaz) */
 export const MEMBER_KEYS = {
-  payload: ['v', 'n', 'publishedAt', 'texts', 'days', 'statistics', 'streak'],
+  payload: ['v', 'n', 'publishedAt', 'texts', 'days', 'statistics', 'streak', 'realized'],
+  /** Sürüm 8-15 paketler (realized alanı yok) */
+  payloadV15: ['v', 'n', 'publishedAt', 'texts', 'days', 'statistics', 'streak'],
   /** Sürüm 1-7 paketler (streak alanı yok) */
   payloadV7: ['v', 'n', 'publishedAt', 'texts', 'days', 'statistics'],
   streak: ['status', 'steps', 'past', 'totals'],
@@ -73,6 +77,9 @@ export const MEMBER_KEYS = {
   htScoreless: ['n', 'over'],
   /** Sürüm 14: İY 0.5 ÜST (*) notunu sağlayan maçlardan ilk yarısı 0-0 bitenler (n) ve 2. yarıda en az 2 gol olanlar (over) */
   ht05Note: ['n', 'over'],
+  /** Sürüm 16: kategori başlıklarındaki gerçekleşen oran; yalnızca gün aralığı ve kategori başına yüzde ile sayı */
+  realized: ['asOf', 'start', 'end', 'categories'],
+  realizedCategory: ['categoryId', 'rate', 'n'],
 } as const
 
 export const MEMBER_RELIABILITY_LEVELS = ['low', 'medium', 'high', 'unknown', 'unmeasured', 'market', 'market-partial'] as const
@@ -462,11 +469,36 @@ function streak(value: unknown, path: string, version: number): void {
   })
 }
 
+/**
+ * Gerçekleşen oran (sürüm 16). Pencere tam REALIZED_WINDOW_DAYS gündür ve hesap gününü aşmaz; kayıt defterindeki
+ * her kategori sırayla bir kez bulunur; yüzde yalnızca n ≥ REALIZED_MIN_N iken vardır.
+ */
+function realized(value: unknown, path: string): void {
+  if (value === null) return
+  const r = object(value, path, MEMBER_KEYS.realized)
+  const asOf = text(r.asOf, `${path}.asOf`, 10, DATE)
+  const start = text(r.start, `${path}.start`, 10, DATE)
+  const end = text(r.end, `${path}.end`, 10, DATE)
+  if (end > asOf) fail(`${path}.end`, 'hesap gününden sonra olamaz')
+  if (shiftDate(end, -(REALIZED_WINDOW_DAYS - 1)) !== start) fail(`${path}.start`, `pencere ${REALIZED_WINDOW_DAYS} gün olmalı`)
+  const rows = array(r.categories, `${path}.categories`, CATEGORIES.length)
+  if (rows.length !== CATEGORIES.length) fail(`${path}.categories`, 'her kategori bir kez bulunmalı')
+  rows.forEach((entry, i) => {
+    const p = `${path}.categories[${i}]`
+    const row = object(entry, p, MEMBER_KEYS.realizedCategory)
+    if (categoryKey(row.categoryId, `${p}.categoryId`) !== CATEGORIES[i].id) fail(`${p}.categoryId`, 'kayıt defterindeki sırayla olmalı')
+    const n = integer(row.n, `${p}.n`, 0, COUNT_MAX)
+    if (n < REALIZED_MIN_N) {
+      if (row.rate !== null) fail(`${p}.rate`, `n < ${REALIZED_MIN_N} iken yüzde bulunamaz`)
+    } else integer(row.rate, `${p}.rate`, 0, 100)
+  })
+}
+
 /** Paketi şemaya karşı denetler; uymuyorsa MemberPayloadError fırlatır. */
 export function assertMemberPayload(value: unknown): asserts value is MemberPayload {
   const version = typeof value === 'object' && value !== null ? (value as Obj).v : undefined
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15) fail('paket.v', 'desteklenmeyen paket sürümü')
-  const p = object(value, 'paket', (version as number) >= 8 ? MEMBER_KEYS.payload : MEMBER_KEYS.payloadV7)
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16) fail('paket.v', 'desteklenmeyen paket sürümü')
+  const p = object(value, 'paket', (version as number) >= 16 ? MEMBER_KEYS.payload : (version as number) >= 8 ? MEMBER_KEYS.payloadV15 : MEMBER_KEYS.payloadV7)
   integer(p.n, 'paket.n', 1, COUNT_MAX)
   text(p.publishedAt, 'paket.publishedAt', 24, ISO)
   const texts = object(p.texts, 'paket.texts', MEMBER_KEYS.texts)
@@ -478,4 +510,5 @@ export function assertMemberPayload(value: unknown): asserts value is MemberPayl
   stats(root.all, 'paket.statistics.all', p.v as number)
   stats(root.shared, 'paket.statistics.shared', p.v as number)
   if ((p.v as number) >= 8) streak(p.streak, 'paket.streak', p.v as number)
+  if ((p.v as number) >= 16) realized(p.realized, 'paket.realized')
 }

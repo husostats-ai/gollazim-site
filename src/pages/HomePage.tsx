@@ -9,12 +9,14 @@ import MemberKeyReminder from '../components/member/MemberKeyReminder'
 import NoData from '../components/NoData'
 import PageTitle from '../components/PageTitle'
 import PredictionRow from '../components/PredictionRow'
+import AdminRealizedLine from '../components/AdminRealizedLine'
 import { categoriesInGroup, GROUPS, HOME_PREVIEW_COUNT, standaloneCategories } from '../config/categories'
 import { comparePredictions } from '../services/analysis/engine'
 import { useApp } from '../state/AppContext'
 import { useDailyStatus } from '../state/useDailyStatus'
+import { useRealizedRates } from '../state/useRealizedRates'
 
-function Section({ title, to, children }: { title: string; to: string; children: ReactNode }) {
+function Section({ title, to, below, children }: { title: string; to: string; below?: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-2xl border border-line bg-navy-700 p-4">
       <div className="mb-1 flex items-center justify-between gap-3">
@@ -23,6 +25,7 @@ function Section({ title, to, children }: { title: string; to: string; children:
           TÜMÜNÜ GÖR
         </Link>
       </div>
+      {below}
       {children}
     </section>
   )
@@ -31,6 +34,7 @@ function Section({ title, to, children }: { title: string; to: string; children:
 export default function HomePage() {
   const { analysis, matches, dates, sortMode, loading } = useApp()
   const daily = useDailyStatus()
+  const realized = useRealizedRates()
 
   return (
     <>
@@ -51,7 +55,7 @@ export default function HomePage() {
             {standaloneCategories().map((c) => {
               const a = analysis[c.id]
               return (
-                <Section key={c.id} title={c.label} to={`/kategori/${c.slug}`}>
+                <Section key={c.id} title={c.label} to={`/kategori/${c.slug}`} below={<AdminRealizedLine rates={realized} categoryId={c.id} className="mb-1 text-xs" />}>
                   {a.predictions.length === 0 ? (
                     <div className="mt-2">
                       <EmptyAnalysis analysis={a} total={matches.length} />

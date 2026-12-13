@@ -5,9 +5,11 @@ import { MEMBER_HT_SCORELESS } from '../schema'
  * Testlerde paketi eski sürüme çevirirken istatistik alanı: sürüm 10-13'te eski htScoreless ({ n, over }; az maçta over
  * null) bulunur, ht05Note bulunmaz; sürüm 1-9'da ikisi de yoktur. Sayılar bu testlerin konusu değildir, biçim uyar.
  * Birden çok kez çağrılabilir (ör. önce sürüm 12'ye, sonra 9'a). Sürüm 15'ten eski her pakette seri skoru da
- * bulunmadığı için onu da çıkarır (withoutStreakScore).
+ * bulunmadığı için onu da çıkarır (withoutStreakScore). Sürüm 16'dan eski her pakette gerçekleşen oran (realized)
+ * da yoktur; onu da çıkarır.
  */
 export function withOldStats(p: MemberPayload, version: number): void {
+  if (version < 16) delete p.realized
   if (version < 15) withoutStreakScore(p)
   for (const scope of ['all', 'shared'] as const) {
     const s = p.statistics[scope]

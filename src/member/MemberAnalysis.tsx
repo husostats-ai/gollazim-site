@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import EmptyState from '../components/EmptyState'
+import RealizedRateLine from '../components/RealizedRateLine'
 import type { CategoryId } from '../config/categories'
 import type { MemberPayload } from '../services/member/payload'
+import { realizedEntryOf, realizedTitle } from '../config/realized'
 import { HOW_TO_READ, HOW_TO_READ_TITLE } from './howToRead'
 import MemberCard from './MemberCard'
 import MemberHighlights from './MemberHighlights'
@@ -42,6 +44,9 @@ export default function MemberAnalysis({ payload, today, initialDay = 0, initial
   const day = payload.days[Math.min(dayIndex, payload.days.length - 1)]
   const choices = categoryChoices(day)
   const list = listFor(day, categoryId)
+  // Sürüm 1-15 paketlerde alan yoktur (undefined), hiç sonuçlanmış kayıt yoksa null: satır çizilmez.
+  const realized = payload.realized ?? null
+  const realizedEntry = list === null ? null : realizedEntryOf(realized, list.categoryId)
   // Günler dar ekrana sığmayınca şerit yatay kayar; seçili gün görünür kalır.
   const selectedDay = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -93,6 +98,11 @@ export default function MemberAnalysis({ payload, today, initialDay = 0, initial
             </p>
             <MemberSortToggle mode={mode} onChange={changeSort} />
           </div>
+          {realized && realizedEntry && (
+            <div className="mt-1">
+              <RealizedRateLine entry={realizedEntry} title={realizedTitle(realized)} className="text-sm" />
+            </div>
+          )}
           <span className="sr-only" aria-live="polite" data-testid="member-sort-live">
             {announce}
           </span>

@@ -182,7 +182,8 @@ describe('yayın paketi: ham veri sızıntısı', () => {
 
   it('izinli anahtar listesi bilinçli değişir: liste bu testte sabitlenmiştir', () => {
     expect(MEMBER_KEYS).toEqual({
-      payload: ['v', 'n', 'publishedAt', 'texts', 'days', 'statistics', 'streak'],
+      payload: ['v', 'n', 'publishedAt', 'texts', 'days', 'statistics', 'streak', 'realized'],
+      payloadV15: ['v', 'n', 'publishedAt', 'texts', 'days', 'statistics', 'streak'],
       payloadV7: ['v', 'n', 'publishedAt', 'texts', 'days', 'statistics'],
       streak: ['status', 'steps', 'past', 'totals'],
       streakStep: ['date', 'home', 'away', 'league', 'time', 'categoryId', 'state', 'step', 'score'],
@@ -226,6 +227,8 @@ describe('yayın paketi: ham veri sızıntısı', () => {
       starsCategory: ['key', 'byStars'],
       htScoreless: ['n', 'over'],
       ht05Note: ['n', 'over'],
+      realized: ['asOf', 'start', 'end', 'categories'],
+      realizedCategory: ['categoryId', 'rate', 'n'],
     })
   })
 })
@@ -305,7 +308,7 @@ describe('yayın paketi: şema denetimi fazladan ya da eksik alanı reddeder', (
     expect(broken((p) => void ((firstItem(p) as { conflict: unknown }).conflict = 'piyasa'))).toThrow(MemberPayloadError)
     expect(broken((p) => void (p.days[0].lists[0].items[0].conflict = 'hesap'))).toThrow(MemberPayloadError)
     expect(broken((p) => void (p.days[0].lists.find((l) => l.categoryId === 'homeWin15')!.items[0].conflict = 'model'))).toThrow(MemberPayloadError)
-    expect(broken((p) => void ((p as { v: number }).v = 16))).toThrow(MemberPayloadError)
+    expect(broken((p) => void ((p as { v: number }).v = 17))).toThrow(MemberPayloadError)
     expect(broken((p) => void (p.days = []))).toThrow(MemberPayloadError)
     expect(broken((p) => void p.days[0].lists.reverse())).toThrow(MemberPayloadError)
   })
@@ -337,7 +340,7 @@ describe('yayın paketi: "aynı maçın diğer önerileri" yalnızca paketteki �
           entries += item.others!.length
         }
     expect(entries).toBeGreaterThan(100)
-    expect(payload.v).toBe(15)
+    expect(payload.v).toBe(16)
   })
 
   it('pakete girmeyen (ilk 15 dışında kalan) öneri bu satıra da girmez', () => {
@@ -954,9 +957,9 @@ describe('yayın paketi: seri takibi (sürüm 8)', () => {
   }
   const streak = payload.streak!
 
-  it('aktif serinin adımları, geçmiş seriler ve sayılar; paket sürümü 15 (adımda ve son maçta skor)', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(15)
-    expect(payload.v).toBe(15)
+  it('aktif serinin adımları, geçmiş seriler ve sayılar; paket sürümü 16 (sürüm 15: adımda ve son maçta skor)', () => {
+    expect(MEMBER_PAYLOAD_VERSION).toBe(16)
+    expect(payload.v).toBe(16)
     expect(streak).toEqual({
       status: 'active',
       steps: [
@@ -1073,8 +1076,9 @@ describe('yayın paketi: seri takibi (sürüm 8)', () => {
     const v14 = copy()
     ;(v14 as { v: number }).v = 14
     withoutStreakScore(v14)
+    delete v14.realized
     expect(() => assertMemberPayload(v14)).not.toThrow()
-    expect(rejects((_, p) => void ((p as { v: number }).v = 14))).toThrow('izinli olmayan alan: score')
+    expect(rejects((_, p) => { delete p.realized; (p as { v: number }).v = 14 })).toThrow('izinli olmayan alan: score')
   })
 
   it('manuallyClosed: yok / true / false geçerli; başka tür reddedilir', () => {
@@ -1259,8 +1263,8 @@ describe('yayın paketi: lig tablosundan form, gol ve gol yemediği maç (sürü
     expect(() => assertMemberPayload(v8)).not.toThrow()
     for (const d of v8.days) for (const m of d.matches) expect(Object.keys(m)).toEqual(MEMBER_KEYS.match)
     // Sürüm 8 pakette alan bulunamaz; sürüm 9 pakette isteğe bağlıdır.
-    expect(rejects((p) => void ((p as { v: number }).v = 8))).toThrow('izinli olmayan alan: homeForm, awayForm')
-    expect(rejects((p) => void ((p as { v: number }).v = 16))).toThrow('desteklenmeyen paket sürümü')
+    expect(rejects((p) => { delete p.realized; (p as { v: number }).v = 8 })).toThrow('izinli olmayan alan: homeForm, awayForm')
+    expect(rejects((p) => void ((p as { v: number }).v = 17))).toThrow('desteklenmeyen paket sürümü')
   })
 })
 
@@ -1368,7 +1372,7 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
   const kuzeyNote = (p: MemberPayload) => matchOf(p, 'Kuzey Yıldızı').note!
 
   it('"Üyelere göster" açık not maçında: yalnızca metin ve görsel (src, w, h)', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(15)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(16)
     const note = kuzeyNote(payload)
     expect(note).toEqual({ text: 'Kadro haberi maçtan önce bekleniyor.\nİki oyuncu sakat.', image: { src: NOTE_IMAGE.dataUrl, w: 4, h: 3 } })
     expect(Object.keys(note)).toEqual(['text', 'image'])
@@ -1432,13 +1436,13 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
   })
 
   it('şema: not yalnızca sürüm 13 pakette; sürüm 12 paket (notsuz) hâlâ açılır', () => {
-    expect(rejects((p) => void ((p as { v: number }).v = 12))).toThrow('izinli olmayan alan: note')
+    expect(rejects((p) => { delete p.realized; (p as { v: number }).v = 12 })).toThrow('izinli olmayan alan: note')
     const v12 = copy()
     ;(v12 as { v: number }).v = 12
     withoutNote(v12)
     withOldStats(v12, 12)
     expect(() => assertMemberPayload(v12)).not.toThrow()
-    expect(rejects((p) => void ((p as { v: number }).v = 16))).toThrow('desteklenmeyen paket sürümü')
+    expect(rejects((p) => void ((p as { v: number }).v = 17))).toThrow('desteklenmeyen paket sürümü')
   })
 
   it('şema: boş not, sınırı aşan ya da biçimsiz metin ve görsel, fazladan alan reddedilir', () => {
@@ -1469,9 +1473,9 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
 })
 
 describe('yayın paketi: ekran metinleri pakete girmez', () => {
-  it('"öneri" yerine kullanılan ekran metinleri (AI güven düzeyi, liste kaydı, analiz) pakette geçmez; sürüm 15', () => {
+  it('"öneri" yerine kullanılan ekran metinleri (AI güven düzeyi, liste kaydı, analiz) pakette geçmez; sürüm 16', () => {
     const json = JSON.stringify(buildMemberPayload(memberInput()))
-    expect(MEMBER_PAYLOAD_VERSION).toBe(15)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(16)
     for (const text of [MEMBER_AI_TITLE, 'AI öneri güveni', 'liste kaydı', 'liste kayıtları', 'diğer analizleri', 'diğer önerileri', 'yayınlanmış analiz yok', 'öneri']) {
       expect(json, text).not.toContain(text)
     }
