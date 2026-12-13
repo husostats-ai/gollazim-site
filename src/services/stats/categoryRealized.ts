@@ -27,11 +27,18 @@ function dedupe(picks: readonly Pick[]): Pick[] {
 }
 
 /**
+ * Gerçekleşme ölçümlerinin ortak kayıt filtresi: tekrarları ayıklar (aynı maç + kategori tek kayıt, en erken
+ * dondurulan), yalnızca sonuçlanmış (won / lost) kayıtları bırakır. Başlıktaki satır ve kalibrasyon tablosu
+ * (services/stats/calibration) bunu kullanır.
+ */
+export const decidedUniquePicks = (picks: readonly Pick[]): Pick[] => dedupe(picks).filter(isDecided)
+
+/**
  * Kategori bazında son REALIZED_WINDOW_DAYS günün gerçekleşen oranı. Saf fonksiyondur. Sonuçlanmış hiç kayıt
  * yoksa null döner (satır gösterilmez).
  */
 export function categoryRealizedRates(picks: readonly Pick[], today: string): RealizedRates | null {
-  const decided = dedupe(picks).filter((p) => isDecided(p) && p.date <= today)
+  const decided = decidedUniquePicks(picks).filter((p) => p.date <= today)
   if (decided.length === 0) return null
   const end = decided.reduce((latest, p) => (p.date > latest ? p.date : latest), decided[0].date)
   const start = shiftDate(end, -(REALIZED_WINDOW_DAYS - 1))

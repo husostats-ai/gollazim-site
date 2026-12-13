@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import PageTitle from '../components/PageTitle'
 import AiStatsCard from '../components/stats/AiStatsCard'
+import CalibrationCard from '../components/stats/CalibrationCard'
 import DailyStoryPanel from '../components/stats/DailyStoryPanel'
 import ScoreStatsCard from '../components/stats/ScoreStatsCard'
 import StatsSummaryPanel from '../components/stats/StatsSummaryPanel'
@@ -23,6 +24,7 @@ import { DATA_LABELS } from '../services/analysis/reliability'
 import { buildLegacyAiStats, buildPreMatchAiStats, MAIN_AI_CATEGORY_IDS, statsMatchIds } from '../services/ai/aiStats'
 import { hasGoalModel } from '../services/analysis/goalModel'
 import { aiRepo, matchesRepo, picksRepo, resultsRepo, sharedRepo, uploadsRepo } from '../services/data'
+import { CALIBRATION_NOTE, CALIBRATION_TITLE, calibrationBands } from '../services/stats/calibration'
 import { buildStarStats, recomputedNote } from '../services/stats/starStats'
 import { SCOPE_LABELS, sharedPicksOnly, type StatsScope } from '../services/story/shared'
 import { buildHtScorelessStats } from '../services/stats/htScoreless'
@@ -168,6 +170,8 @@ export default function StatsPage() {
     () => buildMarketStats(backfillMarket(mainPicks, legacyMatches, marketConflictLimit)),
     [mainPicks, legacyMatches, marketConflictLimit],
   )
+  /** Kalibrasyon tabloları: tüm dönem, tüm kayıtlar; ay seçici ve Tümü / Paylaşılan geçişi etkilemez */
+  const calibration = useMemo(() => calibrationBands(picks ?? []), [picks])
   if (picks === null) return <PageTitle title="İSTATİSTİK" />
 
   const categoryRows = categoryStats.byCategory.map((b) => ({ ...b, label: getCategory(b.key).label }))
@@ -402,6 +406,10 @@ export default function StatsPage() {
 
           <Card title="ZAMAN İÇİNDE BAŞARI" testId="period-card" note="Tarihler Türkiye saatine göredir; haftalar pazartesi başlar.">
             <PeriodSuccess daily={stats.daily} weekly={stats.weekly} monthly={stats.monthly} overall={stats.overall} today={today} testPrefix="admin" />
+          </Card>
+
+          <Card title={CALIBRATION_TITLE} testId="calibration-card" note={CALIBRATION_NOTE}>
+            <CalibrationCard stats={calibration} />
           </Card>
         </div>
       )}
