@@ -5,6 +5,8 @@ describe('Lig tablosu: okunan takım sayısı', () => {
   it('sabit listedeki ligde beklenen sayı listeden gelir; önceki tablo yok sayılır', () => {
     expect(teamCountCheck('France · Ligue 1', 16, 16)).toEqual({ read: 16, expected: 18, source: 'config', mismatch: true })
     expect(teamCountCheck('England · Premier League', 20, 19)).toEqual({ read: 20, expected: 20, source: 'config', mismatch: false })
+    expect(teamCountCheck('England · Professional Development League', 17, null)).toEqual({ read: 17, expected: 17, source: 'config', mismatch: false })
+    expect(teamCountCheck('England · Professional Development League', 16, 17)?.mismatch).toBe(true)
   })
 
   it('listede olmayan ligde önceki kayıtlı tablo kullanılır', () => {

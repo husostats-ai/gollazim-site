@@ -12,6 +12,7 @@ export const LEAGUE_TEAM_COUNTS: Readonly<Record<string, number>> = {
   'England · Championship': 24,
   'England · EFL League One': 24,
   'England · EFL League Two': 24,
+  'England · Professional Development League': 17,
   'Spain · La Liga': 20,
   'Italy · Serie A': 20,
   'Germany · Bundesliga': 18,

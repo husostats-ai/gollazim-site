@@ -9,7 +9,9 @@ import { assembleBackup, isBackupFile } from '../data/backupFormat'
 import { ageGroup, aliasId, findStanding, matchTeams, normalizeAliases, normalizeLeagueTables, normalizeTeam, NOT_IN_TABLE } from './matching'
 import { fitsAverage, checkRow, NO_PPG_WARNING, parseLeagueTable, TABLE_REJECTED } from './parser'
 import { CHAMPIONSHIP_CELL_PER_LINE } from './__fixtures__/championshipCellPerLine'
+import { DEVELOPMENT_LEAGUE_CELL_PER_LINE } from './__fixtures__/developmentLeagueCellPerLine'
 import { SCOTLAND_PREMIERSHIP_SPLIT } from './__fixtures__/scotlandPremiership'
+import { teamCountCheck, teamCountWarning } from './expectedTeams'
 import { FORM_BLOCK_TEXT, matchForms, matchStandings, playedHint, ppgDiffers, roundConsistent, STANDING_BLOCK_TEXT, standingInfo, tableAgeText } from './standing'
 import { nextSnapshot, normalizeSnapshots, sameRows, seedSnapshots, snapshotAt, snapshotId } from './history'
 import { buildMemberPayload } from '../member/payload'
@@ -773,7 +775,129 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
     missing.splice(missing.indexOf('Stoke City') + 16, 1) // CS hücresi silinir
     const result = parseLeagueTable(missing.join('\n'))
     expect(result.rows).toEqual([])
-    expect(result.errors[0].message).toMatch(/^Stoke City · sütun sayısı: başlıkta 17 adlı sütun var \(xGF'den sonra 2 adsız sütun olabilir\), bu takımda 18 değer var/)
+    expect(result.errors[0].message).toMatch(/^Stoke City · sütun sayısı: başlıkta 17 adlı sütun var \(xGF'den sonra 0–2 adsız sütun olabilir\), bu takımda 18 değer var, tablonun geri kalanında 19/)
+  })
+
+  describe('xGF ile 1.5+ arasındaki adsız sütun sayısı (0, 1 ya da 2) lige göre değişir', () => {
+    const teams = parseLeagueTable(CH).rows.map((r) => r.team)
+    // Değer hücresi konumları takım adından sonra (0: MP): 17 xGF, 18 ve 19 adsız, 20 1.5+, 21 2.5+, 22 AVG
+    const XGF = 17
+    const UNNAMED_1 = 18
+    const UNNAMED_2 = 19
+    const BTTS = 16
+    /** Her takımın verilen konumlardaki hücrelerini siler (konumlar silinmeden önceki düzene göre) */
+    const dropCells = (source: string[], offsets: number[], only?: string) => {
+      const out = [...source]
+      for (const team of only ? [only] : teams) {
+        const at = out.indexOf(team) + 1
+        for (const offset of [...offsets].sort((a, b) => b - a)) out.splice(at + offset, 1)
+      }
+      return out
+    }
+    /** Her takımda xGF'nin arkasına bir hücre ekler */
+    const addAfterXgf = (source: string[], value: string) => {
+      const out = [...source]
+      for (const team of teams) out.splice(out.indexOf(team) + 1 + XGF + 1, 0, value)
+      return out
+    }
+    /** İlk n takım: n+1'inci takımın sıra hücresinden itibaren kesilir */
+    const firstTeams = (source: string[], n: number) => {
+      const out = source.slice(0, source.indexOf(teams[n]))
+      while (!/^\d+$/.test(out.pop()!));
+      return out
+    }
+    /** Professional Development League (U21) düzeni: 17 takım, xGF'den sonra tek adsız sütun (18 değer) */
+    const U21 = firstTeams(dropCells(lines, [UNNAMED_1]), 17)
+
+    it('tek adsız sütun (18 değer, 17 takım): tablo kabul edilir, adsız sütun hiçbir alana yazılmaz', () => {
+      const { rows, errors, warnings } = parseLeagueTable(U21.join('\n'))
+      expect(errors).toEqual([])
+      expect(warnings).toEqual([])
+      expect(rows).toHaveLength(17)
+      expect(rows.map((r) => r.rank)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1))
+      const wolves = rows[0]
+      expect(values(wolves)).toEqual([1, 'Wolverhampton Wanderers', 20, 12, 5, 3, 36, 20, 16, 41, 'WWDWW', 2.05, 35, 60, 1.85, undefined, undefined, 70, 60, 2.8])
+      for (const row of rows) {
+        expect(row).not.toHaveProperty('cards')
+        expect(row).not.toHaveProperty('corners')
+      }
+    })
+
+    it('gerçek Professional Development League (U21) kopyası: 17 takımın hepsi okunur, adsız sütun yazılmaz', () => {
+      const text = DEVELOPMENT_LEAGUE_CELL_PER_LINE
+      const { rows, errors, warnings } = parseLeagueTable(text)
+      expect(errors).toEqual([])
+      expect(warnings).toEqual([])
+      expect(rows).toHaveLength(17)
+      expect(rows.map((r) => r.rank)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1))
+      const byTeam = (team: string) => values(rows.find((r) => r.team === team)!)
+      expect(byTeam('Swansea City U21')).toEqual([1, 'Swansea City U21', 12, 8, 0, 4, 28, 17, 11, 24, 'LWWWW', 2, 25, 58, 1.59, undefined, undefined, 100, 67, 3.75])
+      expect(byTeam('Millwall U21')).toEqual([17, 'Millwall U21', 7, 2, 0, 5, 10, 15, -5, 6, 'LLWWL', 0.86, 14, 43, 1.61, undefined, undefined, 71, 71, 3.57])
+      for (const row of rows) {
+        expect(row).not.toHaveProperty('cards')
+        expect(row).not.toHaveProperty('corners')
+        expect(row).not.toHaveProperty('proj')
+      }
+      expect(teamCountWarning(teamCountCheck('England · Professional Development League', rows.length, null))).toBeNull()
+
+      // Bir satırda eksik hücre (Bolton'un BTTS'i): tablo bütünüyle reddedilir
+      const u21Lines = text.split('\n')
+      u21Lines.splice(u21Lines.indexOf('Bolton Wanderers U21') + 1 + BTTS, 1)
+      const broken = parseLeagueTable(u21Lines.join('\n'))
+      expect(broken.rows).toEqual([])
+      expect(broken.errors[0].message).toMatch(/^Bolton Wanderers U21 · sütun sayısı: .*bu takımda 17 değer var, tablonun geri kalanında 18; sütunlar eşlenemedi\. Tablo kabul edilmedi/)
+    })
+
+    it('17, 18 ve 19 değerli tablolar kabul edilir; kart ve korner yalnızca 19 değerde okunur', () => {
+      const v17 = parseLeagueTable(dropCells(lines, [UNNAMED_1, UNNAMED_2]).join('\n'))
+      const v18 = parseLeagueTable(dropCells(lines, [UNNAMED_2]).join('\n'))
+      const v19 = parseLeagueTable(CH)
+      for (const result of [v17, v18, v19]) {
+        expect(result.errors).toEqual([])
+        expect(result.rows).toHaveLength(24)
+        expect(result.rows[0]).toMatchObject({ xgf: 1.85, over15: 70, over25: 60, avgGoals: 2.8 })
+      }
+      expect(v17.rows[0]).not.toHaveProperty('cards')
+      expect(v18.rows[0]).not.toHaveProperty('cards')
+      expect(v18.rows[0]).not.toHaveProperty('corners')
+      expect(v19.rows[0]).toMatchObject({ cards: 4, corners: 10.8 })
+    })
+
+    it('16 ve 20 değerli tablolar reddedilir', () => {
+      const v16 = parseLeagueTable(dropCells(lines, [BTTS, UNNAMED_1, UNNAMED_2]).join('\n'))
+      expect(v16.rows).toEqual([])
+      expect(v16.errors[0].message).toMatch(/^Wolverhampton Wanderers · sütun sayısı: başlıkta 17 adlı sütun var \(xGF'den sonra 0–2 adsız sütun olabilir\), bu takımda 16 değer var; sütunlar eşlenemedi\. Tablo kabul edilmedi/)
+      expect(v16.errors).toHaveLength(24)
+      const v20 = parseLeagueTable(addAfterXgf(lines, '7.50').join('\n'))
+      expect(v20.rows).toEqual([])
+      expect(v20.errors[0].message).toMatch(/bu takımda 20 değer var; sütunlar eşlenemedi/)
+    })
+
+    it('tek adsız sütunlu tabloda bir satırda eksik ya da fazla hücre: tablo bütünüyle reddedilir', () => {
+      const missing = parseLeagueTable(dropCells(U21, [BTTS], 'Stoke City').join('\n'))
+      expect(missing.rows).toEqual([])
+      expect(missing.errors).toHaveLength(1)
+      expect(missing.errors[0].message).toMatch(/^Stoke City · sütun sayısı: .*bu takımda 17 değer var, tablonun geri kalanında 18; sütunlar eşlenemedi\. Tablo kabul edilmedi/)
+
+      const extra = [...U21]
+      extra.splice(extra.indexOf('Stoke City') + 1 + XGF + 1, 0, '4.10')
+      const result = parseLeagueTable(extra.join('\n'))
+      expect(result.rows).toEqual([])
+      expect(result.errors[0].message).toMatch(/^Stoke City · sütun sayısı: .*bu takımda 19 değer var, tablonun geri kalanında 18/)
+    })
+
+    it('sağdaki ve soldaki sabit sütunlar yine denetlenir; tek adsız sütun sayı olmalı', () => {
+      const at = (team: string, offset: number, value: string) => {
+        const copy = [...U21]
+        copy[copy.indexOf(team) + 1 + offset] = value
+        return parseLeagueTable(copy.join('\n'))
+      }
+      // U21 düzeninde: 17 xGF, 18 adsız, 19 1.5+, 20 2.5+, 21 AVG
+      expect(at('Stoke City', 21, '3.10')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Stoke City · AVG: 3\.10, \(GF\+GA\)\/MP ise 2\.50/) }] })
+      expect(at('Stoke City', 19, '1.20')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Stoke City · 1\.5\+: “1\.20” yüzde değil/) }] })
+      expect(at('Stoke City', 17, '70%')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Stoke City · xGF: “70%” sayı değil/) }] })
+      expect(at('Stoke City', 18, '70%')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Stoke City · xGF'den sonraki adsız sütun: “70%” sayı değil/) }] })
+    })
   })
 
   it('sıra hücresi eksik ya da sıra atlıyorsa tablo reddedilir', () => {

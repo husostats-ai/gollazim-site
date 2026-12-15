@@ -173,6 +173,10 @@ Görsellerde bahis diline yakın terimler kullanılmaz: sonuç görsellerinde "G
 
 Admin → LİG TABLOSU YAPIŞTIR önizlemesi okunan takım sayısını ligin beklenen takım sayısıyla karşılaştırır (`src/services/league/expectedTeams.ts`). Beklenen sayı elle tutulan listeden (`LEAGUE_TEAM_COUNTS`; büyük ligler ve Avrupa kupalarının lig aşaması), listede olmayan ligde o ligin bir önceki kayıtlı tablosundan gelir; ikisi de yoksa denetlenmez. Uyuşmazsa "N takım eksik / fazla" uyarısı çıkar; **kaydetmek engellenmez**. Analizi, kartı ve dondurmayı etkilemez. Sezon değişince listedeki sayılar elle güncellenir.
 
+## Lig tablosu: xGF'den sonraki adsız sütunlar
+
+FootyStats'in hücre başına satır kopyasında xGF ile 1.5+ arasındaki sütunların başlığı yazmaz ve sayıları lige göre değişir: Championship'te 2, Professional Development League'de (U21) 1. Ayrıştırıcı (`src/services/league/parser.ts`) xGF'ye kadar olan sütunları başlıktaki adlarıyla soldan, 1.5+, 2.5+ ve AVG'yi sağdan okur; aradaki 0, 1 ya da 2 adsız sütunu kabul eder. Bu sayı tablonun **bütün satırlarında aynı** olmalı; bir satırda eksik ya da fazla hücre varsa tablo bütünüyle reddedilir. Yalnızca 2 adsız sütunda bunlar kart ve korner olarak saklanır; tek adsız sütun hangisi olduğu belli olmadığından sayı mı diye denetlenir, hiçbir alana yazılmaz.
+
 ## Dünün özeti: Instagram Story görseli (yalnızca admin)
 
 İstatistik sekmesindeki "Dünün özeti" kartında "Instagram Story görseli indir" düğmesi (`src/services/image/yesterdayStory.ts`). Kartta seçili gün ve Tümü / Paylaşılan seçimi neyse onu 1080 × 1920 PNG olarak indirir; hesap kartın kendisiyle aynıdır (`buildStats`). Diğer Story görsellerinin altyapısını kullanır (arka plan, logo rozeti, alt blok, yazı tipi, PNG). Üye sitesine, pakete (`payloadVersion` değişmedi) ve paylaşım kayıtlarına girmez.

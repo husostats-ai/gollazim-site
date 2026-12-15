@@ -7,8 +7,11 @@
 //
 // Aralık 2026 FootyStats görünümü: her hücre ayrı satırda gelir (sekme yok). Sıra hücresinin
 // ardından ayrı satırda sıra değişimi ("▲2", "▼1") gelebilir; başlıkta "Proj" sütunu vardır ve
-// xGF'den sonraki iki adsız sütunun (kart, korner) başlığı hiç yazmaz. Bu biçimde sütunlar
-// başlıktaki adlarına göre eşlenir, tanınmayan sütunlar atlanır.
+// xGF ile 1.5+ arasındaki adsız sütunların başlığı hiç yazmaz. Bu biçimde sütunlar başlıktaki
+// adlarına göre eşlenir, tanınmayan sütunlar atlanır. Adsız sütun sayısı lige göre değişir (0, 1
+// ya da 2; Championship'te 2, Professional Development League'de 1) ama bir tablonun bütün
+// satırlarında aynı olmalıdır. Yalnızca 2 adsız sütun varken bunlar sırayla kart ve korner olarak
+// okunur; 1 adsız sütun hangisi olduğu belli olmadığından sayı mı diye denetlenir ve atılır.
 //
 // Tek bir satır bile okunamaz ya da sağlamadan geçmezse tablo bütünüyle reddedilir (rows boş
 // döner); hatalar satır, takım ve sütunla bildirilir. Daha önce kaydedilmiş tablolar yeniden
@@ -262,6 +265,10 @@ const LAST5_COLUMN = 'Last 5'
 /** Başlıkta adı yazmayan sütunlar; eski kopyada da xGF'den sonra gelir ve kart, korner olarak okunur */
 const CARDS = '(adsız 1: kart)'
 const CORNERS = '(adsız 2: korner)'
+/** Tek adsız sütun: kart mı korner mi olduğu belli değil; sayı olmalı ama hiçbir alana yazılmaz */
+const UNNAMED_UNKNOWN = '(adsız sütun)'
+/** xGF ile 1.5+ arasında olabilecek en fazla adsız sütun */
+const MAX_UNNAMED = 2
 
 const FORM_CELL = /^[WDL]$/i
 const PERCENT_CELL = /^\d{1,3}%$/
@@ -337,51 +344,94 @@ function parseCellPerLine(lines: string[]): TableParseResult | null {
     if (stray) tableError(stray.index, `Tablonun sonunda bir takıma bağlanamayan değer var (“${stray.cell}”); bir takımın sıra hücresi eksik olabilir.`)
   }
 
+  // Adsız sütun sayısı bütün satırlarda aynı olmalı: çoğunluğun sayısı tablonun düzeni sayılır,
+  // ondan sapan satır (eksik ya da fazla hücre) tabloyu reddeder.
+  const columns = names.filter((name) => name !== 'Team')
+  const shapes = blocks.map((block) => blockShape(block, columns))
+  const layout = tableUnnamed(shapes.map((s) => s.unnamed))
+
   const seenTeams = new Set<string>()
   let previousRank: number | null = null
-  for (const block of blocks) {
-    const row = readCellBlock(block, names, cells, errors)
+  blocks.forEach((block, b) => {
+    const row = readCellBlock(block, columns, shapes[b], layout, cells, errors)
     if (previousRank !== null && block.rank !== previousRank + 1) {
       errors.push({ line: block.start + 1, text: blockText(block, cells), message: `${block.team} · sıra: ${block.rank}, beklenen ${previousRank + 1}. Sıralar kesintisiz olmalı (eksik ya da yinelenen takım).` })
     }
     previousRank = block.rank
-    if (!row) continue
+    if (!row) return
     if (seenTeams.has(row.team)) {
       errors.push({ line: block.start + 1, text: blockText(block, cells), message: `“${row.team}” tabloda birden fazla kez geçiyor.` })
-      continue
+      return
     }
     seenTeams.add(row.team)
     rows.push(row)
-  }
+  })
   return { rows, errors, warnings }
 }
 
-const blockText = (block: CellBlock, cells: string[]): string => [cells[block.start], block.team, ...block.values.map((v) => v.cell)].join(' ')
+interface BlockShape {
+  /** "Last 5" sütununun adlı sütunlar içindeki yeri; yoksa -1 */
+  formAt: number
+  /** "Last 5" sütununun tuttuğu hücre sayısı: o konumdaki ardışık sonuç harfleri (en fazla 5) */
+  formCount: number
+  /** "Last 5" tek değer sayılarak satırdaki değer sayısı */
+  valueCount: number
+  /** Adlı sütunlardan fazla olan değer sayısı (eksikse eksi) */
+  unnamed: number
+}
 
-/** Bir takım bloğunu başlıktaki adlara göre okur; okunamazsa hatayı ekler ve null döner */
-function readCellBlock(block: CellBlock, names: string[], cells: string[], errors: TableParseError[]): ParsedTableRow | null {
-  const { team, values } = block
-  const fail = (message: string) => {
-    errors.push({ line: block.start + 1, text: blockText(block, cells), message: `${team} · ${message}` })
-    return null
-  }
-
-  // "Last 5" sütununun kaç hücre tuttuğu: o konumdaki ardışık sonuç harfleri (en fazla 5).
-  const columns = names.filter((name) => name !== 'Team')
+function blockShape(block: CellBlock, columns: string[]): BlockShape {
+  const { values } = block
   const formAt = columns.indexOf(LAST5_COLUMN)
   let formCount = 0
   if (formAt >= 0) {
     while (formAt + formCount < values.length && formCount < 5 && FORM_CELL.test(values[formAt + formCount].cell)) formCount++
   }
-  const namedCount = columns.length - (formAt >= 0 ? 1 : 0) + formCount
+  const valueCount = values.length - formCount + (formAt >= 0 ? 1 : 0)
+  return { formAt, formCount, valueCount, unnamed: valueCount - columns.length }
+}
 
-  // Başlıkta adı yazmayan iki sütun (kart, korner) xGF'nin hemen arkasına konur; başka fark kabul edilmez.
-  const extra = values.length - namedCount
-  const xgfAt = columns.indexOf('xGF')
-  if (extra === 2 && xgfAt >= 0) columns.splice(xgfAt + 1, 0, CARDS, CORNERS)
-  else if (extra !== 0) {
-    return fail(`sütun sayısı: başlıkta ${columns.length} adlı sütun var (xGF'den sonra 2 adsız sütun olabilir), bu takımda ${values.length - formCount + (formAt >= 0 ? 1 : 0)} değer var; sütunlar eşlenemedi.`)
+/** Tablonun adsız sütun sayısı: satırların çoğunluğundaki sayı (eşitlikte önce gelen) */
+function tableUnnamed(counts: number[]): number {
+  const tally = new Map<number, number>()
+  for (const count of counts) tally.set(count, (tally.get(count) ?? 0) + 1)
+  let best = counts[0]
+  for (const [count, n] of tally) if (n > tally.get(best)!) best = count
+  return best
+}
+
+const blockText = (block: CellBlock, cells: string[]): string => [cells[block.start], block.team, ...block.values.map((v) => v.cell)].join(' ')
+
+/** Bir takım bloğunu başlıktaki adlara göre okur; okunamazsa hatayı ekler ve null döner */
+function readCellBlock(
+  block: CellBlock,
+  namedColumns: string[],
+  shape: BlockShape,
+  tableLayout: number,
+  cells: string[],
+  errors: TableParseError[],
+): ParsedTableRow | null {
+  const { team, values } = block
+  const { formAt, formCount, unnamed } = shape
+  const fail = (message: string) => {
+    errors.push({ line: block.start + 1, text: blockText(block, cells), message: `${team} · ${message}` })
+    return null
   }
+
+  // Adsız sütunlar xGF'nin hemen arkasına konur: xGF'ye kadar olan sütunlar soldan, ondan sonraki
+  // adlı sütunlar (1.5+, 2.5+, AVG) sağdan aynı yere düşer. Sayı 0–2 olmalı ve tablonun geri
+  // kalanıyla aynı olmalı; başka her fark (eksik ya da fazla hücre) tabloyu reddeder.
+  const columns = [...namedColumns]
+  const xgfAt = columns.indexOf('xGF')
+  const allowed = xgfAt >= 0 ? MAX_UNNAMED : 0
+  const tableAllowed = tableLayout >= 0 && tableLayout <= allowed
+  if (unnamed !== tableLayout || !tableAllowed) {
+    const range = allowed > 0 ? `xGF'den sonra 0–${allowed} adsız sütun olabilir` : 'adsız sütun olamaz'
+    const others = unnamed !== tableLayout && tableAllowed ? `, tablonun geri kalanında ${columns.length + tableLayout}` : ''
+    return fail(`sütun sayısı: başlıkta ${columns.length} adlı sütun var (${range}), bu takımda ${shape.valueCount} değer var${others}; sütunlar eşlenemedi.`)
+  }
+  if (unnamed === 2) columns.splice(xgfAt + 1, 0, CARDS, CORNERS)
+  else if (unnamed === 1) columns.splice(xgfAt + 1, 0, UNNAMED_UNKNOWN)
 
   const read: Record<string, string> = {}
   let letters = ''
@@ -443,6 +493,7 @@ function readCellBlock(block: CellBlock, names: string[], cells: string[], error
     percent('2.5+', 'over25') &&
     amount('AVG', 'avgGoals')
   if (!ok) return null
+  if (read[UNNAMED_UNKNOWN] !== undefined && toAmount(read[UNNAMED_UNKNOWN]) === null) return fail(`xGF'den sonraki adsız sütun: “${read[UNNAMED_UNKNOWN]}” sayı değil.`)
   if (row.avgGoals !== undefined && !fitsAverage(row.avgGoals, row)) return fail(`AVG: ${read.AVG}, (GF+GA)/MP ise ${((row.goalsFor + row.goalsAgainst) / row.played).toFixed(2)}; sütunlar kaymış olabilir.`)
   return row
 }
