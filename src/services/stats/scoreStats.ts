@@ -66,6 +66,26 @@ export function scoreRow(id: ScoreSourceId, label: string, pairs: [ScoreLine, Sc
   }
 }
 
+/**
+ * Bir kaynağın maç başına tahmin skoru: referans sabit skor, Model dondurulmuş anlık görüntünün skoru,
+ * yapay zekâ maç başlamadan kaydedilmiş skor tahmini. Tahmin yoksa null/undefined.
+ */
+export function scorePredictor(
+  source: (typeof SCORE_SOURCES)[number],
+  verdicts: AiVerdict[],
+): (match: Match) => ScoreLine | null | undefined {
+  if (source.reference) {
+    const reference = source.reference
+    return () => reference
+  }
+  if (source.id === 'model') return (match) => match.scoreSnapshot?.best
+  const provider = source.id as AiProvider
+  return (match) => {
+    const verdict = verdicts.find((v) => v.matchId === match.id && v.provider === provider)
+    return verdict?.score && !verdict.scoreLate ? verdict.score : null
+  }
+}
+
 /** Girilmiş maç sonucu; maç tamamlanmadıysa ya da skor yoksa null */
 export const actualScore = (result: MatchResult | undefined): ScoreLine | null =>
   result && result.status === 'completed' && result.ftHome !== null && result.ftAway !== null ? { home: result.ftHome, away: result.ftAway } : null
@@ -94,18 +114,8 @@ export function buildScoreStats({ matches, results, verdicts }: ScoreStatsInput,
       const predicted = predict(match)
       return predicted ? [[predicted, actual] as [ScoreLine, ScoreLine]] : []
     })
-  const aiScore = (provider: AiProvider) => (match: Match) => {
-    const verdict = verdicts.find((v) => v.matchId === match.id && v.provider === provider)
-    return verdict?.score && !verdict.scoreLate ? verdict.score : null
-  }
   return {
-    rows: sources.map((source) =>
-      scoreRow(
-        source.id,
-        source.label,
-        pairsFor(source.reference ? () => source.reference : source.id === 'model' ? (m) => m.scoreSnapshot?.best : aiScore(source.id as AiProvider)),
-      ),
-    ),
+    rows: sources.map((source) => scoreRow(source.id, source.label, pairsFor(scorePredictor(source, verdicts)))),
     scored: scored.length,
     late: verdicts.filter((v) => v.score && v.scoreLate && scoredIds.has(v.matchId)).length,
   }

@@ -401,7 +401,7 @@ export default function StatsPage() {
             title="SKOR TAHMİNLERİ (DENEY)"
             note="Skor modelinin ve yapay zekâların tahmin ettiği skor ile girilen gerçek skor. İç kullanım içindir; görsellere ve paylaşım metinlerine girmez."
           >
-            <ScoreStatsCard matches={legacyMatches} results={results} verdicts={verdicts} month={month} />
+            <ScoreStatsCard matches={legacyMatches} results={results} verdicts={verdicts} uploads={uploads} month={month} />
           </Card>
 
           <Card title="ZAMAN İÇİNDE BAŞARI" testId="period-card" note="Tarihler Türkiye saatine göredir; haftalar pazartesi başlar.">
