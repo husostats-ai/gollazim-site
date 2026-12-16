@@ -11,10 +11,16 @@ import { memberBuildDigest } from './uye-derleme-ozeti.mjs'
 
 export const MEMBER_SITE_BASE = '/gollazim-uye/'
 
+/** Ana ekrana eklenebilir uygulama (PWA) dosyaları: manifest, simgeler ve service worker */
+export const PWA_ICONS = ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']
+const PWA_ROOT_FILES = ['manifest.webmanifest', 'sw.js', ...PWA_ICONS]
+/** index.html'in başvurabileceği kök dosyalar (göreli) */
+const PAGE_ROOT_REFERENCES = ['./favicon.png', './manifest.webmanifest', './apple-touch-icon.png']
+
 /** Kökte bulunabilecek dosyalar (birebir) ve assets/ altındaki dosya adı kalıpları */
-const ROOT_FILES = ['favicon.png', 'index.html', 'logo-256.png', 'robots.txt', 'surum.json']
+const ROOT_FILES = ['favicon.png', 'index.html', 'logo-256.png', 'robots.txt', 'surum.json', ...PWA_ROOT_FILES]
 const ASSET_PATTERNS = [/^assets\/uye-[A-Za-z0-9_-]+\.js$/, /^assets\/uye-[A-Za-z0-9_-]+\.css$/, /^assets\/inter-latin(-ext)?-wght-normal-[A-Za-z0-9_-]+\.woff2$/]
-const TEXT = /\.(html|js|css|json|txt)$/
+const TEXT = /\.(html|js|css|json|txt|webmanifest)$/
 
 // Desenler parça parça yazılır ki bu dosyanın kendisi (ve onu içe aktaran testler) eşleşmesin.
 /** Üye sitesinde bulunmaması gereken kod ve metin izleri */
@@ -105,10 +111,26 @@ export function checkMemberBuild(dir) {
   if (!/<title>GOLLAZIM<\/title>/.test(page)) problems.push('index.html: başlık beklenenden farklı')
   if (!/<link rel="icon" type="image\/png" href="\.\/favicon\.png"/.test(page)) problems.push('index.html: simge bağlantısı yok')
   const references = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1])
-  const outside = references.filter((r) => !r.startsWith(`${MEMBER_SITE_BASE}assets/`) && r !== './favicon.png')
+  const outside = references.filter((r) => !r.startsWith(`${MEMBER_SITE_BASE}assets/`) && !PAGE_ROOT_REFERENCES.includes(r))
   if (outside.length > 0) problems.push(`index.html: beklenmeyen adres: ${outside.join(', ')}`)
   for (const reference of references.filter((r) => r.startsWith(MEMBER_SITE_BASE))) if (!paths.includes(reference.slice(MEMBER_SITE_BASE.length))) problems.push(`index.html: çıktıda olmayan dosyaya işaret ediyor: ${reference}`)
   if (/https?:\/\//.test(page)) problems.push('index.html: dış adres içeriyor')
+  if (!/<link rel="manifest" href="\.\/manifest\.webmanifest"/.test(page)) problems.push('index.html: manifest bağlantısı yok')
+
+  // 3b) PWA: manifest yalnızca kapsam içini ve çıktıdaki simgeleri gösterir; service worker şifreli
+  // pakete, oturum deposuna ve dış adreslere hiç dokunmaz (önbelleğe yalnızca sitenin kendi dosyaları girer).
+  try {
+    const manifest = JSON.parse(files.find((f) => f.path === 'manifest.webmanifest')?.content.toString('utf8') ?? '')
+    if (manifest.start_url !== './' || manifest.scope !== './') throw new Error('başlangıç adresi ve kapsam "./" olmalı')
+    for (const icon of manifest.icons ?? []) if (!PWA_ICONS.includes(icon.src)) throw new Error(`çıktıda olmayan simge: ${icon.src}`)
+    if (/https?:\/\//.test(JSON.stringify(manifest))) throw new Error('dış adres içeriyor')
+  } catch (error) {
+    problems.push(`manifest.webmanifest geçersiz (${error.message})`)
+  }
+  const worker = files.find((f) => f.path === 'sw.js')?.content.toString('utf8') ?? ''
+  if (/gollazim-yayin|paket\.json/.test(worker)) problems.push('sw.js: şifreli pakete işaret ediyor')
+  if (new RegExp('session' + 'Storage|local' + 'Storage|crypto\\.subtle|https?://').test(worker)) problems.push('sw.js: oturum deposu, şifre çözme ya da dış adres kullanıyor')
+  if (worker.includes('__UYE_SW__')) problems.push('sw.js: derleme bilgisi yazılmamış')
 
   // 4) Sürüm bilgisi
   let commit = null

@@ -74,6 +74,9 @@ const ALLOWED = [
   'src/member/howToRead.ts',
   'src/member/legalNotice.ts',
   'src/member/main.tsx',
+  // Yalnızca ayrı üye sitesinin girişinden: yükleme önerisi ve service worker kaydı
+  'src/member/pwa/PwaBar.tsx',
+  'src/member/pwa/pwaClient.ts',
   'src/member/MemberHighlights.tsx',
   'src/member/MemberSortToggle.tsx',
   'src/member/view.ts',
@@ -122,6 +125,16 @@ describe('üye sayfasının içe aktarma sınırı', () => {
     expect(files.filter((f) => forbidden.some((p) => p.test(f)))).toEqual([])
   })
 
+  it('service worker yalnızca kendi karar mantığını içe aktarır; uygulamanın hiçbir parçasına ulaşmaz', () => {
+    expect(reachable(['src/member/pwa/sw.ts'])).toEqual(['src/member/pwa/sw.ts', 'src/member/pwa/swCore.ts'])
+    // Uygulama da service worker mantığını içe aktarmaz (ortak parça oluşmaz).
+    expect(files.filter((f) => /pwa\/sw(Core)?\.ts$/.test(f))).toEqual([])
+  })
+
+  it('PWA kodu yalnızca ayrı üye sitesinin girişindedir; admin sitesindeki üye rotası (MemberApp) ona ulaşmaz', () => {
+    expect(reachable(['src/member/MemberApp.tsx']).filter((f) => f.includes('/pwa/'))).toEqual([])
+  })
+
   it('src/member altındaki her bileşen denetimin kapsamındadır', () => {
     const sources = readdirSync('src/member').filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.test.ts')).map((f) => `src/member/${f}`)
     expect(sources.filter((f) => !files.includes(f))).toEqual([])
@@ -139,16 +152,17 @@ describe('üye sayfasının içe aktarma sınırı', () => {
     expect(reachable(['src/AdminRoot.tsx']).filter((f) => f.startsWith('src/member/'))).toEqual([])
   })
 
-  it('ayrı üye sitesinin girişi yalnızca üye uygulamasını ve stili yükler', () => {
+  it('ayrı üye sitesinin girişi yalnızca üye uygulamasını, PWA bandını ve stili yükler', () => {
     const entry = readFileSync('src/member/main.tsx', 'utf8')
-    expect(runtimeImports('src/member/main.tsx').filter((s) => s.startsWith('.')).sort()).toEqual(['../index.css', './MemberApp'])
+    expect(runtimeImports('src/member/main.tsx').filter((s) => s.startsWith('.')).sort()).toEqual(['../index.css', './MemberApp', './pwa/PwaBar'])
     // Admin parçası, oturum yönlendirmesi ya da tembel yükleme yok; uygulama kökte çalışır.
     expect(entry).not.toMatch(/AdminRoot|sessionFlag|lazy\(/)
     expect(entry).toContain('<MemberApp basePath="" />')
     expect(entry).toContain('<Route path="/uye/*" element={<Navigate to="/" replace />} />')
     expect(readFileSync('uye.html', 'utf8')).toContain('src="/src/member/main.tsx"')
-    // Üye sitesinin ulaştığı dosyalar, admin sitesindeki üye rotasınınkilerle aynıdır (giriş dışında).
-    expect(reachable(['src/member/main.tsx']).filter((f) => f !== 'src/member/main.tsx')).toEqual(reachable(['src/member/MemberApp.tsx']))
+    // Üye sitesinin ulaştığı dosyalar, admin sitesindeki üye rotasınınkilerle aynıdır (giriş ve PWA bandı dışında).
+    expect(reachable(['src/member/main.tsx']).filter((f) => f !== 'src/member/main.tsx' && !f.startsWith('src/member/pwa/'))).toEqual(reachable(['src/member/MemberApp.tsx']))
+    expect(reachable(['src/member/pwa/PwaBar.tsx'])).toEqual(['src/member/pwa/PwaBar.tsx', 'src/member/pwa/pwaClient.ts'])
   })
 
   it('denetim boş değil: analiz motoru gerçekten yasak dosyalara ulaşır', () => {

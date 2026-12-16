@@ -21,7 +21,10 @@ interface Check {
 let checkMemberBuild: (dir: string) => Check
 let allowedPhrases: string[]
 const work = mkdtempSync(join(tmpdir(), 'gollazim-uye-cikti-'))
-const PAGE = `<!doctype html><html lang="tr"><head><meta name="robots" content="noindex, nofollow, noarchive" /><link rel="icon" type="image/png" href="./favicon.png" /><title>GOLLAZIM</title><script type="module" crossorigin src="/gollazim-uye/assets/uye-AbCd1234.js"></script><link rel="stylesheet" crossorigin href="/gollazim-uye/assets/uye-AbCd1234.css"></head><body><div id="root"></div></body></html>`
+const PAGE = `<!doctype html><html lang="tr"><head><meta name="robots" content="noindex, nofollow, noarchive" /><link rel="manifest" href="./manifest.webmanifest" /><link rel="apple-touch-icon" href="./apple-touch-icon.png" /><link rel="icon" type="image/png" href="./favicon.png" /><title>GOLLAZIM</title><script type="module" crossorigin src="/gollazim-uye/assets/uye-AbCd1234.js"></script><link rel="stylesheet" crossorigin href="/gollazim-uye/assets/uye-AbCd1234.css"></head><body><div id="root"></div></body></html>`
+
+const MANIFEST = JSON.stringify({ name: 'GOL LAZIM', start_url: './', scope: './', icons: [{ src: 'icon-192.png' }, { src: 'icon-maskable-512.png' }] })
+const WORKER = 'var c=({"build":"0123456789abcdef","script":"uye-AbCd1234.js","files":["index.html"]});self.addEventListener("fetch",()=>{})'
 
 /** surum.json yerine konursa: çıktının gerçek derleme özetiyle geçerli sürüm bilgisi yazılır */
 const autoVersion = (commit = 'abc1234') => `@@otomatik-surum:${commit}`
@@ -35,6 +38,12 @@ function site(changes: Record<string, string | null> = {}): string {
     'logo-256.png': 'png',
     'robots.txt': 'User-agent: *\nDisallow: /\n',
     'surum.json': autoVersion(),
+    'manifest.webmanifest': MANIFEST,
+    'sw.js': WORKER,
+    'icon-192.png': 'png',
+    'icon-512.png': 'png',
+    'icon-maskable-512.png': 'png',
+    'apple-touch-icon.png': 'png',
     'assets/uye-AbCd1234.js': 'console.log("üye")',
     'assets/uye-AbCd1234.css': 'body{color:#fff}',
     'assets/inter-latin-wght-normal-Dx4kXJAl.woff2': 'font',
@@ -73,7 +82,7 @@ describe('üye sitesi çıktı denetimi', () => {
     const result = checkMemberBuild(site())
     expect(result.problems).toEqual([])
     expect(result.ok).toBe(true)
-    expect(result.files.map((f) => f.path)).toEqual(['assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2', 'assets/inter-latin-wght-normal-Dx4kXJAl.woff2', 'assets/uye-AbCd1234.css', 'assets/uye-AbCd1234.js', 'favicon.png', 'index.html', 'logo-256.png', 'robots.txt', 'surum.json'])
+    expect(result.files.map((f) => f.path)).toEqual(['apple-touch-icon.png', 'assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2', 'assets/inter-latin-wght-normal-Dx4kXJAl.woff2', 'assets/uye-AbCd1234.css', 'assets/uye-AbCd1234.js', 'favicon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'index.html', 'logo-256.png', 'manifest.webmanifest', 'robots.txt', 'surum.json', 'sw.js'])
     expect(result).toMatchObject({ commit: 'abc1234', payloadVersion: 2 })
     expect(result.buildDigest).toMatch(/^[0-9a-f]{64}$/)
     expect(result.files.every((f) => /^[0-9a-f]{64}$/.test(f.sha256))).toBe(true)
@@ -174,6 +183,29 @@ describe('üye sitesi çıktı denetimi', () => {
     expect(problems({ 'index.html': PAGE.replace('</head>', '<script src="https://ornek.invalid/izle.js"></script></head>') })).toMatch(/beklenmeyen adres|dış adres/)
   })
 
+  it('PWA: manifest, simgeler ve service worker zorunlu; sayfa yalnızca izinli kök dosyalara başvurur', () => {
+    for (const file of ['manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) expect(problems({ [file]: null })).toContain(`eksik dosya: ${file}`)
+    expect(problems({ 'index.html': PAGE.replace('<link rel="manifest" href="./manifest.webmanifest" />', '') })).toContain('manifest bağlantısı yok')
+    expect(problems({ 'index.html': PAGE.replace('./apple-touch-icon.png', './logo.png') })).toContain('beklenmeyen adres: ./logo.png')
+    expect(problems({ 'icon-1024.png': 'png' })).toContain('izinli olmayan dosya: icon-1024.png')
+  })
+
+  it('PWA: manifest kapsam içinde kalır ve yalnızca çıktıdaki simgeleri gösterir', () => {
+    expect(problems({ 'manifest.webmanifest': 'bozuk' })).toContain('manifest.webmanifest geçersiz')
+    expect(problems({ 'manifest.webmanifest': MANIFEST.replace('"start_url":"./"', '"start_url":"/"') })).toContain('başlangıç adresi ve kapsam')
+    expect(problems({ 'manifest.webmanifest': MANIFEST.replace('icon-192.png', 'logo.png') })).toContain('çıktıda olmayan simge: logo.png')
+    expect(problems({ 'manifest.webmanifest': MANIFEST.replace('"scope":"./"', '"scope":"./","related":"https://ornek.invalid/"') })).toContain('dış adres içeriyor')
+    // Manifest metni de yasak terim taramasından geçer.
+    expect(problems({ 'manifest.webmanifest': MANIFEST.replace('GOL LAZIM', 'GOL LAZIM or' + 'anları') })).toContain('manifest.webmanifest: yasak terim "oran"')
+  })
+
+  it('PWA: service worker şifreli pakete, oturum deposuna ve dış adrese dokunmaz; derleme bilgisi yazılmış olmalı', () => {
+    expect(problems({ 'sw.js': `${WORKER};fetch("/gollazim-yayin/paket.json")` })).toContain('sw.js: şifreli pakete işaret ediyor')
+    expect(problems({ 'sw.js': `${WORKER};session` + 'Storage.getItem("x")' })).toContain('sw.js: oturum deposu')
+    expect(problems({ 'sw.js': `${WORKER};crypto.subtle.digest()` })).toContain('sw.js: oturum deposu')
+    expect(problems({ 'sw.js': 'var c=__UYE_' + 'SW__' })).toContain('sw.js: derleme bilgisi yazılmamış')
+  })
+
   it('sürüm bilgisi geçerli olmalı', () => {
     expect(problems({ 'surum.json': 'bozuk' })).toContain('surum.json geçersiz')
     expect(problems({ 'surum.json': '{"commit":"abc1234"}' })).toContain('surum.json geçersiz')
@@ -213,10 +245,26 @@ describe.runIf(existsSync('dist-uye'))('üye sitesi: gerçek derleme çıktısı
   it('denetimden geçer; yalnızca üye uygulaması vardır', () => {
     const result = checkMemberBuild('dist-uye')
     expect(result.problems).toEqual([])
-    expect(result.files).toHaveLength(9)
+    expect(result.files).toHaveLength(15)
     // Büyük logo ve admin sitesinin dosyaları çıktıda yoktur.
     expect(result.files.map((f) => f.path)).not.toContain('logo.png')
-    expect(result.totalBytes).toBeLessThan(700_000)
+    // Uygulamanın kendisi (PWA simgeleri hariç) eskisi gibi küçük kalır; simgeler ayrıca sınırlıdır.
+    const icons = result.files.filter((f) => /^(icon-.*|apple-touch-icon)\.png$/.test(f.path))
+    expect(icons).toHaveLength(4)
+    const iconBytes = icons.reduce((sum, f) => sum + f.bytes, 0)
+    expect(result.totalBytes - iconBytes).toBeLessThan(700_000)
+    expect(iconBytes).toBeLessThan(300_000)
+  })
+
+  it('service worker bu derlemenin dosya listesini ve uygulama dosyasını taşır; paket, sürüm bilgisi ve kendisi listede yoktur', () => {
+    const result = checkMemberBuild('dist-uye')
+    const worker = readFileSync(join('dist-uye', 'sw.js'), 'utf8')
+    const config = JSON.parse(/\(\{"build"[\s\S]*?\}\)/.exec(worker)![0].slice(1, -1)) as { build: string; script: string; files: string[] }
+    expect(config.build).toMatch(/^[0-9a-f]{16}$/)
+    expect(config.files).toEqual(result.files.map((f) => f.path).filter((p) => !['sw.js', 'surum.json', 'robots.txt'].includes(p)))
+    expect(`assets/${config.script}`).toBe(result.files.find((f) => /^assets\/uye-.*\.js$/.test(f.path))!.path)
+    // Service worker ve uygulama ayrı dosyalardır: service worker uygulamayı içe aktarmaz.
+    expect(worker).not.toMatch(/\bimport\b/)
   })
 
   it('üye uygulamasının metinleri ve çözme kodu çıktıdadır (denetim boş bir dosyayı geçirmiyor)', () => {
