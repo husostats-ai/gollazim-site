@@ -4,7 +4,7 @@ import { DISCLAIMER } from '../../config/disclaimer'
 import { makeMatch } from '../analysis/testUtils'
 import type { Prediction } from '../analysis/types'
 import { pairKey, type MixedCandidate } from '../story/mixed'
-import { drawMixedStory, MIXED_PERCENT_NOTE, MIXED_STORY_TEXT, mixedPercentNote, mixedRowPlan, mixedStoryFileName, mixedStoryPages } from './mixedStory'
+import { drawMixedStory, MIXED_FOOTER_BOTTOM, MIXED_PERCENT_NOTE, MIXED_STORY_TEXT, mixedPercentNote, mixedRowPlan, mixedStoryFileName, mixedStoryPages } from './mixedStory'
 import { recordingContext } from './recordingContext'
 import { STORY_MODEL_NOTE, STORY_PERCENT_NOTE } from './storyGenerator'
 import { SAFE_AREA, STORY } from './storyLayout'
@@ -122,5 +122,53 @@ describe('giriş metinleri ve sayfalama', () => {
       const left = t.align === 'right' ? t.x - t.width : t.align === 'center' ? t.x - t.width / 2 : t.x
       expect(left + t.width, t.text).toBeLessThanOrEqual(SAFE_AREA.right)
     }
+  })
+})
+
+describe('alt blok: Instagram güvenli alanı, X hesabı, sol işaret', () => {
+  const intro = { headline: '17 farklı kategorideki taramalarımızdan bazıları ve biraz daha uzun bir başlık denemesi', listed: 'Bugün sitemizde 57 maç analizi listelendi' }
+  const drawWith = (n: number, texts?: Parameters<typeof drawMixedStory>[3]) => {
+    const { ctx, texts: drawn, calls } = recordingContext()
+    drawMixedStory(ctx, mixedStoryPages(selection(n), '17 Aralık 2026 Perşembe', intro)[0], null, texts)
+    return { drawn, calls, all: drawn.map((t) => t.text) }
+  }
+  /** Satırın en alt noktası: taban çizgisi + kuyruk payı (drawFooter'daki hesap) */
+  const bottomOf = (t: { y: number; size: number }) => t.y + Math.round(t.size * 0.28) + 2
+
+  it.each([1, 3, 5, 6, 7, 8])('%i satır: uyarı ve 18+ eksiksiz, bitişi y ≤ 1580; üst blok y ≥ 250', (n) => {
+    const { drawn, all } = drawWith(n)
+    expect(MIXED_FOOTER_BOTTOM).toBe(1580)
+    expect(all.join(' ')).toContain(DISCLAIMER)
+    const disclaimerLines = drawn.filter((t) => DISCLAIMER.includes(t.text) && t.text.length > 3)
+    expect(disclaimerLines.at(-1)!.text.endsWith('18+')).toBe(true)
+    for (const t of drawn) {
+      expect(bottomOf(t), t.text).toBeLessThanOrEqual(MIXED_FOOTER_BOTTOM)
+      expect(t.y, t.text).toBeGreaterThanOrEqual(SAFE_AREA.top)
+      // Uyarı hiçbir satırda kesilmez.
+      expect(t.text.endsWith('…'), t.text).toBe(false)
+    }
+  })
+
+  it('X hesabı Instagram satırında, aralarında "·" ile', () => {
+    const { drawn, all } = drawWith(8)
+    expect(all).toEqual(expect.arrayContaining(['Instagram:', '@gollazim', '·', 'X:', '@footveri', 'Telegram:']))
+    const y = (text: string) => drawn.find((t) => t.text === text)!.y
+    expect(y('X:')).toBe(y('Instagram:'))
+    expect(y('·')).toBe(y('Instagram:'))
+    const x = (text: string) => drawn.find((t) => t.text === text)!.x
+    expect(x('@gollazim')).toBeLessThan(x('·'))
+    expect(x('·')).toBeLessThan(x('X:'))
+  })
+
+  it('Instagram boşsa X kendi satırında yer alır', () => {
+    const { drawn, all } = drawWith(3, { telegram: 'https://t.me/x', instagram: '', disclaimer: '', hashtags: '' })
+    expect(all).not.toContain('Instagram:')
+    expect(all).toEqual(expect.arrayContaining(['X:', '@footveri']))
+    expect(drawn.find((t) => t.text === 'X:')!.y).toBeGreaterThan(drawn.find((t) => t.text === 'Telegram:')!.y)
+  })
+
+  it('satırların solunda işaret (nokta) çizilmez', () => {
+    // Görseldeki tek daire çizimi noktaydı; yıldızlar çizgiyle çizilir.
+    expect(drawWith(8).calls.some(([name]) => name === 'arc')).toBe(false)
   })
 })

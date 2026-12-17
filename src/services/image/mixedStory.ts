@@ -4,11 +4,11 @@ import { DEFAULT_STORY_TEXTS, type StoryTexts } from '../../config/storyTexts'
 import { theme } from '../../config/theme'
 import { CALCULATORS } from '../analysis/calculators'
 import { MIXED_PAGE_SIZE, paginateMixed, type MixedCandidate, type MixedIntro } from '../story/mixed'
-import { drawFooter, footerHeight, layoutFooter, type FooterStyle } from './storyFooter'
+import { MIXED_STORY_X } from '../../config/mixedStoryTexts'
+import { drawFooter, FOOTER_LABELS, footerHeight, INLINE_GAP, layoutFooter, type FooterItem, type FooterStyle } from './storyFooter'
 import {
   drawBackground,
   drawCard,
-  drawDot,
   drawStars,
   drawStoryHeader,
   drawTeams,
@@ -24,7 +24,7 @@ import {
   type Ctx,
   type RowGeometry,
 } from './storyGenerator'
-import { ellipsize, FOOTER_GAP, HEADER, headerModeFor, pickFontSize, planRows, SAFE_AREA, wrapText, type HeaderMode, type RowPlan } from './storyLayout'
+import { ellipsize, HEADER, headerModeFor, pickFontSize, planRows, SAFE_AREA, wrapText, type HeaderMode, type RowPlan } from './storyLayout'
 
 // "Karma görsel": farklı kategorilerden seçilen (maç + kategori) çiftleri tek Story görselinde.
 // Kategori görselinin parçalarıyla çizilir (arka plan, logo rozeti, başlık, kart, yüzde + yıldız,
@@ -166,8 +166,6 @@ function drawRow(ctx: Ctx, row: MixedStoryRow, top: number, plan: RowPlan, geome
   const h = plan.rowHeight
   const mid = top + h / 2
   drawCard(ctx, top, h, Math.min(32, Math.round(h * 0.17)))
-  // Kategori görselindeki gibi sıra numarası yerine nötr nokta.
-  drawDot(ctx, geometry, mid)
 
   // Sağ blok: yüzde ve altında yıldızlar (kategori görseliyle aynı)
   const radius = starRadius(plan)
@@ -273,21 +271,98 @@ export function drawMixedStory(ctx: Ctx, data: MixedStoryData, logo: CanvasImage
   const intro = layoutIntro(ctx, mode, data)
   drawIntro(ctx, intro.lines)
 
-  const footerStyle: FooterStyle = {
-    ...storyFooterStyle(count),
-    disclaimerSizes: [...STORY_DISCLAIMER_STYLE[mode]],
-    disclaimerColor: STORY_DISCLAIMER_STYLE.color,
-    disclaimerWeight: STORY_DISCLAIMER_STYLE.weight,
-  }
-  const footer = layoutFooter(ctx, texts, footerStyle)
-  const footerTop = SAFE_AREA.bottom - footerHeight(footer)
+  const footerStyle = mixedFooterStyle(count, mode)
+  const footer = withXLink(ctx, layoutFooter(ctx, texts, footerStyle), footerStyle)
+  // Alt blok, Instagram arayüzünün alttaki şeridine girmesin diye MIXED_FOOTER_BOTTOM'da biter.
+  const footerTop = MIXED_FOOTER_BOTTOM - footerHeight(footer)
 
-  const plan = mixedRowPlan(count, intro.bottom, footerTop - FOOTER_GAP)
-  const geometry = rowGeometry(plan, rightBlockWidth(ctx, plan))
+  const plan = mixedRowPlan(count, intro.bottom, footerTop - MIXED_FOOTER_GAP)
+  // Satırın solunda işaret yoktur: metin kartın iç boşluğundan başlar.
+  const base = rowGeometry(plan, rightBlockWidth(ctx, plan))
+  const geometry: RowGeometry = { ...base, textLeft: SAFE_AREA.left + ROW_TEXT_INSET }
   const team = fitTeamsOnCanvas(ctx, plan, data.rows, geometry.textRight - geometry.textLeft)
   data.rows.forEach((row, i) => drawRow(ctx, row, plan.top + i * (plan.rowHeight + plan.gap), plan, geometry, { size: team.size, split: team.split[i] }))
 
   drawFooter(ctx, footer, footerTop, footerStyle)
+  drawLinkSeparators(ctx, footer, footerTop, footerStyle)
+}
+
+/**
+ * Alt bloğun (uyarı ve 18+ dahil) bittiği en alt y. Instagram story'nin alt şeridi daha yukarıdan
+ * başladığı için ortak güvenli alanın (SAFE_AREA.bottom = 1670) üstündedir.
+ */
+export const MIXED_FOOTER_BOTTOM = 1580
+/** Son kart ile alt blok arası (kategori görselinde 22) */
+const MIXED_FOOTER_GAP = 16
+/** Kartın sol kenarından metne kadar iç boşluk (sol işaret olmadığı için) */
+const ROW_TEXT_INSET = 30
+/** Satır içi bağlantılar arasındaki boşluk (drawFooter'daki) ve ortasındaki ayırıcı */
+const LINK_GAP = INLINE_GAP
+const LINK_SEPARATOR = '·'
+
+/** Kategori görselinin alt blok ölçüleri; bağlantı satırları biraz daha sık */
+function mixedFooterStyle(count: number, mode: HeaderMode): FooterStyle {
+  return {
+    ...storyFooterStyle(count),
+    linkLineHeight: mode === 'large' ? 46 : 38,
+    disclaimerSizes: [...STORY_DISCLAIMER_STYLE[mode]],
+    disclaimerColor: STORY_DISCLAIMER_STYLE.color,
+    disclaimerWeight: STORY_DISCLAIMER_STYLE.weight,
+  }
+}
+
+const linkWidth = (ctx: Ctx, link: { label: string; value: string }, size: number): number => {
+  ctx.font = font(800, size)
+  const label = ctx.measureText(`${link.label} `).width
+  ctx.font = font(600, size)
+  return label + ctx.measureText(link.value).width
+}
+
+/**
+ * X hesabını Instagram satırına ekler: "Instagram: @gollazim · X: @footveri". Satıra sığmazsa yazı
+ * küçülür; Instagram bağlantısı boşsa X kendi satırında, bağlantıların sonunda yer alır.
+ */
+export function withXLink(ctx: Ctx, items: FooterItem[], style: FooterStyle): FooterItem[] {
+  const x = { label: MIXED_STORY_X.label, value: MIXED_STORY_X.value }
+  const width = style.right - style.left
+  const index = items.findIndex((item) => item.kind === 'link' && item.label === FOOTER_LABELS.instagram)
+  if (index >= 0) {
+    const insta = items[index] as Extract<FooterItem, { kind: 'link' }>
+    const size = pickFontSize(style.linkSizes, (s) => linkWidth(ctx, insta, s) + LINK_GAP + linkWidth(ctx, x, s) <= width)
+    const links = [{ label: insta.label, value: insta.value }, x]
+    return items.map((item, i) => (i === index ? { kind: 'links', links, size, lineHeight: insta.lineHeight, gapBefore: insta.gapBefore } : item))
+  }
+  const last = items.map((item) => item.kind).lastIndexOf('link')
+  const size = pickFontSize(style.linkSizes, (s) => linkWidth(ctx, x, s) <= width)
+  const link: FooterItem = { kind: 'link', ...x, size, lineHeight: style.linkLineHeight, gapBefore: 0 }
+  // Bağlantı yoksa X satırı uyarının (son öğe) önüne girer.
+  const at = last >= 0 ? last + 1 : items.length - 1
+  return [...items.slice(0, at), link, ...items.slice(at)]
+}
+
+/**
+ * drawFooter satır içi bağlantıları sabit boşlukla yan yana yazar; aradaki "·" ayırıcıyı burada çizer.
+ * Konum drawFooter'ın satır hesabıyla aynıdır (satır üstü + satır yüksekliği − kuyruk payı).
+ */
+function drawLinkSeparators(ctx: Ctx, items: FooterItem[], top: number, style: FooterStyle) {
+  let y = top
+  for (const item of items) {
+    y += item.gapBefore
+    if (item.kind === 'links') {
+      const baseline = y + item.lineHeight - Math.round(item.size * 0.28) - 4
+      let x = style.left
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'alphabetic'
+      for (const link of item.links.slice(0, -1)) {
+        x += linkWidth(ctx, link, item.size)
+        ctx.font = font(800, item.size)
+        ctx.fillStyle = theme.muted
+        ctx.fillText(LINK_SEPARATOR, x + LINK_GAP / 2, baseline)
+        x += LINK_GAP
+      }
+    }
+    y += item.kind === 'rule' ? 2 : item.kind === 'text' ? item.lines.length * item.lineHeight : item.lineHeight
+  }
 }
 
 export const createMixedStoryPng = (data: MixedStoryData, texts?: StoryTexts): Promise<Blob> => renderStoryPng((ctx, logo) => drawMixedStory(ctx, data, logo, texts))

@@ -19,3 +19,6 @@ export const MIXED_STORY_INTRO = {
 } as const
 
 export type MixedStoryIntroTexts = { [K in keyof typeof MIXED_STORY_INTRO]: string }
+
+/** Karma görselin alt marka satırına, Instagram'ın yanına eklenen X hesabı ("Instagram: @gollazim · X: @footveri") */
+export const MIXED_STORY_X = { label: 'X:', value: '@footveri' } as const

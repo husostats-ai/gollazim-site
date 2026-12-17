@@ -40,7 +40,8 @@ export type FooterItem =
   | { kind: 'link'; label: string; value: string; size: number; lineHeight: number; gapBefore: number }
   | { kind: 'links'; links: Link[]; size: number; lineHeight: number; gapBefore: number }
 
-const INLINE_GAP = 40
+/** Satır içi bağlantılar arasındaki boşluk (karma görsel aradaki ayırıcıyı buna göre çizer) */
+export const INLINE_GAP = 40
 
 /** Alt bloğun satırlarını ölçer; boş bırakılan bağlantıların satırı hiç oluşmaz, uyarı satırı (DISCLAIMER) hep vardır. */
 export function layoutFooter(ctx: Ctx, texts: Pick<StoryTexts, 'telegram' | 'instagram'>, style: FooterStyle): FooterItem[] {
