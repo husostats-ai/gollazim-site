@@ -1,4 +1,5 @@
 import { CATEGORIES, type CategoryId } from '../../config/categories'
+import { MIXED_STORY_INTRO, type MixedStoryIntroTexts } from '../../config/mixedStoryTexts'
 import type { Match, SharedPick } from '../../types'
 import { comparePredictions } from '../analysis/engine'
 import type { CategoryAnalysis, Prediction } from '../analysis/types'
@@ -90,4 +91,54 @@ export async function recordMixedShare(
     late += records.filter((r) => r.afterKickoff).length
   }
   return { added, late }
+}
+
+// ── Giriş metinleri (yalnızca ilk sayfa) ────────────────────────────────────────────────
+// Sayılar günün LİSTELERİNDEN gelir (AppContext.listedCategories = listedCategoriesByMatch:
+// eşiği geçen, yüzde sırasıyla her kategoride ilk 15). Taranıp listeye girmeyen maçlar sayılmaz.
+
+/** Maç kimliği -> maçın listelendiği kategoriler */
+export type ListedByMatch = ReadonlyMap<string, readonly CategoryId[]>
+
+/** N: günde en az bir listelenmiş maçı olan benzersiz kategori sayısı */
+export function listedCategoryCount(listed: ListedByMatch): number {
+  const categories = new Set<CategoryId>()
+  for (const ids of listed.values()) for (const id of ids) categories.add(id)
+  return categories.size
+}
+
+/** X: günün listelerinde en az bir kategoride yer alan benzersiz maç sayısı (çok kategorideki maç bir kez) */
+export function listedMatchCount(listed: ListedByMatch): number {
+  let count = 0
+  for (const ids of listed.values()) if (ids.length > 0) count++
+  return count
+}
+
+const dayMonth = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+/** "17 Aralık" */
+export const shortDayLabel = (date: string): string => dayMonth.format(new Date(`${date}T00:00:00Z`))
+
+export interface MixedIntro {
+  /** Başlık; listelenmiş kategori yoksa null */
+  headline: string | null
+  /** Listelenen maç sayısı satırı; listelenmiş maç yoksa null */
+  listed: string | null
+}
+
+const fill = (template: string, values: Record<string, string | number>): string =>
+  template.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? String(values[key]) : whole))
+
+/**
+ * Karma görselin giriş metinleri. date: görselin günü; today: bugün (Türkiye saati). Gün bugün
+ * değilse "Bugün" geçen metinlerin tarihli eşi kullanılır.
+ */
+export function mixedIntro(listed: ListedByMatch, date: string, today: string, texts: MixedStoryIntroTexts = MIXED_STORY_INTRO): MixedIntro {
+  const categories = listedCategoryCount(listed)
+  const matches = listedMatchCount(listed)
+  const isToday = date === today
+  const values = { kategori: categories, mac: matches, tarih: shortDayLabel(date) }
+  const headline =
+    categories === 0 ? null : fill(categories === 1 ? (isToday ? texts.headlineSingleToday : texts.headlineSingleOtherDay) : texts.headline, values)
+  const listedLine = matches === 0 ? null : fill(isToday ? texts.listedToday : texts.listedOtherDay, values)
+  return { headline, listed: listedLine }
 }

@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import type { CategoryId } from '../../config/categories'
+import { defaultThresholds, type CategoryId } from '../../config/categories'
+import { MIXED_STORY_INTRO } from '../../config/mixedStoryTexts'
 import type { Match, Pick, SharedPick } from '../../types'
-import { analyzeCategory } from '../analysis/engine'
+import { analyzeCategory, analyzeDay, listedCategoriesByMatch } from '../analysis/engine'
 import { makeMatch } from '../analysis/testUtils'
 import { buildStats } from '../stats/statsEngine'
 import {
   MIXED_PAGE_SIZE,
+  listedCategoryCount,
+  listedMatchCount,
   mixedCandidates,
+  mixedIntro,
   pairKey,
   paginateMixed,
   recordMixedShare,
   resolveMixed,
   shareGroups,
+  shortDayLabel,
   toggleCategory,
   togglePair,
   type MixedCandidate,
@@ -155,5 +160,60 @@ describe('paylaşılan işaretleme', () => {
     const s = store()
     expect(await recordMixedShare([], s.record)).toEqual({ added: 0, late: 0 })
     expect(s.calls).toEqual([])
+  })
+})
+
+describe('giriş metinleri: N (kategori) ve X (maç)', () => {
+  const listed = (entries: [string, CategoryId[]][]) => new Map(entries)
+
+  it('N: en az bir listelenmiş maçı olan benzersiz kategori sayısı (sabit değil)', () => {
+    expect(listedCategoryCount(listed([]))).toBe(0)
+    expect(listedCategoryCount(listed([['a', ['over25', 'btts']], ['b', ['over25']], ['c', ['ht05']]]))).toBe(3)
+    expect(listedCategoryCount(listed([['a', ['over25']], ['b', ['over25']]]))).toBe(1)
+  })
+
+  it('X: aynı maç birden çok kategoride listelendiyse bir kez sayılır', () => {
+    expect(listedMatchCount(listed([['a', ['over25', 'btts', 'ht05']], ['b', ['over25']]]))).toBe(2)
+    expect(listedMatchCount(listed([]))).toBe(0)
+  })
+
+  it('günlük veriden: taranan ama listeye girmeyen maçlar sayılmaz', () => {
+    const day = listedCategoriesByMatch(analyzeDay([a, b, c, weak], defaultThresholds(), 'percent'))
+    // a ve b iki kategoride (2.5 ÜST, KG VAR), c yalnızca 2.5 ÜST'te; weak hiçbir listede değil.
+    expect(day.has('weak')).toBe(false)
+    expect(listedMatchCount(day)).toBe(3)
+    expect(listedCategoryCount(day)).toBe(2)
+    expect(mixedIntro(day, DAY, DAY)).toEqual({
+      headline: '2 farklı kategorideki taramalarımızdan bazıları',
+      listed: 'Bugün sitemizde 3 maç analizi listelendi',
+    })
+  })
+
+  it('N = 1: "Bugünün taramalarından"', () => {
+    expect(mixedIntro(listed([['a', ['over25']], ['b', ['over25']]]), DAY, DAY)).toEqual({
+      headline: 'Bugünün taramalarından',
+      listed: 'Bugün sitemizde 2 maç analizi listelendi',
+    })
+  })
+
+  it('görselin günü bugün değilse "Bugün" yerine tarih yazar', () => {
+    const many = listed([['a', ['over25', 'btts']], ['b', ['ht05']]])
+    expect(mixedIntro(many, '2026-12-17', '2026-12-18')).toEqual({
+      headline: '3 farklı kategorideki taramalarımızdan bazıları',
+      listed: '17 Aralık sitemizde 2 maç analizi listelendi',
+    })
+    expect(mixedIntro(listed([['a', ['over25']]]), '2026-12-17', '2026-12-18').headline).toBe('17 Aralık taramalarından')
+    expect(shortDayLabel('2026-10-05')).toBe('5 Ekim')
+    expect(JSON.stringify(mixedIntro(many, '2026-12-17', '2026-12-18'))).not.toMatch(/Bugün/)
+  })
+
+  it('liste boşsa metin yoktur; metinler ayarlanabilir şablondan gelir ve nötrdür', () => {
+    expect(mixedIntro(listed([]), DAY, DAY)).toEqual({ headline: null, listed: null })
+    const custom = { ...MIXED_STORY_INTRO, headline: '{kategori} kategori · {mac} maç' }
+    expect(mixedIntro(listed([['a', ['over25', 'btts']]]), DAY, DAY, custom).headline).toBe('2 kategori · 1 maç')
+    for (const text of Object.values(MIXED_STORY_INTRO)) {
+      expect(text.toLocaleLowerCase('tr')).not.toMatch(/tavsiye|garanti|kazan|kupon|banko|oyna/)
+    }
+    expect(MIXED_STORY_INTRO.listedToday).toContain('listelendi')
   })
 })

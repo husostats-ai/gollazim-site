@@ -3,7 +3,7 @@ import { fitLeague } from '../../config/leagueAbbreviations'
 import { DEFAULT_STORY_TEXTS, type StoryTexts } from '../../config/storyTexts'
 import { theme } from '../../config/theme'
 import { CALCULATORS } from '../analysis/calculators'
-import { MIXED_PAGE_SIZE, paginateMixed, type MixedCandidate } from '../story/mixed'
+import { MIXED_PAGE_SIZE, paginateMixed, type MixedCandidate, type MixedIntro } from '../story/mixed'
 import { drawFooter, footerHeight, layoutFooter, type FooterStyle } from './storyFooter'
 import {
   drawBackground,
@@ -24,7 +24,7 @@ import {
   type Ctx,
   type RowGeometry,
 } from './storyGenerator'
-import { FOOTER_GAP, HEADER, headerModeFor, planRows, SAFE_AREA, type RowPlan } from './storyLayout'
+import { ellipsize, FOOTER_GAP, HEADER, headerModeFor, pickFontSize, planRows, SAFE_AREA, wrapText, type HeaderMode, type RowPlan } from './storyLayout'
 
 // "Karma görsel": farklı kategorilerden seçilen (maç + kategori) çiftleri tek Story görselinde.
 // Kategori görselinin parçalarıyla çizilir (arka plan, logo rozeti, başlık, kart, yüzde + yıldız,
@@ -35,7 +35,6 @@ export const MIXED_STORY_TEXT = {
   lead: 'GÜNÜN',
   title: 'KARMA LİSTE',
   tail: 'TARAMASI',
-  description: 'Farklı kategorilerden seçilen maçlar',
 } as const
 
 /** Yüzdelerin bir kısmı geçmiş sıklık, bir kısmı hesaplanan tahmin olduğunda */
@@ -59,6 +58,8 @@ export interface MixedStoryData {
   page: number
   pages: number
   percentNote: string
+  /** Giriş metinleri (başlık ve listelenen maç sayısı); yalnızca ilk sayfada vardır */
+  intro: MixedIntro | null
 }
 
 /** Görseldeki kategorilerin yüzde türüne göre not: hepsi sıklıksa sıklık, hepsi tahminse tahmin, karışıksa ortak not */
@@ -79,7 +80,7 @@ export const mixedRow = (c: MixedCandidate): MixedStoryRow => ({
 })
 
 /** Seçimi görsellere böler (sayfa başına en fazla MIXED_PAGE_SIZE satır); seçim yoksa görsel yoktur */
-export function mixedStoryPages(selected: MixedCandidate[], dateLabel: string, pageSize: number = MIXED_PAGE_SIZE): MixedStoryData[] {
+export function mixedStoryPages(selected: MixedCandidate[], dateLabel: string, intro: MixedIntro | null = null, pageSize: number = MIXED_PAGE_SIZE): MixedStoryData[] {
   const pages = paginateMixed(selected, pageSize)
   return pages.map((rows, i) => ({
     dateLabel,
@@ -89,6 +90,8 @@ export function mixedStoryPages(selected: MixedCandidate[], dateLabel: string, p
     pages: pages.length,
     // Not sayfadaki kategorilere göre seçilir: her görsel tek başına da doğru okunur.
     percentNote: mixedPercentNote(rows.map((c) => c.categoryId)),
+    // Başlık ve sayı satırı yalnızca ilk görselde; uyarı (18+) her görselin alt bloğundadır.
+    intro: i === 0 ? intro : null,
   }))
 }
 
@@ -185,21 +188,90 @@ function drawRow(ctx: Ctx, row: MixedStoryRow, top: number, plan: RowPlan, geome
 const countLine = (data: MixedStoryData): string =>
   [data.dateLabel, `${data.total} maç`, STORY_TIMEZONE_NOTE, ...(data.pages > 1 ? [`${data.page}/${data.pages}`] : [])].join('  •  ')
 
+/** Başlık bloğunun (rozetin altındaki) satır türleri: yazı boyutları büyükten küçüğe ve satır aralığı */
+const INTRO_LINES = {
+  large: {
+    headline: { sizes: [36, 34, 32, 30], lineHeight: 44, weight: 700 },
+    listed: { sizes: [30, 28, 26, 24], lineHeight: 40, weight: 600 },
+    date: { sizes: [28, 26, 24], lineHeight: 38, weight: 600 },
+    note: { sizes: [24, 22, 21], lineHeight: 32, weight: 500 },
+    /** Son satırın taban çizgisi ile ilk kartın arası */
+    bottomPad: 26,
+  },
+  compact: {
+    headline: { sizes: [30, 28, 26, 24], lineHeight: 38, weight: 700 },
+    listed: { sizes: [26, 24, 22], lineHeight: 34, weight: 600 },
+    date: { sizes: [24, 22, 21], lineHeight: 32, weight: 600 },
+    note: { sizes: [22, 21, 20], lineHeight: 28, weight: 500 },
+    bottomPad: 20,
+  },
+} as const
+
+type IntroKind = 'headline' | 'listed' | 'date' | 'note'
+
+export interface IntroLine {
+  kind: IntroKind
+  text: string
+  size: number
+  baseline: number
+}
+
+const INTRO_COLORS: Record<IntroKind, string> = { headline: theme.white, listed: theme.brand, date: theme.muted, note: theme.muted }
+
+/**
+ * Rozetin altındaki satırların yerleşimi. Her satır tam genişliğe sığana kadar küçülür; başlık en
+ * küçük boyutta da sığmıyorsa iki satıra bölünür. Kartların başlayacağı yeri de döner.
+ */
+export function layoutIntro(ctx: Ctx, mode: HeaderMode, data: MixedStoryData): { lines: IntroLine[]; bottom: number } {
+  const spec = INTRO_LINES[mode]
+  const width = SAFE_AREA.right - SAFE_AREA.left
+  const items: { kind: IntroKind; text: string }[] = [
+    ...(data.intro?.headline ? [{ kind: 'headline' as const, text: data.intro.headline }] : []),
+    ...(data.intro?.listed ? [{ kind: 'listed' as const, text: data.intro.listed }] : []),
+    { kind: 'date', text: countLine(data) },
+    { kind: 'note', text: data.percentNote },
+  ]
+  const lines: IntroLine[] = []
+  let baseline: number = HEADER[mode].sub[0].baseline
+  items.forEach((item, i) => {
+    const line = spec[item.kind]
+    const widthAt = (text: string, size: number) => {
+      ctx.font = font(line.weight, size)
+      return ctx.measureText(text).width
+    }
+    const size = pickFontSize([...line.sizes], (s) => widthAt(item.text, s) <= width)
+    const parts =
+      item.kind === 'headline' && widthAt(item.text, size) > width ? wrapText(item.text, width, (t) => widthAt(t, size)) : [item.text]
+    if (i > 0) baseline += line.lineHeight
+    parts.forEach((text, j) => {
+      if (j > 0) baseline += line.lineHeight
+      lines.push({ kind: item.kind, text, size, baseline })
+    })
+  })
+  return { lines, bottom: baseline + spec.bottomPad }
+}
+
+function drawIntro(ctx: Ctx, lines: IntroLine[]) {
+  const width = SAFE_AREA.right - SAFE_AREA.left
+  const measure = (text: string) => ctx.measureText(text).width
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  for (const line of lines) {
+    ctx.font = font(INTRO_LINES.large[line.kind].weight, line.size)
+    ctx.fillStyle = INTRO_COLORS[line.kind]
+    ctx.fillText(ellipsize(line.text, width, measure), SAFE_AREA.left, line.baseline)
+  }
+}
+
 /** 1080x1920 tuvale karma görseli çizer; tüm içerik güvenli alanda kalır. */
 export function drawMixedStory(ctx: Ctx, data: MixedStoryData, logo: CanvasImageSource | null, texts: StoryTexts = DEFAULT_STORY_TEXTS): void {
   drawBackground(ctx)
   const count = data.rows.length
   const mode = headerModeFor(count)
-  drawStoryHeader(ctx, logo, mode, {
-    lead: MIXED_STORY_TEXT.lead,
-    title: MIXED_STORY_TEXT.title,
-    tail: MIXED_STORY_TEXT.tail,
-    sub: [
-      { text: MIXED_STORY_TEXT.description, color: theme.white, weight: 600 },
-      { text: countLine(data), color: theme.muted, weight: 600 },
-    ],
-    note: data.percentNote,
-  })
+  // Rozet ve üç satırlık başlık ortak çizimden; altındaki satırlar (giriş metinleri, tarih, not) burada.
+  drawStoryHeader(ctx, logo, mode, { lead: MIXED_STORY_TEXT.lead, title: MIXED_STORY_TEXT.title, tail: MIXED_STORY_TEXT.tail, sub: [] })
+  const intro = layoutIntro(ctx, mode, data)
+  drawIntro(ctx, intro.lines)
 
   const footerStyle: FooterStyle = {
     ...storyFooterStyle(count),
@@ -210,7 +282,7 @@ export function drawMixedStory(ctx: Ctx, data: MixedStoryData, logo: CanvasImage
   const footer = layoutFooter(ctx, texts, footerStyle)
   const footerTop = SAFE_AREA.bottom - footerHeight(footer)
 
-  const plan = mixedRowPlan(count, HEADER[mode].noteBottom, footerTop - FOOTER_GAP)
+  const plan = mixedRowPlan(count, intro.bottom, footerTop - FOOTER_GAP)
   const geometry = rowGeometry(plan, rightBlockWidth(ctx, plan))
   const team = fitTeamsOnCanvas(ctx, plan, data.rows, geometry.textRight - geometry.textLeft)
   data.rows.forEach((row, i) => drawRow(ctx, row, plan.top + i * (plan.rowHeight + plan.gap), plan, geometry, { size: team.size, split: team.split[i] }))

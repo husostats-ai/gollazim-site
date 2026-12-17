@@ -82,3 +82,45 @@ describe('karma görsel çizimi', () => {
     }
   })
 })
+
+describe('giriş metinleri ve sayfalama', () => {
+  const intro = { headline: '9 farklı kategorideki taramalarımızdan bazıları', listed: 'Bugün sitemizde 57 maç analizi listelendi' }
+  const drawPage = (n: number, page: number, withIntro = intro) => {
+    const { ctx, texts } = recordingContext()
+    drawMixedStory(ctx, mixedStoryPages(selection(n), '17 Aralık 2026 Perşembe', withIntro)[page], null)
+    return { texts, all: texts.map((t) => t.text) }
+  }
+
+  it('başlık ve sayı satırı yalnızca 1. görselde; uyarı ve 18+ her görselde', () => {
+    const pages = mixedStoryPages(selection(17), 'x', intro)
+    expect(pages.map((p) => p.intro)).toEqual([intro, null, null])
+    for (let page = 0; page < 3; page++) {
+      const { all } = drawPage(17, page)
+      expect(all.includes(intro.headline)).toBe(page === 0)
+      expect(all.includes(intro.listed)).toBe(page === 0)
+      expect(all.join(' ')).toContain(DISCLAIMER)
+      expect(all.join(' ')).toContain('18+')
+    }
+  })
+
+  it('giriş metni yoksa (liste boş) satırı çizilmez, kartlar yukarı kayar', () => {
+    const none = drawPage(3, 0, { headline: null, listed: null } as never)
+    expect(none.all.some((t) => t.includes('taramalarımızdan'))).toBe(false)
+    const firstCard = (texts: { text: string; y: number }[]) => texts.find((t) => t.text === 'Galatasaray' || t.text.startsWith('Galatasaray'))!.y
+    expect(firstCard(none.texts)).toBeLessThan(firstCard(drawPage(3, 0).texts))
+  })
+
+  it.each([1, 3, 5, 6, 8])('%i satır ve uzun giriş metni: her şey güvenli alanda, metin kesilmeden', (n) => {
+    const long = { headline: '17 farklı kategorideki taramalarımızdan bazıları ve biraz daha uzun bir başlık denemesi', listed: '17 Aralık sitemizde 1234 maç analizi listelendi' }
+    const { texts, all } = drawPage(n, 0, long)
+    // Uzun başlık iki satıra bölünür; "…" ile kesilmez.
+    expect(all.join(' ')).toContain(long.headline)
+    expect(all).toContain(long.listed)
+    for (const t of texts) {
+      expect(t.y, t.text).toBeGreaterThanOrEqual(SAFE_AREA.top)
+      expect(t.y, t.text).toBeLessThanOrEqual(SAFE_AREA.bottom)
+      const left = t.align === 'right' ? t.x - t.width : t.align === 'center' ? t.x - t.width / 2 : t.x
+      expect(left + t.width, t.text).toBeLessThanOrEqual(SAFE_AREA.right)
+    }
+  })
+})

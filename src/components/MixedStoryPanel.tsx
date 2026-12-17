@@ -3,9 +3,10 @@ import { CATEGORIES } from '../config/categories'
 import { settingsRepo } from '../services/data'
 import { createMixedStoryPng, mixedStoryFileName, mixedStoryPages } from '../services/image/mixedStory'
 import { STORY } from '../services/image/storyLayout'
-import { MIXED_PAGE_SIZE, mixedCandidates, recordMixedShare, resolveMixed, toggleCategory, togglePair, type MixedCandidate } from '../services/story/mixed'
+import { MIXED_PAGE_SIZE, mixedCandidates, mixedIntro, recordMixedShare, resolveMixed, toggleCategory, togglePair, type MixedCandidate } from '../services/story/mixed'
 import { findActiveShared } from '../services/story/shared'
 import { useApp } from '../state/AppContext'
+import { todayInAppZone } from '../utils/date'
 import { formatLongDate } from '../utils/format'
 import { PREVIEW_NOTE } from './StoryButton'
 
@@ -17,7 +18,7 @@ interface Preview {
 
 /** Admin "Karma görsel": kategoriden bağımsız (maç + kategori) seçimi, önizleme ve indirme. */
 export default function MixedStoryPanel() {
-  const { analysis, selectedDate, sharedPicks, recordShared } = useApp()
+  const { analysis, listedCategories, selectedDate, sharedPicks, recordShared } = useApp()
   const [keys, setKeys] = useState<string[]>([])
   const [preview, setPreview] = useState<Preview | null>(null)
   const [saved, setSaved] = useState<{ added: number; late: number } | null>(null)
@@ -40,7 +41,8 @@ export default function MixedStoryPanel() {
       const texts = await settingsRepo.getStoryTexts()
       // Önizleme hiçbir kayıt oluşturmaz; paylaşıldı kaydı yalnızca indirme anında açılır.
       const pages = await Promise.all(
-        mixedStoryPages(selected, formatLongDate(selectedDate)).map(async (data) => ({
+        // Başlıktaki N ve X günün listelerinden (sitedeki liste kuralı) hesaplanır; seçimden değil.
+        mixedStoryPages(selected, formatLongDate(selectedDate), mixedIntro(listedCategories, selectedDate, todayInAppZone())).map(async (data) => ({
           url: URL.createObjectURL(await createMixedStoryPng(data, texts)),
           fileName: mixedStoryFileName(data, selectedDate),
         })),
