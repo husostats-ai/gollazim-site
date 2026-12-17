@@ -26,3 +26,15 @@ export const OPEN_TEXTS = {
   disclaimer: DEFAULT_MEMBER_TEXTS.disclaimer,
 } as const
 
+
+/**
+ * Uygulama modu (Android uygulaması, src/member/appMode.ts) metinleri. Uygulama modunda giriş ekranında
+ * üyelikle ilgili tek cümle budur; satın alma, fiyat, mesajla üyelik, "üye ol" ve dış sayfa yönlendirmesi
+ * ile sosyal medya hesapları gösterilmez. Web sitesi ve PWA'da mevcut metinler aynen kalır.
+ */
+export const APP_MODE_TEXTS = {
+  /** Hesap notunun ("Hesap kişiye özeldir, paylaşılamaz.") yerine */
+  loginNote: 'Bu uygulama GOL LAZIM üyelerine yöneliktir.',
+  /** "Bu hesabın erişimi sona ermiş." uyarısının nötr eşi (yenileme ya da satın alma çağrışımı olmadan) */
+  revoked: 'Bu hesapla şu an giriş yapılamıyor.',
+} as const

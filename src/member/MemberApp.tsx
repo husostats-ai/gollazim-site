@@ -4,6 +4,7 @@ import { MEMBER_IDLE_HOURS, MEMBER_PACKAGE_URL, MEMBER_POLL_MINUTES } from '../c
 import { createMemberController } from '../services/member/controller'
 import { todayInAppZone } from '../utils/date'
 import MemberAnalysis from './MemberAnalysis'
+import { browserAppMode } from './appMode'
 import MemberLogin from './MemberLogin'
 import MemberOpenSection, { MemberHowItWorks } from './MemberOpenSection'
 import MemberShell, { MemberFrame } from './MemberShell'
@@ -18,6 +19,9 @@ const controller = createMemberController({
   now: () => Date.now(),
   idleMs: MEMBER_IDLE_HOURS * 3_600_000,
 })
+
+/** Android uygulaması içinde mi: sayfa açılışında bir kez okunur (sekme boyunca hatırlanır) */
+const appMode = browserAppMode()
 
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'scroll'] as const
 
@@ -88,6 +92,7 @@ export default function MemberApp({ basePath = '/uye' }: { basePath?: string }) 
           notice={state.notice}
           onLogin={(username, password) => void controller.login(username, password)}
           onRetry={state.resumable ? () => void controller.retry() : undefined}
+          appMode={appMode}
           intro={
             <>
               <MemberOpenSection />

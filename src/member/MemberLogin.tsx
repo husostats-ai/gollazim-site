@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { DEFAULT_MEMBER_TEXTS } from '../config/memberTexts'
+import { APP_MODE_TEXTS } from '../config/openTexts'
 import type { MemberErrorKind, SignOutReason } from '../services/member/controller'
 import { MEMBER_ERROR_TEXTS, MEMBER_NOTICE_TEXTS } from '../services/member/labels'
 import MemberLegalNotice from './MemberLegalNotice'
@@ -15,6 +16,8 @@ interface Props {
   initialAccepted?: boolean
   /** Giriş formunun üstündeki, giriş yapmadan görülen bölümler (Günün paylaşılanları, Nasıl çalışır) */
   intro?: ReactNode
+  /** Android uygulaması içinde mi (appMode.ts): üyelik notları nötr eşleriyle değişir */
+  appMode?: boolean
 }
 
 const INPUT =
@@ -25,7 +28,7 @@ const INPUT =
  * Giriş ekranı her açıldığında önce yasal uyarı penceresi gösterilir; kabul edilene kadar
  * form etkisizdir (alanlar pasif, gönderme engelli). Onay yalnızca bu bileşenin belleğindedir.
  */
-export default function MemberLogin({ busy, error, notice, onLogin, onRetry, initialAccepted = false, intro }: Props) {
+export default function MemberLogin({ busy, error, notice, onLogin, onRetry, initialAccepted = false, intro, appMode = false }: Props) {
   const [accepted, setAccepted] = useState(initialAccepted)
   const usernameInput = useRef<HTMLInputElement>(null)
   const locked = busy || !accepted
@@ -104,7 +107,7 @@ export default function MemberLogin({ busy, error, notice, onLogin, onRetry, ini
 
         {notice && !error && (
           <p className="mt-3 text-sm text-warn" data-testid="member-notice">
-            {MEMBER_NOTICE_TEXTS[notice]}
+            {appMode && notice === 'revoked' ? APP_MODE_TEXTS.revoked : MEMBER_NOTICE_TEXTS[notice]}
           </p>
         )}
         {error && (
@@ -138,7 +141,8 @@ export default function MemberLogin({ busy, error, notice, onLogin, onRetry, ini
 
       <div className="mt-4 space-y-1.5 text-xs text-muted" data-testid="member-fixed-notes">
         <p>{DEFAULT_MEMBER_TEXTS.disclaimer}</p>
-        <p>{DEFAULT_MEMBER_TEXTS.account}</p>
+        {/* Uygulama modunda üyelikle ilgili tek cümle budur; web'de hesap notu aynen kalır. */}
+        <p data-testid="member-account-note">{appMode ? APP_MODE_TEXTS.loginNote : DEFAULT_MEMBER_TEXTS.account}</p>
       </div>
       </div>
     </div>

@@ -70,6 +70,8 @@ const ALLOWED = [
   'src/member/MemberLogin.tsx',
   // Giriş yapmadan görülen bölüm: şifresiz açık dosyanın (acik.json) okunması ve çizimi
   'src/member/MemberOpenSection.tsx',
+  // Android uygulaması tespiti (yalnızca adres, referrer ve sekme deposu; kalıcı depo yok)
+  'src/member/appMode.ts',
   'src/member/MemberShell.tsx',
   'src/member/MemberStatsPage.tsx',
   'src/member/MemberStreak.tsx',
