@@ -1,6 +1,7 @@
 import { CATEGORIES } from '../config/categories'
 import { useApp } from '../state/AppContext'
 import DatePicker from './DatePicker'
+import MixedStoryPanel from './MixedStoryPanel'
 import StoryButton from './StoryButton'
 
 export default function StoryPanel() {
@@ -11,7 +12,8 @@ export default function StoryPanel() {
       <p className="mt-1 text-sm text-muted">
         Seçili günün önerilerinden 1080 × 1920 Instagram Story görseli (PNG). Görsele yalnızca kategori
         sayfalarında “Görsele ekle” ile işaretlediğiniz maçlar girer; maçlar yüzdeye göre sıralanır, oranlar yer almaz. Önizleme
-        kayıt oluşturmaz; görsel indirilince içindeki maçlar paylaşıldı olarak kaydedilir.
+        kayıt oluşturmaz; görsel indirilince içindeki maçlar paylaşıldı olarak kaydedilir. Karma görselde maçlar kategoriden bağımsız
+        aşağıdaki listeden seçilir.
       </p>
       {dates.length === 0 ? (
         <p className="mt-3 text-sm text-muted">Henüz maç verisi yok.</p>
@@ -28,6 +30,7 @@ export default function StoryPanel() {
               </li>
             ))}
           </ul>
+          <MixedStoryPanel />
         </>
       )}
     </section>

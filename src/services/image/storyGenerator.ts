@@ -118,7 +118,7 @@ function drawStar(ctx: Ctx, cx: number, cy: number, radius: number, color: strin
 }
 
 /** Sağ kenarı rightX olan 5 yıldız çizer; yazı tipi yerine çizim olduğu için her cihazda aynı görünür. */
-function drawStars(ctx: Ctx, rightX: number, cy: number, radius: number, count: number) {
+export function drawStars(ctx: Ctx, rightX: number, cy: number, radius: number, count: number) {
   const step = radius * 2.3
   for (let i = 0; i < 5; i++) {
     drawStar(ctx, rightX - radius - (4 - i) * step, cy, radius, i < count ? theme.brand : theme.navy600)
