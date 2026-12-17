@@ -161,7 +161,7 @@ describe('üye sayfasının içe aktarma sınırı', () => {
 
   it('ayrı üye sitesinin girişi yalnızca üye uygulamasını, PWA bandını ve stili yükler', () => {
     const entry = readFileSync('src/member/main.tsx', 'utf8')
-    expect(runtimeImports('src/member/main.tsx').filter((s) => s.startsWith('.')).sort()).toEqual(['../index.css', './MemberApp', './pwa/PwaBar'])
+    expect(runtimeImports('src/member/main.tsx').filter((s) => s.startsWith('.')).sort()).toEqual(['../index.css', './MemberApp', './appMode', './pwa/PwaBar'])
     // Admin parçası, oturum yönlendirmesi ya da tembel yükleme yok; uygulama kökte çalışır.
     expect(entry).not.toMatch(/AdminRoot|sessionFlag|lazy\(/)
     expect(entry).toContain('<MemberApp basePath="" />')

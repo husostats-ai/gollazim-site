@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -7,6 +8,7 @@ import { MEMBER_ERROR_TEXTS, MEMBER_NOTICE_TEXTS } from '../services/member/labe
 import type { OpenList } from '../services/member/openSchema'
 import { APP_MODE_FLAG, detectAppMode, readAppMode } from './appMode'
 import MemberLogin from './MemberLogin'
+import { pwaBarView } from './pwa/PwaBar'
 import { MemberHowItWorks, MemberOpenList } from './MemberOpenSection'
 
 // UYGULAMA MODU (Android TWA): tespit ve "uygulama içinde satın alma yönlendirmesi yok" denetimi.
@@ -171,5 +173,27 @@ describe('uygulama modunda giriş ekranı', () => {
     expect(web).toContain(DEFAULT_MEMBER_TEXTS.account)
     expect(web).toContain(MEMBER_NOTICE_TEXTS.revoked)
     expect(web).not.toContain(APP_MODE_TEXTS.loginNote)
+  })
+})
+
+describe('uygulama modunda üst bant (PwaBar: yükleme önerisi, yeni sürüm bildirimi) yok', () => {
+  const base = { update: true, installAvailable: true, closed: false, standalone: false, ios: false }
+
+  it('uygulama modunda hiçbir kart görünmez (yükleme, iPhone yönergesi, yeni sürüm)', () => {
+    expect(pwaBarView({ ...base, appMode: true })).toEqual({ update: false, install: false, iosHint: false })
+    expect(pwaBarView({ ...base, installAvailable: false, ios: true, appMode: true })).toEqual({ update: false, install: false, iosHint: false })
+  })
+
+  it('web ve PWA’da davranış aynı: yükleme önerisi, iPhone yönergesi ve yeni sürüm bildirimi görünür', () => {
+    expect(pwaBarView({ ...base, appMode: false })).toEqual({ update: true, install: true, iosHint: false })
+    expect(pwaBarView({ ...base, installAvailable: false, ios: true, appMode: false })).toEqual({ update: true, install: false, iosHint: true })
+    // Yüklü uygulama (PWA) olarak açıkken ya da kapatılmışken öneri yok; sürüm bildirimi sürer.
+    expect(pwaBarView({ ...base, standalone: true, appMode: false })).toEqual({ update: true, install: false, iosHint: false })
+    expect(pwaBarView({ ...base, closed: true, appMode: false })).toEqual({ update: true, install: false, iosHint: false })
+  })
+
+  it('üye sitesi girişi bandı uygulama modu kararıyla çizer (aynı karar MemberApp’te de kullanılır)', () => {
+    const main = readFileSync('src/member/main.tsx', 'utf8')
+    expect(main).toMatch(/<PwaBar appMode=\{browserAppMode\(\)\} \/>/)
   })
 })

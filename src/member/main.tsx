@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import '../index.css'
+import { browserAppMode } from './appMode'
 import MemberApp from './MemberApp'
 import PwaBar from './pwa/PwaBar'
 
@@ -11,7 +12,8 @@ import PwaBar from './pwa/PwaBar'
 // yeni sürüm bildirimi, yükleme önerisi) yalnızca bu girişte vardır; admin'deki üye rotasında yoktur.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <PwaBar />
+    {/* Uygulama modunda (Android uygulaması) üst bant hiç görünmez; service worker yine kaydedilir. */}
+    <PwaBar appMode={browserAppMode()} />
     <HashRouter>
       <Routes>
         <Route path="/uye/*" element={<Navigate to="/" replace />} />

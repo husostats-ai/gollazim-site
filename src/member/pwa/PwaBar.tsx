@@ -17,7 +17,31 @@ const card = 'mt-3 flex items-center gap-3 rounded-xl border border-line bg-navy
 const close = 'shrink-0 rounded-lg border border-navy-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-navy-600'
 const action = 'shrink-0 rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-navy-950 hover:bg-brand-dark'
 
-export default function PwaBar() {
+export interface PwaBarInput {
+  update: boolean
+  installAvailable: boolean
+  closed: boolean
+  standalone: boolean
+  ios: boolean
+  /** Android uygulaması içinde mi (../appMode.ts) */
+  appMode: boolean
+}
+
+/**
+ * Hangi kartlar görünür (saf). Uygulama modunda (Android uygulaması) bant HİÇ görünmez: yükleme önerisi
+ * de, yeni sürüm bildirimi de. Service worker kaydı yine yapılır (önbellek ve sürüm davranışı aynı).
+ * Web ve PWA'da davranış değişmez.
+ */
+export function pwaBarView({ update, installAvailable, closed, standalone, ios, appMode }: PwaBarInput): { update: boolean; install: boolean; iosHint: boolean } {
+  if (appMode) return { update: false, install: false, iosHint: false }
+  return {
+    update,
+    install: !standalone && !closed && installAvailable,
+    iosHint: !standalone && !closed && !installAvailable && ios,
+  }
+}
+
+export default function PwaBar({ appMode = false }: { appMode?: boolean }) {
   const [update, setUpdate] = useState(false)
   const [install, setInstall] = useState<InstallPromptEvent | null>(null)
   const [closed, setClosed] = useState(dismissed)
@@ -48,13 +72,14 @@ export default function PwaBar() {
     }
   }
 
-  const showInstall = !standalone && !closed && install !== null
-  const showIosHint = !standalone && !closed && install === null && ios
-  if (!update && !showInstall && !showIosHint) return null
+  const view = pwaBarView({ update, installAvailable: install !== null, closed, standalone, ios, appMode })
+  const showInstall = view.install && install !== null
+  const showIosHint = view.iosHint
+  if (!view.update && !showInstall && !showIosHint) return null
 
   return (
     <div className="mx-auto max-w-6xl px-4" data-testid="member-pwa">
-      {update && (
+      {view.update && (
         <div className={card} role="status" data-testid="member-pwa-update">
           <span className="flex-1 font-semibold">Yeni sürüm var.</span>
           <button type="button" className={action} onClick={() => window.location.reload()}>

@@ -56,18 +56,24 @@ export function readAppMode(env: AppModeEnv): boolean {
   return on
 }
 
-/** Sayfa açılışında bir kez okunur (üye sitesi; testlerde readAppMode doğrudan kullanılır) */
-export const browserAppMode = (): boolean =>
-  typeof window === 'undefined'
-    ? false
-    : readAppMode({
-        search: window.location.search,
-        referrer: typeof document === 'undefined' ? '' : document.referrer,
-        store: (() => {
-          try {
-            return window.sessionStorage
-          } catch {
-            return null
-          }
-        })(),
-      })
+let cached: boolean | null = null
+
+/** Sayfa açılışında bir kez okunur ve sonra aynı değer döner (üye sitesi ve üst bant aynı kararı kullanır) */
+export const browserAppMode = (): boolean => {
+  if (cached !== null) return cached
+  cached =
+    typeof window === 'undefined'
+      ? false
+      : readAppMode({
+          search: window.location.search,
+          referrer: typeof document === 'undefined' ? '' : document.referrer,
+          store: (() => {
+            try {
+              return window.sessionStorage
+            } catch {
+              return null
+            }
+          })(),
+        })
+  return cached
+}
