@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { DEFAULT_MEMBER_TEXTS } from '../config/memberTexts'
 import type { MemberErrorKind, SignOutReason } from '../services/member/controller'
 import { MEMBER_ERROR_TEXTS, MEMBER_NOTICE_TEXTS } from '../services/member/labels'
@@ -13,6 +13,8 @@ interface Props {
   onRetry?: () => void
   /** Yalnızca testler için: yasal uyarı kabul edilmiş olarak başlar. Uygulama bunu vermez. */
   initialAccepted?: boolean
+  /** Giriş formunun üstündeki, giriş yapmadan görülen bölümler (Günün paylaşılanları, Nasıl çalışır) */
+  intro?: ReactNode
 }
 
 const INPUT =
@@ -23,7 +25,7 @@ const INPUT =
  * Giriş ekranı her açıldığında önce yasal uyarı penceresi gösterilir; kabul edilene kadar
  * form etkisizdir (alanlar pasif, gönderme engelli). Onay yalnızca bu bileşenin belleğindedir.
  */
-export default function MemberLogin({ busy, error, notice, onLogin, onRetry, initialAccepted = false }: Props) {
+export default function MemberLogin({ busy, error, notice, onLogin, onRetry, initialAccepted = false, intro }: Props) {
   const [accepted, setAccepted] = useState(initialAccepted)
   const usernameInput = useRef<HTMLInputElement>(null)
   const locked = busy || !accepted
@@ -47,6 +49,8 @@ export default function MemberLogin({ busy, error, notice, onLogin, onRetry, ini
     <div className="mx-auto w-full max-w-sm">
       {!accepted && <MemberLegalNotice onAccept={() => setAccepted(true)} />}
       <div inert={!accepted} aria-hidden={!accepted || undefined} data-testid="member-login-content">
+      {/* Açık bölüm de yasal uyarı (18+) kabul edilene dek etkisizdir. */}
+      {intro && <div className="mb-6 space-y-4">{intro}</div>}
       <h1 className="text-2xl font-black tracking-tight">ÜYE GİRİŞİ</h1>
       <form onSubmit={submit} className="mt-4 rounded-2xl border border-line bg-navy-700 p-4" data-testid="member-login">
         <label className="block text-xs font-bold text-muted">

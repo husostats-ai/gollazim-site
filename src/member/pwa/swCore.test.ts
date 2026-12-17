@@ -21,6 +21,12 @@ describe('service worker: hangi istek nasıl karşılanır', () => {
     expect(cacheKeyOf(route)).toBe('assets/uye-AbCd1234.js')
   })
 
+  it('açık dosya (acik.json) service worker’a hiç girmez: önbelleğe alınmaz, her zaman ağdan okunur', () => {
+    for (const url of ['https://ornek.invalid/gollazim-yayin/acik.json', 'https://ornek.invalid/gollazim-yayin/acik.json?t=123']) {
+      expect(routeRequest(get(url), SCOPE, FILES)).toEqual({ kind: 'bypass' })
+    }
+  })
+
   it('şifreli paket service worker’a hiç girmez (kapsam dışı; önbelleğe alınmaz)', () => {
     for (const url of ['https://ornek.invalid/gollazim-yayin/paket.json', 'https://ornek.invalid/gollazim-yayin/paket.json?t=123']) {
       expect(routeRequest(get(url), SCOPE, FILES)).toEqual({ kind: 'bypass' })

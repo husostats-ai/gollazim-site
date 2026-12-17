@@ -3,7 +3,7 @@ import { MEMBER_SITE_URL } from '../../config/member'
 import { memberAdminRepo } from '../../services/data'
 import { addMembers, backupMemberKeys, previewPublication, publish, removeMemberByName, renewMemberPassword, restoreMemberKeys } from '../../services/memberAdmin/actions'
 import { checkPassphrase, PASSPHRASE_MIN_LENGTH } from '../../services/memberAdmin/keyBackup'
-import { PACKAGE_SIZE_LIMITS, PUBLICATION_FILE_NAME, summarizePayload, type Publication, type PublishSummary } from '../../services/memberAdmin/publish'
+import { OPEN_LIST_FILE_NAME, PACKAGE_SIZE_LIMITS, PUBLICATION_FILE_NAME, summarizePayload, type Publication, type PublishSummary } from '../../services/memberAdmin/publish'
 import { accountMessage, activeMembers, checkNewUsername, distributionCsv, distributionFileName, parseBulkUsernames, USERNAME_PROBLEM_TEXTS, type IssuedLogin } from '../../services/memberAdmin/registry'
 import { KEY_BACKUP_LOSS_TEXT, keyBackupStatus } from '../../services/memberAdmin/reminder'
 import { MEMBER_SITE_UPDATE_HINT, type SiteVersionStatus } from '../../services/memberAdmin/siteVersion'
@@ -205,6 +205,8 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
       const publication = await publish(memberAdminRepo, publishSources, publishDay, new Date().toISOString())
       // Dosya yalnızca sızıntı denetimi geçtikten sonra indirilir.
       downloadText(PUBLICATION_FILE_NAME, publication.text, 'application/json')
+      // Şifresiz açık dosya (Günün paylaşılanları) ayrı indirilir; şifreli paketle aynı yere yayınlanır.
+      downloadText(OPEN_LIST_FILE_NAME, publication.open.text, 'application/json')
       setPublished(publication)
       // Pakete giren öne çıkan seçimler "yayınlandı" oldu: kartlar ve liste yenilenir.
       await refresh()
@@ -397,7 +399,18 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
             <p className="mt-1 text-white">
               Yayın no {published.record.n} · {published.record.memberCount} üye · {kilobytes(published.record.bytes)} · {PUBLICATION_FILE_NAME} indirildi.
             </p>
-            <p className="mt-1 text-muted">Paket, siteye yüklenene dek üyelere ulaşmaz. İndirilen dosyayı yayın klasörüne koyup yayınlayın.</p>
+            <p className="mt-1 text-white" data-testid="publish-open">
+              {OPEN_LIST_FILE_NAME} (şifresiz, giriş yapmadan görünür): {published.open.items} paylaşılan maç
+              {published.open.skipped.afterKickoff + published.open.skipped.noTime + published.open.skipped.notListed > 0 &&
+                ` · girmeyen: ${published.open.skipped.afterKickoff} maç başladıktan sonra paylaşıldı, ${published.open.skipped.noTime} saati yok, ${published.open.skipped.notListed} listede değil`}
+              .{' '}
+              <button type="button" className="font-semibold underline" onClick={() => downloadText(OPEN_LIST_FILE_NAME, published.open.text, 'application/json')} data-testid="publish-open-download">
+                {OPEN_LIST_FILE_NAME} dosyasını yeniden indir
+              </button>
+            </p>
+            <p className="mt-1 text-muted">
+              Dosyalar siteye yüklenene dek üyelere ulaşmaz. İkisini birlikte yayınlayın: npm run yayinla -- {PUBLICATION_FILE_NAME} {OPEN_LIST_FILE_NAME}
+            </p>
           </div>
         )}
         {publishError && (

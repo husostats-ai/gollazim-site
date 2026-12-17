@@ -5,6 +5,7 @@ import { createMemberController } from '../services/member/controller'
 import { todayInAppZone } from '../utils/date'
 import MemberAnalysis from './MemberAnalysis'
 import MemberLogin from './MemberLogin'
+import MemberOpenSection, { MemberHowItWorks } from './MemberOpenSection'
 import MemberShell, { MemberFrame } from './MemberShell'
 import MemberStatsPage from './MemberStatsPage'
 import MemberStreak from './MemberStreak'
@@ -81,7 +82,19 @@ export default function MemberApp({ basePath = '/uye' }: { basePath?: string }) 
     if (pathname !== home) return <Navigate to={home} replace />
     return (
       <MemberFrame>
-        <MemberLogin busy={state.busy} error={state.error} notice={state.notice} onLogin={(username, password) => void controller.login(username, password)} onRetry={state.resumable ? () => void controller.retry() : undefined} />
+        <MemberLogin
+          busy={state.busy}
+          error={state.error}
+          notice={state.notice}
+          onLogin={(username, password) => void controller.login(username, password)}
+          onRetry={state.resumable ? () => void controller.retry() : undefined}
+          intro={
+            <>
+              <MemberOpenSection />
+              <MemberHowItWorks />
+            </>
+          }
+        />
       </MemberFrame>
     )
   }

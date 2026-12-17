@@ -8,6 +8,12 @@
 export const MEMBER_PACKAGE_URL: string =
   (import.meta.env?.VITE_UYE_PAKET_URL as string | undefined) || (import.meta.env?.DEV ? '/samples/uye/paket.json' : '/gollazim-yayin/paket.json')
 
+/**
+ * Şifresiz açık dosyanın ("Günün paylaşılanları", acik.json) adresi: şifreli paketle aynı yerde,
+ * paketin yanında. Dosya yoksa üye sitesi "Şu an gösterilecek liste yok" der.
+ */
+export const MEMBER_OPEN_URL: string = MEMBER_PACKAGE_URL.replace(/paket\.json(\?.*)?$/, 'acik.json')
+
 /** Yayın bu kadar saatten eskiyse "Bu veri güncel olmayabilir" uyarısı çıkar */
 export const MEMBER_STALE_HOURS = 12
 

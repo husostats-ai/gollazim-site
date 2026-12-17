@@ -10,7 +10,7 @@ import { assembleBackup } from '../data/backupFormat'
 import type { MemberAdminRepo } from '../data/types'
 import { AI_REASON_CANARY, AI_VERDICTS, DAY, dayMatches, HIGHLIGHTS, LEAGUE_SNAPSHOTS, LEAGUE_TABLES, MARKET_LIMIT, MATCHES, NOTE_HIDDEN_CANARY, NOTE_UPDATED_AT, NOTES, PICKS, PREVIOUS_DAY, RESULTS, SHARED, STREAK_ADDED_AT, STREAK_INPUT, STREAK_STEPS, streakView, THRESHOLDS } from '../member/__fixtures__/rawData'
 import { generatePassword, MemberAccessError, openEnvelope, openWithKeys, PASSWORD_ALPHABET, type MemberKeys } from '../member/crypto'
-import type { MemberPayload } from '../member/payload'
+import { MEMBER_PAYLOAD_VERSION, type MemberPayload } from '../member/payload'
 import { markPublished, removeHighlight } from '../highlights/highlights'
 import { assertMemberPayload } from '../member/schema'
 import { addMembers, backupMemberKeys, previewPublication, publish, removeMemberByName, renewMemberPassword, restoreMemberKeys, saveMemberTexts } from './actions'
@@ -199,6 +199,28 @@ describe('üye ekleme', () => {
     for (const value of [...encrypted.map((k) => envelope[k]), ...(envelope.slots as unknown[])]) expect(value).toMatch(/^[A-Za-z0-9+/]+={0,2}$/)
     const plain = JSON.stringify({ ...envelope, ...Object.fromEntries(encrypted.map((k) => [k, ''])), slots: [] })
     for (const word of ['ayse', 'mehmet', 'Kuzey', 'percent']) expect(plain).not.toContain(word)
+  }, SLOW)
+
+  it('açık dosya (acik.json) şifreli paketten ayrıdır: paket biçimi ve sürümü aynı, pakette açık liste yok', async () => {
+    // Ayrı depo: ortak deponun yayın sayacı ve geçmişi değişmesin.
+    const r = memoryRepo()
+    const [login] = await addMembers(r, ['zeynep'], T0)
+    const publication = await publish(r, sources(), DAY, T1)
+    const opened = (await openEnvelope(publication.text, login.username, login.password)).payload
+    // Paket sürümü ve şeması değişmedi; açık listeye ait alan pakete girmedi.
+    expect(opened.v).toBe(MEMBER_PAYLOAD_VERSION)
+    expect(() => assertMemberPayload(opened)).not.toThrow()
+    expect(JSON.stringify(opened)).not.toMatch(/acikVersion|"category"/)
+    expect(Object.keys(JSON.parse(publication.text) as object).sort()).toEqual(['ciphertext', 'format', 'kdf', 'n', 'nonce', 'publishNonce', 'publishedAt', 'siteSalt', 'slots', 'v'])
+    // Açık dosya: yalnızca yayın günü, izinli alanlar; şifreli paketin hiçbir parçası (zarf, yuvalar, kullanıcı) yok.
+    const open = JSON.parse(publication.open.text) as { acikVersion: number; day: string; items: Record<string, unknown>[] }
+    expect(open.acikVersion).toBe(1)
+    expect(open.day).toBe(DAY)
+    expect(publication.open.items).toBe(open.items.length)
+    expect(open.items.length).toBeGreaterThan(0)
+    for (const item of open.items) expect(Object.keys(item).sort()).toEqual(['away', 'category', 'home', 'league', 'percent', 'stars', 'time'])
+    const envelope = JSON.parse(publication.text) as { siteSalt: string; ciphertext: string; slots: string[] }
+    for (const secret of [envelope.siteSalt, envelope.ciphertext.slice(0, 40), envelope.slots[0], login.username, login.password]) expect(publication.open.text).not.toContain(secret)
   }, SLOW)
 
   describe('son 7 gün', () => {

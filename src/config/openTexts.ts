@@ -1,0 +1,28 @@
+import { LEGAL_NOTICE } from '../member/legalNotice'
+import { DEFAULT_MEMBER_TEXTS } from './memberTexts'
+
+// Üye sitesinin GİRİŞ YAPMADAN görülen bölümünün ("Günün paylaşılanları" ve "Nasıl çalışır")
+// ve uygulama modunun (Android) metinleri. Düzenlemek için tek yer burasıdır.
+//
+// "Nasıl çalışır" yeni bir iddia içermez: üye sitesinin mevcut yasal uyarı metnini (legalNotice.ts)
+// ve sabit uyarıyı (memberTexts.ts) aynen kullanır. Nötr dil: "listelendi"; üyelik, fiyat, satın alma,
+// mesajla iletişim ya da dış sayfaya yönlendiren hiçbir metin yoktur. Üye derleme denetiminin yasak
+// terimleri (scripts/lib/uye-cikti-denetim.mjs) burada da geçerlidir.
+
+export const OPEN_TEXTS = {
+  sharedTitle: 'GÜNÜN PAYLAŞILANLARI',
+  sharedIntro: 'Bugün sosyal medya görsellerinde, maç başlamadan önce paylaşılan maçlar listelendi.',
+  /** Görseldeki not ile aynı */
+  percentNote: 'Yüzde = geçmiş verilere dayanır; olasılık ya da kesinlik göstermez',
+  timeZone: 'Saatler TSİ',
+  loading: 'Liste yükleniyor…',
+  /** Dosya geçerli ama bugün için satır yok */
+  emptyToday: 'Bugün için paylaşılan liste yok.',
+  /** Dosya yok, ulaşılamadı ya da bozuk */
+  unavailable: 'Şu an gösterilecek liste yok',
+  howTitle: 'NASIL ÇALIŞIR',
+  howParagraphs: LEGAL_NOTICE.paragraphs,
+  /** "bahis tavsiyesi değildir, sonuç garantisi vermez, 18+" */
+  disclaimer: DEFAULT_MEMBER_TEXTS.disclaimer,
+} as const
+

@@ -7,6 +7,7 @@ import { AI_CATEGORY_IDS } from '../../config/ai'
 import type { CategoryId } from '../../config/categories'
 import { aiShareId, memberShareRow, type MemberShareRow } from '../ai/memberShare'
 import { buildMemberPublication, type MemberAiInput, type MemberHighlightInput, type MemberPayload, type MemberPayloadInput, type MemberStreakInput } from '../member/payload'
+import { buildOpenList, openListText, type OpenListBuild } from '../member/openList'
 import { buildStreak, stepScore, type StreakView } from '../streak/streak'
 import { factsFrom } from '../streak/streakFacts'
 import { scanForLeaks } from './leakScan'
@@ -74,6 +75,11 @@ export interface PublishDraft {
   aiShares: SentAiShare[]
   /** Pakete giren seri adımlarının kayıt kimlikleri (yayından sonra işaretlemek için; pakete girmez) */
   streakIds: string[]
+  /**
+   * Şifresiz açık dosya (acik.json): yayın gününün, maç başlamadan paylaşılan çiftleri. Şifreli
+   * paketten tamamen ayrıdır; pakete girmez ve paketin biçimini değiştirmez.
+   */
+  open: OpenListBuild
 }
 
 /**
@@ -191,7 +197,9 @@ export async function draftPublication(sources: PublishSources, options: { day: 
   })
   // Sızıntı denetimi seri adımlarının ham maç kayıtlarını da kapsar.
   const rawMatches = [...new Map([...kept.flatMap((d) => d.matches), ...streakMatches].map((m) => [m.id, m])).values()]
-  return { payload, rawMatches, highlightIds: kept.flatMap((d) => d.highlightIds), aiShares, streakIds: streakSteps.map((s) => s.id) }
+  // Açık liste yalnızca seçilen günün (yayın günü) maçlarından ve paylaşılan kayıtlarından kurulur.
+  const open = buildOpenList({ day: options.day, matches: dayData[0].matches, shared, thresholds, marketConflictLimit })
+  return { payload, rawMatches, highlightIds: kept.flatMap((d) => d.highlightIds), aiShares, streakIds: streakSteps.map((s) => s.id), open }
 }
 
 export interface PublishSummary {
@@ -235,6 +243,8 @@ export interface Publication {
   record: PublicationRecord
   /** Sızıntı denetiminde karşılaştırılan ham değer sayısı */
   leakChecked: number
+  /** Şifresiz açık dosya (acik.json): metni, satır sayısı ve girmeyen paylaşılanların özeti */
+  open: { text: string; items: number; skipped: OpenListBuild['skipped'] }
 }
 
 /**
@@ -250,14 +260,18 @@ export async function sealPublication(draft: PublishDraft, members: readonly Mem
 
   const envelope = await sealPayload({ payload: draft.payload, members: keys, siteSalt: fromBase64(meta.siteSalt, 'siteSalt', 16), slotCount })
   const text = JSON.stringify(envelope)
+  // Açık dosya izin listesiyle serileştirilir; geçersizse yayın durur (hiçbir dosya indirilmez).
+  const openText = openListText(draft.open.list)
   return {
     text,
     envelope,
     summary: summarizePayload(draft.payload),
     record: { n: draft.payload.n, publishedAt: draft.payload.publishedAt, day: draft.payload.days[0].date, memberCount: keys.length, bytes: byteLength(text) },
     leakChecked: scan.checked,
+    open: { text: openText, items: draft.open.list.items.length, skipped: draft.open.skipped },
   }
 }
 
 /** İndirilen yayın dosyasının adı */
 export const PUBLICATION_FILE_NAME = 'paket.json'
+export { OPEN_LIST_FILE_NAME } from '../member/openSchema'

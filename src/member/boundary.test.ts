@@ -68,6 +68,8 @@ const ALLOWED = [
   'src/member/flags.ts',
   'src/member/MemberLegalNotice.tsx',
   'src/member/MemberLogin.tsx',
+  // Giriş yapmadan görülen bölüm: şifresiz açık dosyanın (acik.json) okunması ve çizimi
+  'src/member/MemberOpenSection.tsx',
   'src/member/MemberShell.tsx',
   'src/member/MemberStatsPage.tsx',
   'src/member/MemberStreak.tsx',
@@ -84,6 +86,8 @@ const ALLOWED = [
   'src/services/member/controller.ts',
   'src/services/member/crypto.ts',
   'src/services/member/labels.ts',
+  'src/services/member/openSchema.ts',
+  'src/services/member/openSource.ts',
   'src/services/member/schema.ts',
   'src/services/member/session.ts',
   'src/services/member/sessionFlag.ts',
@@ -93,6 +97,7 @@ const ALLOWED = [
   'src/config/mainCategories.ts',
   'src/config/member.ts',
   'src/config/memberTexts.ts',
+  'src/config/openTexts.ts',
   'src/config/realized.ts',
   'src/utils/date.ts',
   'src/utils/format.ts',
@@ -121,7 +126,7 @@ describe('üye sayfasının içe aktarma sınırı', () => {
   })
 
   it('veri deposu, ham veri, analiz, yapay zekâ, görsel ve uygulama durumu modüllerinin hiçbirine ulaşılmaz', () => {
-    const forbidden = [/^src\/services\/(data|csv|ai|analysis|results|stats|story|image|league|daily|referans|teamLists)\//, /^src\/state\//, /^src\/pages\//, /^src\/services\/member\/payload\.ts$/, /columnAliases|storyTexts|dexie/, /^src\/App\.tsx$|^src\/AdminRoot\.tsx$/]
+    const forbidden = [/^src\/services\/(data|csv|ai|analysis|results|stats|story|image|league|daily|referans|teamLists)\//, /^src\/state\//, /^src\/pages\//, /^src\/services\/member\/payload\.ts$/, /^src\/services\/member\/openList\.ts$/, /columnAliases|storyTexts|dexie/, /^src\/App\.tsx$|^src\/AdminRoot\.tsx$/]
     expect(files.filter((f) => forbidden.some((p) => p.test(f)))).toEqual([])
   })
 
@@ -163,6 +168,13 @@ describe('üye sayfasının içe aktarma sınırı', () => {
     // Üye sitesinin ulaştığı dosyalar, admin sitesindeki üye rotasınınkilerle aynıdır (giriş ve PWA bandı dışında).
     expect(reachable(['src/member/main.tsx']).filter((f) => f !== 'src/member/main.tsx' && !f.startsWith('src/member/pwa/'))).toEqual(reachable(['src/member/MemberApp.tsx']))
     expect(reachable(['src/member/pwa/PwaBar.tsx'])).toEqual(['src/member/pwa/PwaBar.tsx', 'src/member/pwa/pwaClient.ts'])
+  })
+
+  it('açık listenin kurucusu (admin, analiz motoru) üye sitesine girmez; üye sitesi yalnızca okuyucuyu içerir', () => {
+    expect(files).not.toContain('src/services/member/openList.ts')
+    expect(reachable(['src/services/member/openList.ts']).some((f) => f.startsWith('src/services/analysis/'))).toBe(true)
+    // Okuyucu ve şema şifreli pakete, oturuma ya da anahtarlara ulaşmaz.
+    expect(reachable(['src/services/member/openSource.ts'])).toEqual(['src/services/member/openSchema.ts', 'src/services/member/openSource.ts'])
   })
 
   it('denetim boş değil: analiz motoru gerçekten yasak dosyalara ulaşır', () => {

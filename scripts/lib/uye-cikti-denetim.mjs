@@ -129,6 +129,7 @@ export function checkMemberBuild(dir) {
   }
   const worker = files.find((f) => f.path === 'sw.js')?.content.toString('utf8') ?? ''
   if (/gollazim-yayin|paket\.json/.test(worker)) problems.push('sw.js: şifreli pakete işaret ediyor')
+  if (/acik\.json/.test(worker)) problems.push('sw.js: açık dosyaya işaret ediyor (açık dosya her zaman ağdan okunur)')
   if (new RegExp('session' + 'Storage|local' + 'Storage|crypto\\.subtle|https?://').test(worker)) problems.push('sw.js: oturum deposu, şifre çözme ya da dış adres kullanıyor')
   if (worker.includes('__UYE_SW__')) problems.push('sw.js: derleme bilgisi yazılmamış')
 
