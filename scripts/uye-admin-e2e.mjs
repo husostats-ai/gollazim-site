@@ -148,9 +148,11 @@ async function memberLogin(browser, username, password) {
   const page = await browser.newPage()
   await page.setViewport({ width: 390, height: 844 })
   await page.goto(`${site}#/uye`, { waitUntil: 'networkidle0' })
-  await page.waitForSelector(sel('member-username'))
-  // Yasal uyarı penceresi: giriş formu ancak kabulden sonra kullanılabilir.
+  // Açılışta ana ekran gelir: yasal uyarı kabul edilir, giriş penceresi "Üye girişi" ile açılır.
+  await page.waitForSelector(sel('member-signed-out'))
   if (await page.$(sel('member-legal'))) await page.$eval(sel('member-legal-accept'), (el) => el.click())
+  if (!(await page.$(sel('member-username')))) await page.$eval(sel('member-open-login'), (el) => el.click())
+  await page.waitForFunction(() => document.querySelector('[data-testid="member-username"]') && !document.querySelector('[data-testid="member-username"]').disabled)
   await page.type(sel('member-username'), username)
   await page.type(sel('member-password'), password)
   await page.keyboard.press('Enter')

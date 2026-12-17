@@ -104,7 +104,8 @@ describe('gösterim yardımcıları', () => {
 })
 
 describe('yasal uyarı penceresi', () => {
-  const login = (props: Partial<Parameters<typeof MemberLogin>[0]> = {}) => html(createElement(MemberLogin, { busy: false, error: null, notice: null, onLogin: noop, ...props }))
+  // Form testleri giriş penceresi açıkken çizilir (ana ekrandan kategoriye ya da "Üye girişi"ne basılmış gibi).
+  const login = (props: Partial<Parameters<typeof MemberLogin>[0]> = {}) => html(createElement(MemberLogin, { busy: false, error: null, notice: null, onLogin: noop, initialLoginOpen: true, ...props }))
   const dialog = (markup: string) => /<div[^>]*role="dialog"[^>]*>/.exec(markup)
 
   it('giriş ekranı pencereyle açılır: başlık, üç paragraf, 18 yaş satırı ve iki düğme sabit metindir', () => {
@@ -135,7 +136,8 @@ describe('yasal uyarı penceresi', () => {
     expect(/<div[^>]*data-testid="member-login-content"[^>]*>/.exec(markup)![0]).toMatch(/inert=""/)
     const content = markup.slice(markup.indexOf('data-testid="member-login-content"'))
     const controls = [...content.matchAll(/<(input|button)\b[^>]*>/g)].map((m) => m[0])
-    expect(controls.length).toBe(4)
+    // Ana ekranın kilitli kategori düğmeleri ve "Üye girişi", pencerenin "Vazgeç"i ve formun dört denetimi.
+    expect(controls.length).toBe(CATEGORIES.length + 1 + 1 + 4)
     for (const control of controls) expect(control, control).toMatch(/\sdisabled=""/)
     // Hata sonrası "Yeniden dene" düğmesi de pasiftir.
     const retry = /<button[^>]*data-testid="member-retry"[^>]*>/.exec(login({ error: 'network', onRetry: noop }))![0]
@@ -144,9 +146,12 @@ describe('yasal uyarı penceresi', () => {
 
   it('kabul edildikten sonra pencere yoktur ve form kullanılabilir', () => {
     const markup = login({ initialAccepted: true })
-    expect(dialog(markup)).toBeNull()
-    expect(markup).not.toContain('inert')
+    expect(markup).not.toContain('member-legal')
+    expect(/<div[^>]*data-testid="member-login-content"[^>]*>/.exec(markup)![0]).not.toContain('inert')
     expect(markup).not.toMatch(/\sdisabled=""/)
+    // Açık olan tek pencere giriş penceresidir; arkasındaki ana ekran pencere kapanana dek etkisizdir.
+    expect(dialog(markup)![0]).toContain('aria-labelledby="member-login-title"')
+    expect(/<div[^>]*data-testid="member-home"[^>]*>/.exec(markup)![0]).toMatch(/inert=""/)
   })
 
   it('metin yasak terim içermez; pakete ve admin metinlerine girmez', () => {
@@ -158,7 +163,8 @@ describe('yasal uyarı penceresi', () => {
 })
 
 describe('giriş ekranı', () => {
-  const login = (props: Partial<Parameters<typeof MemberLogin>[0]> = {}) => html(createElement(MemberLogin, { busy: false, error: null, notice: null, onLogin: noop, ...props }))
+  // Form testleri giriş penceresi açıkken çizilir (ana ekrandan kategoriye ya da "Üye girişi"ne basılmış gibi).
+  const login = (props: Partial<Parameters<typeof MemberLogin>[0]> = {}) => html(createElement(MemberLogin, { busy: false, error: null, notice: null, onLogin: noop, initialLoginOpen: true, ...props }))
 
   it('alanlar şifre yöneticisine uygun; otomatik düzeltme ve büyük harf kapalı', () => {
     const markup = login()
@@ -200,7 +206,8 @@ describe('giriş ekranı', () => {
     const markup = login({ busy: true, initialAccepted: true })
     expect(markup).toContain('data-testid="member-progress"')
     expect(textOf(markup)).toContain('Giriş yapılıyor…')
-    expect(markup.match(/disabled=""/g)!.length).toBe(3)
+    // İki alan, gönderme düğmesi ve "Vazgeç" (türetme sürerken pencere kapatılamaz).
+    expect(markup.match(/disabled=""/g)!.length).toBe(4)
     expect(login()).not.toContain('member-progress')
   })
 

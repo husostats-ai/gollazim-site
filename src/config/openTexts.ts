@@ -38,3 +38,22 @@ export const APP_MODE_TEXTS = {
   /** "Bu hesabın erişimi sona ermiş." uyarısının nötr eşi (yenileme ya da satın alma çağrışımı olmadan) */
   revoked: 'Bu hesapla şu an giriş yapılamıyor.',
 } as const
+
+/**
+ * Giriş yapmadan görülen ana ekranın kilitli kategori listesi ve giriş penceresi. Kategori adları
+ * sabit kayıt defterinden (config/categories.ts) gelir; burada yalnızca çevresindeki metinler vardır.
+ * "Üyelik" sözcüğü uygulama modunda kullanılmaz: orada nötr eşi (loginLeadApp) gösterilir.
+ */
+export const LOCKED_TEXTS = {
+  title: 'KATEGORİLER',
+  intro: 'Listeleri görmek için giriş yapın.',
+  /** Kilitli düğmenin ekran okuyucu eki: "<kategori>: giriş gerekli" */
+  locked: 'giriş gerekli',
+  loginButton: 'ÜYE GİRİŞİ',
+  dialogTitle: 'ÜYE GİRİŞİ',
+  loginLead: 'Üyelik bilgilerinizle giriş yapın.',
+  loginLeadApp: 'Hesap bilgilerinizle giriş yapın.',
+  /** Kategoriye basılarak açıldıysa: "Giriş sonrası açılacak: 2.5 ÜST" */
+  target: 'Giriş sonrası açılacak:',
+  cancel: 'Vazgeç',
+} as const

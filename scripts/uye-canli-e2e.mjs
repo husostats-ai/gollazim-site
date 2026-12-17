@@ -62,9 +62,11 @@ try {
   page.on('request', (r) => !r.url().startsWith(local) && !r.url().startsWith('data:') && external.push(r.url()))
   await page.setViewport({ width: 390, height: 844 })
   await page.goto(`${local}/#/uye`, { waitUntil: 'networkidle0' })
-  await page.waitForSelector(sel('member-username'))
-  // Yasal uyarı penceresi: giriş formu ancak kabulden sonra kullanılabilir.
+  // Açılışta ana ekran gelir: yasal uyarı kabul edilir, giriş penceresi "Üye girişi" ile açılır.
+  await page.waitForSelector(sel('member-signed-out'))
   if (await page.$(sel('member-legal'))) await page.$eval(sel('member-legal-accept'), (el) => el.click())
+  if (!(await page.$(sel('member-username')))) await page.$eval(sel('member-open-login'), (el) => el.click())
+  await page.waitForFunction(() => document.querySelector('[data-testid="member-username"]') && !document.querySelector('[data-testid="member-username"]').disabled)
   await page.type(sel('member-username'), login.username)
   await page.type(sel('member-password'), login.password)
   const started = Date.now()

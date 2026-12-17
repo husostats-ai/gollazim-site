@@ -127,11 +127,16 @@ async function cardShot(page, id, name) {
   await (await page.$(sel(id))).screenshot({ path: join(shots, `${name}-390.png`) })
   report.ekranlar.push({ dosya: `${name}-390.png`, genislik: 390, tasma: 'yok' })
 }
-/** Giriş ekranındaki yasal uyarı penceresi açıksa "kabul ediyorum" düğmesine basar */
+/**
+ * Giriş yapılmamış ana ekranda yasal uyarı açıksa "kabul ediyorum"a basar; giriş penceresi kapalıysa
+ * "Üye girişi" ile açar (açılışta ana ekran gelir, form kategoriye ya da bu düğmeye basınca açılır).
+ */
 async function acceptLegal(page) {
-  await page.waitForSelector(sel('member-username'))
+  await page.waitForSelector(sel('member-signed-out'))
   if (await page.$(sel('member-legal'))) await page.$eval(sel('member-legal-accept'), (el) => el.click())
-  await page.waitForFunction(() => !document.querySelector('[data-testid="member-legal"]') && !document.querySelector('[data-testid="member-username"]').disabled)
+  await page.waitForFunction(() => !document.querySelector('[data-testid="member-legal"]'))
+  if (!(await page.$(sel('member-username')))) await page.$eval(sel('member-open-login'), (el) => el.click())
+  await page.waitForFunction(() => document.querySelector('[data-testid="member-username"]') && !document.querySelector('[data-testid="member-username"]').disabled)
 }
 async function signIn(page, username, password) {
   await acceptLegal(page)
@@ -150,7 +155,7 @@ try {
   await page.goto(`${site}${T.home}`, { waitUntil: 'networkidle0' })
 
   // 1) Giriş ekranı
-  await page.waitForSelector(sel('member-login'))
+  await page.waitForSelector(sel('member-signed-out'))
   const robots = await page.$eval('meta[name="robots"]', (el) => el.content)
   step('giriş ekranı açıldı; noindex etiketi var', robots.includes('noindex'), robots)
   const head = await page.evaluate(() => ({ title: document.title, icon: document.querySelector('link[rel="icon"]')?.getAttribute('href'), lang: document.documentElement.lang }))
@@ -172,8 +177,8 @@ try {
         focused: document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName,
         declined: document.querySelector('[data-testid="member-legal-declined"]')?.textContent ?? null,
         scrollLocked: getComputedStyle(document.documentElement).overflow === 'hidden',
-        username: document.querySelector('[data-testid="member-username"]').value,
-        password: document.querySelector('[data-testid="member-password"]').value,
+        username: document.querySelector('[data-testid="member-username"]')?.value ?? '',
+        password: document.querySelector('[data-testid="member-password"]')?.value ?? '',
         disabled: [...document.querySelectorAll('[data-testid="member-login-content"] input, [data-testid="member-login-content"] button')].every((el) => el.disabled),
         inert: document.querySelector('[data-testid="member-login-content"]').inert,
         busy: document.querySelector('[data-testid="member-progress"]') !== null,
@@ -258,9 +263,12 @@ try {
   // Fareyle forma tıklama ve doğrudan gönderme denemesi de etkisizdir
   await page.mouse.click(195, 300)
   await page.evaluate(() => {
-    document.querySelector('[data-testid="member-username"]').focus()
-    document.querySelector('[data-testid="member-submit"]').click()
-    document.querySelector('[data-testid="member-login"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    // Açılışta form kapalıdır; ana ekranın düğmeleri (kategori, Üye girişi) de etkisizdir.
+    document.querySelector('[data-testid="member-open-login"]').click()
+    document.querySelector('[data-testid^="member-locked-"]').click()
+    document.querySelector('[data-testid="member-username"]')?.focus()
+    document.querySelector('[data-testid="member-submit"]')?.click()
+    document.querySelector('[data-testid="member-login"]')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   })
   // Odak "Kabul etmiyorum" düğmesindeyken yazı ve Enter: Enter formu göndermez, yalnızca o düğmeyi çalıştırır.
   await page.$eval(sel('member-legal-decline'), (el) => el.focus())
@@ -277,11 +285,13 @@ try {
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
   await page.$eval(sel('member-legal-accept'), (el) => el.click())
   await sleep(200)
-  const accepted = await page.evaluate(() => ({ open: document.querySelector('[data-testid="member-legal"]') !== null, inert: document.querySelector('[data-testid="member-login-content"]').inert, focused: document.activeElement?.getAttribute('data-testid'), disabled: document.querySelector('[data-testid="member-username"]').disabled, overflow: document.documentElement.style.overflow }))
-  step('kabul edilince pencere kapanıyor, form açılıyor, odak kullanıcı adında, kaydırma geri geliyor', !accepted.open && !accepted.inert && !accepted.disabled && accepted.focused === 'member-username' && accepted.overflow === '', JSON.stringify(accepted))
-  step('onay hiçbir yere yazılmadı: depolama hâlâ boş, istek yok', (await storageEmpty()) && requests.length === requestsBeforeLegal)
+  const accepted = await page.evaluate(() => ({ open: document.querySelector('[data-testid="member-legal"]') !== null, inert: document.querySelector('[data-testid="member-login-content"]').inert, dialog: document.querySelector('[data-testid="member-login-dialog"]') !== null, disabled: document.querySelector('[data-testid="member-open-login"]').disabled, overflow: document.documentElement.style.overflow }))
+  step('kabul edilince pencere kapanıyor, ana ekran kullanılabilir (giriş penceresi kapalı), kaydırma geri geliyor', !accepted.open && !accepted.inert && !accepted.dialog && !accepted.disabled && accepted.overflow === '', JSON.stringify(accepted))
+  // Kabulden sonra yalnızca açık liste (acik.json, şifresiz ve kimliksiz) istenir; onay hiçbir isteğe girmez.
+  const afterAccept = requests.slice(requestsBeforeLegal)
+  step('onay hiçbir yere yazılmadı: depolama hâlâ boş, açık liste dışında istek yok', (await storageEmpty()) && afterAccept.every((u) => /\/gollazim-yayin\/acik\.json\?t=\d{13}$/.test(u)), afterAccept.map((u) => new URL(u).pathname).join(' ') || 'istek yok')
   await page.reload({ waitUntil: 'networkidle0' })
-  await page.waitForSelector(sel('member-login'))
+  await page.waitForSelector(sel('member-signed-out'))
   step('sayfa yenilenince pencere yeniden çıkıyor', (await legalState()).open)
   await acceptLegal(page)
 
@@ -294,17 +304,20 @@ try {
   step('üye sayfasında uygulamanın geri kalanı (AdminRoot) yüklenmedi', !scriptsBefore.includes('AdminRoot.js'), scriptsBefore.join(', '))
   step('giriş ekranı 390 px taşma yok', await shot(page, 'giris', 390))
   step('giriş ekranı 320 px taşma yok', await shot(page, 'giris', 320))
-  step('giriş öncesi paket istenmedi', !requests.some((u) => u.includes('/gollazim-yayin/')))
+  step('giriş öncesi paket istenmedi', !requests.some((u) => u.includes('/gollazim-yayin/paket.json')))
+  // Şifresiz açık liste (acik.json) yalnızca yasal uyarı kabul edildikten sonra, önbelleksiz adresle istenir.
+  const openRequests = requests.filter((u) => u.includes('/gollazim-yayin/acik.json'))
+  step('açık liste (acik.json) kabulden sonra, zaman damgasıyla istendi', openRequests.length > 0 && openRequests.every((u) => /\/gollazim-yayin\/acik\.json\?t=\d{13}$/.test(u)), `${openRequests.length} istek`)
 
   // Giriş yapılmamışken bilinmeyen adresler de köke döner (adres çubuğu dahil)
   const signedOutLanding = []
   for (const hash of T.prefix === '/gollazim-uye/' ? ['#/admin', '#/istatistik', '#/skor-girisi', '#/uye', '#/olmayan'] : ['#/uye/istatistik', '#/uye/olmayan']) {
     await page.goto(`${site}${hash}`, { waitUntil: 'networkidle0' })
-    await page.waitForSelector(sel('member-login'))
+    await page.waitForSelector(sel('member-signed-out'))
     await sleep(150)
     signedOutLanding.push(`${hash}→${await page.evaluate(() => location.hash)}`)
   }
-  step('giriş yapılmamışken bilinmeyen adresler köke yönleniyor', signedOutLanding.every((l) => l.endsWith(`→${T.home}`)) && (await page.$(sel('member-login'))) !== null, signedOutLanding.join('  '))
+  step('giriş yapılmamışken bilinmeyen adresler köke yönleniyor', signedOutLanding.every((l) => l.endsWith(`→${T.home}`)) && (await page.$(sel('member-signed-out'))) !== null, signedOutLanding.join('  '))
 
   // 2) Yanlış şifre
   await signIn(page, login.username, 'ABCD-EFGH-JKMN-PQRS')
@@ -1005,7 +1018,7 @@ try {
   // 8) Sayfa yenileme: oturum sürer
   await page.reload({ waitUntil: 'networkidle0' })
   await page.waitForSelector(sel('member-cards'))
-  step('sayfa yenilenince oturum sürüyor; yasal uyarı penceresi çıkmıyor', (await page.$(sel('member-login'))) === null && (await page.$(sel('member-legal'))) === null)
+  step('sayfa yenilenince oturum sürüyor; yasal uyarı penceresi çıkmıyor', (await page.$(sel('member-signed-out'))) === null && (await page.$(sel('member-legal'))) === null)
   step('sıralama: sayfa yenilenince yine "Yüzdeye göre"', JSON.stringify((await sortState()).pressed) === '["member-sort-percent"]')
 
   // 9) Eski paket uyarısı
@@ -1037,18 +1050,18 @@ try {
   watch(second)
   await second.setViewport({ width: 390, height: 844 })
   await second.goto(`${site}${T.home}`, { waitUntil: 'networkidle0' })
-  await second.waitForSelector(sel('member-login'))
+  await second.waitForSelector(sel('member-signed-out'))
   step('sekme kapatılıp yeni sekme açılınca giriş istiyor; yasal uyarı penceresi yeniden çıkıyor', Object.keys((await session(second)).session).length === 0 && (await second.$(sel('member-legal'))) !== null)
 
   // 11) Çıkış
   await signIn(second, login.username, login.password)
   await second.waitForSelector(sel('member-cards'), { timeout: 30000 })
   await second.click(sel('member-logout'))
-  await second.waitForSelector(sel('member-login'))
+  await second.waitForSelector(sel('member-signed-out'))
   const after = await session(second)
   step('Çıkış: oturum deposu boş, giriş ekranı', Object.keys(after.session).length === 0 && (await second.$(sel('member-cards'))) === null)
   await second.reload({ waitUntil: 'networkidle0' })
-  step('Çıkıştan sonra yenileme oturumu geri getirmiyor', (await second.$(sel('member-login'))) !== null)
+  step('Çıkıştan sonra yenileme oturumu geri getirmiyor', (await second.$(sel('member-signed-out'))) !== null)
 
   // 12) Erişimi kaldırılan üye
   await signIn(second, login.username, login.password)
@@ -1076,10 +1089,11 @@ try {
   const counts = {}
   for (const p of paths) counts[p] = (counts[p] ?? 0) + 1
   report.istekler = Object.entries(counts).map(([yol, adet]) => ({ yol, adet }))
-  const packageRequests = requests.filter((u) => u.includes('/gollazim-yayin/'))
+  const packageRequests = requests.filter((u) => u.includes('/gollazim-yayin/paket.json'))
+  step('paket adresi dışında gollazim-yayin altından yalnızca açık liste (acik.json) istendi', requests.filter((u) => u.includes('/gollazim-yayin/')).every((u) => /\/gollazim-yayin\/(paket|acik)\.json\?t=\d{13}$/.test(u)))
   step('paket her seferinde zaman damgasıyla istendi', packageRequests.length > 0 && packageRequests.every((u) => /\/gollazim-yayin\/paket\.json\?t=\d{13}$/.test(u)), `${packageRequests.length} istek`)
   const dataPaths = [...new Set(paths.filter((p) => !p.startsWith(T.prefix)))]
-  step(`istekler yalnızca ${T.prefix} ve paket adresine gitti`, JSON.stringify(dataPaths) === '["/gollazim-yayin/paket.json"]', dataPaths.join(' ') + ` · ${new Set(paths).size} ayrı adres`)
+  step(`istekler yalnızca ${T.prefix}, paket ve açık liste adresine gitti`, JSON.stringify([...dataPaths].sort()) === '["/gollazim-yayin/acik.json","/gollazim-yayin/paket.json"]', dataPaths.join(' ') + ` · ${new Set(paths).size} ayrı adres`)
   step('uygulamanın geri kalanı (AdminRoot) hiç indirilmedi', !requests.some((u) => /AdminRoot-/.test(u)))
   const stores = await second.evaluate(async () => ({ db: (await indexedDB.databases()).map((d) => d.name), local: Object.keys(localStorage), cookie: document.cookie }))
   step('deneme boyunca veritabanı açılmadı, localStorage ve çerez boş', stores.db.length === 0 && stores.local.length === 0 && stores.cookie === '', JSON.stringify(stores))
@@ -1126,7 +1140,7 @@ try {
     await memberPage.waitForSelector(sel('member-overall'))
     const during = await dump(memberPage)
     await memberPage.click(sel('member-logout'))
-    await memberPage.waitForSelector(sel('member-login'))
+    await memberPage.waitForSelector(sel('member-signed-out'))
     const after = await dump(adminPage)
     const tables = Object.keys(JSON.parse(before.json)).length - 1
     step('admin verisi dolu profilde üye sitesi kullanıldı: veritabanı dökümü önce / sırasında / sonra bayt bayt aynı', before.json === during.json && before.json === after.json && tables === 21, `${tables} tablo · sürüm ${JSON.parse(before.json).surum} · sha256 ${sha(before.json).slice(0, 16)}`)

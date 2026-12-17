@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_MEMBER_TEXTS } from '../config/memberTexts'
-import { APP_MODE_TEXTS } from '../config/openTexts'
+import { APP_MODE_TEXTS, LOCKED_TEXTS } from '../config/openTexts'
 import { MEMBER_ERROR_TEXTS, MEMBER_NOTICE_TEXTS } from '../services/member/labels'
 import type { OpenList } from '../services/member/openSchema'
 import { APP_MODE_FLAG, detectAppMode, readAppMode } from './appMode'
@@ -47,12 +47,15 @@ export const APP_FORBIDDEN_WORDS = [
   'vip',
 ]
 
+/** Web'de (uygulama dışı) izin verilen tek ifade: giriş penceresindeki "Üyelik bilgilerinizle giriş yapın." */
+export const WEB_ALLOWED_WORDS = ['üyelik']
+
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const W = 'a-zçğıöşü0-9'
 /** Sayfa metninde geçen yasak ifadeler */
-const forbiddenIn = (html: string): string[] => {
+const forbiddenIn = (html: string, words: readonly string[] = APP_FORBIDDEN_WORDS): string[] => {
   const text = html.replace(/<[^>]+>/g, ' ').toLocaleLowerCase('tr')
-  return APP_FORBIDDEN_WORDS.filter((word) => new RegExp(`(^|[^${W}])${escape(word)}([^${W}]|$)`).test(text))
+  return words.filter((word) => new RegExp(`(^|[^${W}])${escape(word)}([^${W}]|$)`).test(text))
 }
 
 const store = () => {
@@ -106,7 +109,8 @@ describe('uygulama modu tespiti', () => {
 
 describe('uygulama modunda giriş ekranı', () => {
   const list: OpenList = { acikVersion: 1, day: '2026-12-17', items: [{ league: 'England · Premier League', home: 'Ev', away: 'Dep', time: '20:00', category: '2.5 ÜST', percent: 81, stars: 4 }] }
-  const page = (appMode: boolean, notice: 'revoked' | 'expired' | null = null, error: keyof typeof MEMBER_ERROR_TEXTS | null = null) =>
+  /** Giriş yapılmamış ekranın tamamı: ana ekran (açık bölüm, kilitli kategoriler, Nasıl çalışır) ve istenirse giriş penceresi */
+  const page = (appMode: boolean, notice: 'revoked' | 'expired' | null = null, error: keyof typeof MEMBER_ERROR_TEXTS | null = null, loginOpen?: boolean) =>
     renderToStaticMarkup(
       createElement(MemberLogin, {
         busy: false,
@@ -116,12 +120,28 @@ describe('uygulama modunda giriş ekranı', () => {
         onRetry: error ? () => undefined : undefined,
         initialAccepted: true,
         appMode,
-        intro: [createElement(MemberOpenList, { key: 'a', state: { kind: 'list', list } }), createElement(MemberHowItWorks, { key: 'b' })],
+        initialLoginOpen: loginOpen,
+        initialTarget: loginOpen ? 'over25' : null,
+        intro: createElement(MemberOpenList, { state: { kind: 'list', list } }),
+        outro: createElement(MemberHowItWorks),
       }),
     )
+  /** Bütün hâller: açılış (pencere kapalı), kategoriye basılmış (pencere açık), uyarılar ve her hata türü */
+  const allScreens = (appMode: boolean) => [
+    page(appMode),
+    page(appMode, null, null, true),
+    page(appMode, 'revoked'),
+    page(appMode, 'expired'),
+    ...(Object.keys(MEMBER_ERROR_TEXTS) as (keyof typeof MEMBER_ERROR_TEXTS)[]).map((e) => page(appMode, null, e)),
+  ]
 
   it('yalnızca "Bu uygulama GOL LAZIM üyelerine yöneliktir." yazar; yasaklı satın alma / DM / fiyat / üyelik / sosyal medya ifadesi ve dış bağlantı yoktur', () => {
-    const screens = [page(true), page(true, 'revoked'), page(true, 'expired'), ...(Object.keys(MEMBER_ERROR_TEXTS) as (keyof typeof MEMBER_ERROR_TEXTS)[]).map((e) => page(true, null, e))]
+    const screens = allScreens(true)
+    // Kapsam: ana ekran, kilitli liste ve açık giriş penceresi (form) denetlenen sayfalardadır.
+    expect(screens[0]).toContain('data-testid="member-locked"')
+    expect(screens[0]).not.toContain('member-login-dialog')
+    expect(screens[1]).toContain('member-login-dialog')
+    expect(screens[1]).toContain(LOCKED_TEXTS.loginLeadApp)
     for (const html of screens) {
       expect(html).toContain(APP_MODE_TEXTS.loginNote)
       expect(html).not.toContain(DEFAULT_MEMBER_TEXTS.account)
@@ -135,6 +155,15 @@ describe('uygulama modunda giriş ekranı', () => {
   it('yasaklı kelime denetimi gerçekten yakalar (denetim boş değil)', () => {
     expect(forbiddenIn('<p>Üyelik için DM atın, fiyat 100 ₺</p>')).toEqual(['fiyat', 'üyelik', 'dm', '₺'])
     expect(forbiddenIn('<p>admin ekranı</p>')).toEqual([])
+  })
+
+  it('web’de de satın alma / fiyat / DM / abonelik / sosyal medya ifadesi ve dış bağlantı yoktur ("Üyelik bilgilerinizle giriş yapın." dışında)', () => {
+    const webWords = APP_FORBIDDEN_WORDS.filter((w) => !WEB_ALLOWED_WORDS.includes(w))
+    for (const html of allScreens(false)) {
+      expect(forbiddenIn(html, webWords)).toEqual([])
+      expect(html).not.toMatch(/<a\b|href="http/)
+    }
+    expect(page(false, null, null, true)).toContain(LOCKED_TEXTS.loginLead)
   })
 
   it('web sitesi ve PWA’da mevcut metinler aynen kalır', () => {
