@@ -8,12 +8,12 @@ import { tally, type Tally } from './statsEngine'
 // metni için). Yeni bir hesap içermez: her önerinin sonucu dondurma anında
 // evaluator ile belirlenmiş outcome değeridir, özet de istatistik motorunun sayımıdır.
 
-/** won: tuttu, lost: tutmadı, void: değerlendirilemedi / ertelendi / iptal, pending: skoru girilmedi */
+/** won: gerçekleşti, lost: gerçekleşmedi, void: değerlendirilemedi / ertelendi / iptal, pending: skoru girilmedi */
 export type ResultStatus = 'won' | 'lost' | 'void' | 'pending'
 
 export const RESULT_LABELS: Record<ResultStatus, string> = {
-  won: 'Tuttu',
-  lost: 'Tutmadı',
+  won: 'Gerçekleşti',
+  lost: 'Gerçekleşmedi',
   void: 'Değerlendirilemedi',
   pending: 'Bekliyor',
 }

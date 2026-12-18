@@ -172,3 +172,13 @@ describe('alt blok: Instagram güvenli alanı, X hesabı, sol işaret', () => {
     expect(drawWith(8).calls.some(([name]) => name === 'arc')).toBe(false)
   })
 })
+
+describe('karma görsel çıktısı sabit', () => {
+  // Maç öncesi karma görselin bütün çizim çağrıları (alt blok dahil: Telegram, Instagram · X, uyarı).
+  // Karma sonuç görselindeki değişiklikler bu çıktıyı değiştirmemeli.
+  it.each([1, 5, 8])('%i satır: çizim çağrıları anlık görüntüyle birebir aynı', (n) => {
+    const { ctx, calls } = recordingContext()
+    drawMixedStory(ctx, mixedStoryPages(selection(n), '17 Aralık 2026 Perşembe', { headline: '3 farklı kategorideki taramalarımızdan bazıları', listed: 'Bugün sitemizde 57 maç analizi listelendi' })[0], null)
+    expect(JSON.stringify(calls)).toMatchSnapshot()
+  })
+})

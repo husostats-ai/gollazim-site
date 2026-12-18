@@ -24,7 +24,7 @@ import { ellipsize, headerModeFor, SAFE_AREA, type RowPlan } from './storyLayout
 
 // "Karma sonuç görseli": bir günün seçilen paylaşılan (maç + kategori) çiftlerinin sonuçları.
 // Karma görselin parçalarıyla çizilir (arka plan, rozet, üç satırlık başlık, giriş satırları, kart,
-// Instagram · X satırı ve tek uyarı metni; alt blok y = 1580'de biter). Kulüp logosu yoktur.
+// Instagram · X satırı (Telegram yok) ve tek uyarı metni; alt blok y = 1580'de biter). Kulüp logosu yoktur.
 // Her satırda takımlar, altında "kategori · saat · durum", sağda skor ve sonuç işareti.
 // Paylaşım kaydı oluşturmaz ve değiştirmez.
 
@@ -177,7 +177,8 @@ export function drawMixedResultStory(ctx: Ctx, data: MixedResultStoryData, logo:
   drawIntro(ctx, intro.lines)
 
   const footerStyle = mixedFooterStyle(count, mode)
-  const footer = withXLink(ctx, layoutFooter(ctx, texts, footerStyle), footerStyle)
+  // Sonuç görselinde Telegram satırı yoktur: yalnızca "Instagram: @gollazim · X: @footveri" ve uyarı.
+  const footer = withXLink(ctx, layoutFooter(ctx, { instagram: texts.instagram, telegram: '' }, footerStyle), footerStyle)
   const footerTop = MIXED_FOOTER_BOTTOM - footerHeight(footer)
 
   const plan = mixedRowPlan(count, intro.bottom, footerTop - MIXED_FOOTER_GAP)

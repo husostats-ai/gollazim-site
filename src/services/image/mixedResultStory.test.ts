@@ -56,11 +56,13 @@ describe('karma sonuç görseli', () => {
     expect(text).toMatch(/12:00/)
   })
 
-  it('bahis dili, kulüp logosu, @necesito35 yok; alt blokta Instagram · X ve standart uyarı', () => {
+  it('bahis dili, kulüp logosu, @necesito35, Telegram yok; alt blokta Instagram · X ve standart uyarı', () => {
     const { all } = draw(8)
     const text = all.join(' ').toLocaleLowerCase('tr')
     for (const word of ['tuttu', 'tutmadı', 'yattı', 'kazandı', 'kaybetti', 'kesin', 'necesito35']) expect(text, word).not.toContain(word)
     expect(all).toEqual(expect.arrayContaining(['Instagram:', '@gollazim', 'X:', '@footveri']))
+    // Telegram satırı yok (maç öncesi karma görselde var; o görsel değişmez).
+    expect(all.some((t) => t.includes('Telegram') || t.includes('t.me/'))).toBe(false)
     expect(all.join(' ')).toContain(DISCLAIMER)
   })
 

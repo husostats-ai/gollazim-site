@@ -558,8 +558,8 @@ describe('drawResultStory: sonuç görseli', () => {
     const texts = draw(result).texts.map((t) => t.text)
     expect(texts).toEqual(expect.arrayContaining(['5 EKİM 2026', 'İLK YARI 0.5 ÜST', 'SONUÇLARI', 'İlk yarıda en az 1 gol', '2/3 · %67', '2-1']))
     expect(texts).toContain('Tüm maçların sonuçları  •  5 maç')
-    expect(texts).toContain('Tuttu  ·  İY 1-0')
-    expect(texts).toContain('Tutmadı  ·  İY 1-0')
+    expect(texts).toContain('Gerçekleşti  ·  İY 1-0')
+    expect(texts).toContain('Gerçekleşmedi  ·  İY 1-0')
     expect(texts).toContain('Değerlendirilemedi  ·  İY 1-0')
     expect(texts).toContain('Bekliyor')
     expect(texts.filter((t) => t === '—')).toHaveLength(1) // skoru girilmemiş maçın skoru

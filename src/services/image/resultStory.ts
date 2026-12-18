@@ -36,7 +36,7 @@ export const resultSummaryText = (t: Tally): string => {
 const STATUS_COLOR: Record<ResultStatus, string> = { won: theme.win, lost: theme.loss, void: theme.navy600, pending: theme.navy600 }
 
 /**
- * Sonuç işareti: tuttu ✓, tutmadı ✗, değerlendirilemedi —, bekliyor ··· .
+ * Sonuç işareti: gerçekleşti ✓, gerçekleşmedi ✗, değerlendirilemedi —, bekliyor ··· .
  * Yazı tipi yerine çizimdir (her cihazda aynı görünür) ve renkten bağımsız okunur.
  */
 export function drawMark(ctx: Ctx, status: ResultStatus, cx: number, cy: number, r: number) {
