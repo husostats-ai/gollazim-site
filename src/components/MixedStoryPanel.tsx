@@ -8,6 +8,7 @@ import { findActiveShared } from '../services/story/shared'
 import { useApp } from '../state/AppContext'
 import { todayInAppZone } from '../utils/date'
 import { formatLongDate } from '../utils/format'
+import MixedResultPanel from './MixedResultPanel'
 import { PREVIEW_NOTE } from './StoryButton'
 
 interface Preview {
@@ -16,8 +17,45 @@ interface Preview {
   selected: MixedCandidate[]
 }
 
-/** Admin "Karma görsel": kategoriden bağımsız (maç + kategori) seçimi, önizleme ve indirme. */
+type MixedMode = 'share' | 'result'
+const MODES: { id: MixedMode; label: string }[] = [
+  { id: 'share', label: 'Karma görsel' },
+  { id: 'result', label: 'Sonuç görseli' },
+]
+
+/** Admin "Karma görsel": iki sekme. Karma görsel (paylaşım) ve paylaşılan çiftlerin sonuç görseli. */
 export default function MixedStoryPanel() {
+  const [mode, setMode] = useState<MixedMode>('share')
+  return (
+    <div className="mt-4 border-t border-line pt-3" data-testid="mixed-story">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-extrabold tracking-wide">KARMA GÖRSEL</h3>
+        <div className="inline-flex rounded-xl border border-navy-600 bg-navy-800 p-0.5" role="group" aria-label="Karma görsel türü">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={mode === m.id}
+              onClick={() => setMode(m.id)}
+              data-testid={`mixed-mode-${m.id}`}
+              className={`rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors ${mode === m.id ? 'bg-brand text-navy-950' : 'text-muted hover:text-white'}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {/* İkisi de bağlı kalır: sekme değişince karma görseldeki seçim kaybolmaz. */}
+      <div hidden={mode !== 'share'}>
+        <MixedSharePanel />
+      </div>
+      {mode === 'result' && <MixedResultPanel />}
+    </div>
+  )
+}
+
+/** Karma görsel: kategoriden bağımsız (maç + kategori) seçimi, önizleme ve indirme (indirince paylaşıldı kaydı). */
+function MixedSharePanel() {
   const { analysis, listedCategories, selectedDate, sharedPicks, recordShared } = useApp()
   const [keys, setKeys] = useState<string[]>([])
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -73,11 +111,10 @@ export default function MixedStoryPanel() {
   }
 
   return (
-    <div className="mt-4 border-t border-line pt-3" data-testid="mixed-story">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-sm font-extrabold tracking-wide">KARMA GÖRSEL</h3>
-          <p className="mt-0.5 text-xs text-muted">
+          <p className="text-xs text-muted">
             Farklı kategorilerden maç seçip tek görsel üretin. Görsel başına en fazla {MIXED_PAGE_SIZE} satır; fazlası ayrı görsellere bölünür.
           </p>
         </div>

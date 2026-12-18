@@ -205,7 +205,7 @@ const INTRO_LINES = {
   },
 } as const
 
-type IntroKind = 'headline' | 'listed' | 'date' | 'note'
+export type IntroKind = 'headline' | 'listed' | 'date' | 'note'
 
 export interface IntroLine {
   kind: IntroKind
@@ -221,14 +221,18 @@ const INTRO_COLORS: Record<IntroKind, string> = { headline: theme.white, listed:
  * küçük boyutta da sığmıyorsa iki satıra bölünür. Kartların başlayacağı yeri de döner.
  */
 export function layoutIntro(ctx: Ctx, mode: HeaderMode, data: MixedStoryData): { lines: IntroLine[]; bottom: number } {
-  const spec = INTRO_LINES[mode]
-  const width = SAFE_AREA.right - SAFE_AREA.left
-  const items: { kind: IntroKind; text: string }[] = [
+  return layoutIntroItems(ctx, mode, [
     ...(data.intro?.headline ? [{ kind: 'headline' as const, text: data.intro.headline }] : []),
     ...(data.intro?.listed ? [{ kind: 'listed' as const, text: data.intro.listed }] : []),
     { kind: 'date', text: countLine(data) },
     { kind: 'note', text: data.percentNote },
-  ]
+  ])
+}
+
+/** layoutIntro'nun satır listesiyle çalışan hâli (karma sonuç görseli de kullanır) */
+export function layoutIntroItems(ctx: Ctx, mode: HeaderMode, items: { kind: IntroKind; text: string }[]): { lines: IntroLine[]; bottom: number } {
+  const spec = INTRO_LINES[mode]
+  const width = SAFE_AREA.right - SAFE_AREA.left
   const lines: IntroLine[] = []
   let baseline: number = HEADER[mode].sub[0].baseline
   items.forEach((item, i) => {
@@ -249,7 +253,7 @@ export function layoutIntro(ctx: Ctx, mode: HeaderMode, data: MixedStoryData): {
   return { lines, bottom: baseline + spec.bottomPad }
 }
 
-function drawIntro(ctx: Ctx, lines: IntroLine[]) {
+export function drawIntro(ctx: Ctx, lines: IntroLine[]) {
   const width = SAFE_AREA.right - SAFE_AREA.left
   const measure = (text: string) => ctx.measureText(text).width
   ctx.textAlign = 'left'
@@ -293,15 +297,15 @@ export function drawMixedStory(ctx: Ctx, data: MixedStoryData, logo: CanvasImage
  */
 export const MIXED_FOOTER_BOTTOM = 1580
 /** Son kart ile alt blok arası (kategori görselinde 22) */
-const MIXED_FOOTER_GAP = 16
+export const MIXED_FOOTER_GAP = 16
 /** Kartın sol kenarından metne kadar iç boşluk (sol işaret olmadığı için) */
-const ROW_TEXT_INSET = 30
+export const ROW_TEXT_INSET = 30
 /** Satır içi bağlantılar arasındaki boşluk (drawFooter'daki) ve ortasındaki ayırıcı */
 const LINK_GAP = INLINE_GAP
 const LINK_SEPARATOR = '·'
 
 /** Kategori görselinin alt blok ölçüleri; bağlantı satırları biraz daha sık */
-function mixedFooterStyle(count: number, mode: HeaderMode): FooterStyle {
+export function mixedFooterStyle(count: number, mode: HeaderMode): FooterStyle {
   return {
     ...storyFooterStyle(count),
     linkLineHeight: mode === 'large' ? 46 : 38,
@@ -344,7 +348,7 @@ export function withXLink(ctx: Ctx, items: FooterItem[], style: FooterStyle): Fo
  * drawFooter satır içi bağlantıları sabit boşlukla yan yana yazar; aradaki "·" ayırıcıyı burada çizer.
  * Konum drawFooter'ın satır hesabıyla aynıdır (satır üstü + satır yüksekliği − kuyruk payı).
  */
-function drawLinkSeparators(ctx: Ctx, items: FooterItem[], top: number, style: FooterStyle) {
+export function drawLinkSeparators(ctx: Ctx, items: FooterItem[], top: number, style: FooterStyle) {
   let y = top
   for (const item of items) {
     y += item.gapBefore
