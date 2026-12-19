@@ -132,7 +132,7 @@ describe('uyarı dosyası: birleştirme', () => {
   it('birden çok kategori ve İY listesi tek öğede; satırlar ayar sırasıyla', () => {
     const league = 'Lig birlesik'
     const hist = [history(league, 22, 2, 'sh05'), history(league, 9, 1, 'over25'), history(league, 10, 0, 'ht05'), history(league, 5, 5, 'btts')]
-    const file = buildAlertFile(input([today(league, { ht05Pct: 95, over25Pct: 90 }, '19:00', 'Birlesik')], hist))
+    const file = buildAlertFile(input([today(league, { ht05Pct: 95, over25Pct: 90, sh05Pct: 90 }, '19:00', 'Birlesik')], hist))
     expect(file.items).toHaveLength(1)
     expect(file.items[0]).toMatchObject({ home: 'Birlesik', iyListe: true, league })
     expect(file.items[0].lines).toEqual([
@@ -152,6 +152,46 @@ describe('uyarı dosyası: birleştirme', () => {
       ['SadeceA', true, 0],
       ['SadeceB', false, 1],
     ])
+  })
+})
+
+describe('uyarı dosyası: lig satırı yalnızca maç o kategorinin listesindeyse (19 Aralık düzeltmesi)', () => {
+  it('kategoride listeli ama oran %79 (79/100) → satır yok, öğe yok', () => {
+    const league = 'Lig k79'
+    const file = buildAlertFile(input([today(league, { over25Pct: 90 })], [history(league, 79, 21, 'over25')]))
+    expect(file.items).toEqual([])
+  })
+
+  it('kategoride listeli, tam sınır 8/10 (%80, n = 10) → satır var; 9/9 (n = 9) → yok', () => {
+    const a = 'Lig k80'
+    const b = 'Lig k9'
+    const file = buildAlertFile(input([today(a, { over25Pct: 90 }, '20:00', 'Sinir'), today(b, { over25Pct: 90 }, '20:00', 'Az')], [history(a, 8, 2, 'over25'), history(b, 9, 0, 'over25')]))
+    expect(file.items.map((i) => [i.home, i.lines])).toEqual([['Sinir', [{ category: '2.5 ÜST', hit: 8, n: 10, percent: 80 }]]])
+  })
+
+  it('başka kategoride listeli, bu kategoride değil ama lig oranı yüksek → satır yok (Karlsruher–Dresden durumu)', () => {
+    const league = 'Lig baska'
+    // KG VAR listesinde; 2Y 0.5 ÜST listesinde değil; ligin 2Y geçmişi 20/20
+    const file = buildAlertFile(input([today(league, { bttsPct: 95, sh05Pct: 10 })], [history(league, 20, 0, 'sh05')]))
+    expect(file.items).toEqual([])
+  })
+
+  it('kategoride listeli ve oran yüksek → satır var', () => {
+    const league = 'Lig evet'
+    const file = buildAlertFile(input([today(league, { sh05Pct: 90 }, '20:00', 'Evet')], [history(league, 20, 2, 'sh05')]))
+    expect(file.items).toEqual([expect.objectContaining({ home: 'Evet', iyListe: false, lines: [{ category: '2Y 0.5 ÜST', hit: 20, n: 22, percent: 90.9 }] })])
+  })
+
+  it('yalnızca İY listesi: lig oranı yüksek kategoride listelenmese de öğe satırsız girer', () => {
+    const league = 'Lig iy tek'
+    const file = buildAlertFile(input([today(league, { ht05Pct: 95, over25Pct: 10 }, '20:00', 'IyTek')], [history(league, 12, 0, 'over25')]))
+    expect(file.items.map((i) => [i.home, i.iyListe, i.lines])).toEqual([['IyTek', true, []]])
+  })
+
+  it('İY listesi + İY 0.5 ÜST lig satırı (aynı listede), listelenmeyen 2Y satırı yazılmaz', () => {
+    const league = 'Lig iy satir'
+    const file = buildAlertFile(input([today(league, { ht05Pct: 95, sh05Pct: 10 }, '20:00', 'IySatir')], [history(league, 18, 2, 'ht05'), history(league, 20, 0, 'sh05')]))
+    expect(file.items.map((i) => [i.home, i.iyListe, i.lines])).toEqual([['IySatir', true, [{ category: 'İY 0.5 ÜST', hit: 18, n: 20, percent: 90 }]]])
   })
 })
 

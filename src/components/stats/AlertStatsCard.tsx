@@ -6,6 +6,7 @@ import {
   ALERT_STATS_FOOTNOTE,
   buildAlertStats,
   LEAGUE_MIN_N,
+  oldRuleText,
   type AlertBucket,
   type AlertPeriod,
 } from '../../services/widgetAlert/stats'
@@ -106,6 +107,11 @@ export default function AlertStatsCard({ today }: { today: string }) {
               </tbody>
             </table>
           </div>
+          {oldRuleText(stats.oldRule) && (
+            <p className="mt-1 text-[11px] text-muted" data-testid="alert-stats-old-rule">
+              {oldRuleText(stats.oldRule)}
+            </p>
+          )}
 
           <p className="mt-3 text-sm" data-testid="alert-stats-compare">
             <span className="font-semibold">Kıyas (lig oranı uyarıları): </span>

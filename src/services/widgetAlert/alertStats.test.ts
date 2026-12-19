@@ -6,9 +6,9 @@ import { makeMatch } from '../analysis/testUtils'
 import { matchesRepo } from '../data'
 import { db } from '../data/dexie/db'
 import { buildAlertFile, buildAlertFileWithTargets, alertFileText, type AlertInput } from './build'
-import { importFromKayit, kayitDays, uyariFreezeUpdates } from './freeze'
+import { importFromKayit, isAfterNotification, kayitDays, markOldRuleLines, uyariFreezeUpdates } from './freeze'
 import { applyUyariFreeze } from './freezeStore'
-import { alertOutcome, buildAlertStats, LEAGUE_MIN_N, periodStart } from './stats'
+import { alertOutcome, buildAlertStats, LEAGUE_MIN_N, oldRuleText, periodStart } from './stats'
 
 const DAY = '2026-12-19'
 /** 09:00 İstanbul */
@@ -126,6 +126,33 @@ describe('uyarı istatistikleri: sonuç mevcut değerlendirmeyle (evaluatePick)'
   })
 })
 
+describe('uyarı istatistikleri: eski kural satırları ayrı', () => {
+  it('eskiKural satırı ana tabloya, kıyasa ve lig kırılımına girmez; İY listesi sayımı aynı kalır', () => {
+    const mixed: UyariFreeze = {
+      ...freeze(DAY, true, [
+        ['sh05', '2Y 0.5 ÜST', 22, 24],
+        ['over25', '2.5 ÜST', 9, 10],
+      ]),
+    }
+    mixed.lines[0] = { ...mixed.lines[0], eskiKural: true }
+    const onlyOld: UyariFreeze = freeze(DAY, false, [['sh05', '2Y 0.5 ÜST', 20, 22]])
+    onlyOld.lines[0] = { ...onlyOld.lines[0], eskiKural: true }
+    const a = alerted(DAY, mixed)
+    const b = alerted(DAY, onlyOld)
+    const results = [result(a.id, 'completed', [1, 0], [2, 1]), result(b.id, 'completed', [0, 0], [0, 1])]
+    const s = buildAlertStats([a, b], results, 'all', DAY)
+    expect(s.matches).toBe(1) // yalnız eski kural satırı olan maç uyarı sayılmaz
+    expect(s.iy).toEqual({ n: 1, won: 1, rate: 100, pending: 0, excluded: 0 })
+    expect(s.byCategory.sh05.n).toBe(0)
+    expect(s.byCategory.over25).toEqual({ n: 1, won: 1, rate: 100, pending: 0, excluded: 0 })
+    expect(s.leagueTotal.n).toBe(1)
+    expect(s.compare).toEqual({ atAlert: 90, realized: 100, n: 1 })
+    expect(s.oldRule).toEqual({ lines: 2, days: [DAY] })
+    expect(oldRuleText(s.oldRule)).toBe('Eski kural nedeniyle sayılmayan: 2 satır (19 Aralık)')
+    expect(oldRuleText(buildAlertStats([], [], 'all', DAY).oldRule)).toBeNull()
+  })
+})
+
 // --- Dondurma ---
 
 const target = (matchId: string, iyListe: boolean, lines: [CategoryId, string, number, number][] = []) => ({
@@ -138,8 +165,8 @@ describe('uyariAtFreeze: dondurma ve güncelleme', () => {
   const m = (id: string, date = DAY, time = '20:00', f?: UyariFreeze): Match => ({ ...makeMatch({}, { id, date, time, home: `${id}E`, away: `${id}D` }), ...(f && { uyariAtFreeze: f }) })
 
   it('dosyadaki maçlar dondurulur; başka günün maçına ve dosyada olmayan maça dokunulmaz', () => {
-    const ups = uyariFreezeUpdates(DAY, [target('a', true, [['sh05', '2Y 0.5 ÜST', 22, 24]])], [m('a'), m('b'), m('dun', '2026-12-18')], NOW)
-    expect(ups).toEqual([{ matchId: 'a', value: { day: DAY, iyListe: true, lines: [{ categoryId: 'sh05', category: '2Y 0.5 ÜST', hit: 22, n: 24, percent: 91.7 }], frozenAt: NOW } }])
+    const ups = uyariFreezeUpdates(DAY, [target('a', true, [['sh05', '2Y 0.5 ÜST', 22, 24]])], [m('a'), m('b'), m('dun', '2026-12-18')], NOW, new Map())
+    expect(ups).toEqual([{ matchId: 'a', value: { day: DAY, iyListe: true, lines: [{ categoryId: 'sh05', category: '2Y 0.5 ÜST', hit: 22, n: 24, percent: 91.7 }], frozenAt: NOW, kural: 2 } }])
   })
 
   it('aynı gün yeniden: değişen güncellenir, aynısı yeniden yazılmaz, listeden çıkan başlamamış maç kaldırılır, başlamış maç korunur', () => {
@@ -148,13 +175,71 @@ describe('uyariAtFreeze: dondurma ve güncelleme', () => {
     const ups = uyariFreezeUpdates(
       DAY,
       [target('same', true), target('changed', true, [['btts', 'KG VAR', 8, 10]])],
-      [m('same', DAY, '20:00', old), m('changed', DAY, '20:00', old), m('dropped', DAY, '20:00', old), m('started', DAY, '11:40', old), m('otherDay', DAY, '20:00', freeze('2026-12-18', true))],
+      [m('same', DAY, '20:00', { ...old, kural: 2 }), m('changed', DAY, '20:00', old), m('dropped', DAY, '20:00', old), m('started', DAY, '11:40', old), m('otherDay', DAY, '20:00', freeze('2026-12-18', true))],
       later,
+      new Map(),
     )
     expect(ups.map((u) => [u.matchId, u.value === undefined ? 'kaldır' : u.value.lines.length])).toEqual([
       ['changed', 1],
       ['dropped', 'kaldır'],
     ])
+  })
+
+  it('bildirim anı: başlamadan 15 dakika önce', () => {
+    const later = '2026-12-19T12:00:00.000Z' // 15:00 İstanbul
+    expect(isAfterNotification({ date: DAY, time: '15:15' }, later)).toBe(true)
+    expect(isAfterNotification({ date: DAY, time: '15:16' }, later)).toBe(false)
+    expect(isAfterNotification({ date: DAY, time: undefined }, later)).toBe(false)
+    expect(isAfterNotification({ date: '2026-12-18', time: undefined }, later)).toBe(true)
+  })
+
+  it('kural düzeltmesi: bildirimi gitmiş maçın kaydı silinmez, eski kural satırı işaretlenir; gitmemiş maç yeni kurala göre güncellenir', () => {
+    const later = '2026-12-19T12:00:00.000Z' // 15:00 İstanbul
+    const old = freeze(DAY, false, [
+      ['sh05', '2Y 0.5 ÜST', 22, 24],
+      ['ht05', 'İY 0.5 ÜST', 18, 20],
+    ])
+    const oldIy = freeze(DAY, true, [['sh05', '2Y 0.5 ÜST', 22, 24]])
+    const newRule: UyariFreeze = { ...freeze(DAY, false, [['sh05', '2Y 0.5 ÜST', 22, 24]]), kural: 2 }
+    const listed = new Map<string, CategoryId[]>([
+      ['gitti', ['ht05']], // 2Y listesinde değil → 2Y satırı eski kural
+      ['gittiListeli', ['sh05', 'ht05']], // iki satır da yeni kurala uyar → dokunulmaz
+      ['gittiDosyada', ['ht05']],
+      ['gittiYeni', []],
+    ])
+    const ups = uyariFreezeUpdates(
+      DAY,
+      [target('gittiDosyada', true), target('gitmedi', false, [['ht05', 'İY 0.5 ÜST', 18, 20]])],
+      [
+        m('gitti', DAY, '15:10', old), // 10 dk kaldı: bildirim gitti, dosyada değil
+        m('gittiListeli', DAY, '15:00', old),
+        m('gittiDosyada', DAY, '15:05', oldIy), // dosyada ama bildirim gitti: yeniden yazılmaz, yalnız işaretlenir
+        m('gittiYeni', DAY, '15:10', newRule), // yeni kural kaydı: işaretlenmez
+        m('gitmedi', DAY, '15:20', old), // 20 dk var: yeni kurala göre güncellenir
+        m('gitmediDustu', DAY, '18:00', old), // dosyada değil, bildirim gitmedi: kaldırılır
+      ],
+      later,
+      listed,
+    )
+    expect(ups).toEqual([
+      {
+        matchId: 'gitti',
+        value: {
+          ...old,
+          lines: [
+            { categoryId: 'sh05', category: '2Y 0.5 ÜST', hit: 22, n: 24, percent: 91.7, eskiKural: true },
+            { categoryId: 'ht05', category: 'İY 0.5 ÜST', hit: 18, n: 20, percent: 90 },
+          ],
+        },
+      },
+      { matchId: 'gittiDosyada', value: { ...oldIy, lines: [{ categoryId: 'sh05', category: '2Y 0.5 ÜST', hit: 22, n: 24, percent: 91.7, eskiKural: true }] } },
+      { matchId: 'gitmedi', value: { day: DAY, iyListe: false, lines: [{ categoryId: 'ht05', category: 'İY 0.5 ÜST', hit: 18, n: 20, percent: 90 }], frozenAt: later, kural: 2 } },
+      { matchId: 'gitmediDustu', value: undefined },
+    ])
+    // Yeniden basınca aynı işaret tekrar yazılmaz
+    const marked = ups[0].value!
+    expect(markOldRuleLines(marked, ['ht05'])).toBe(marked)
+    expect(uyariFreezeUpdates(DAY, [], [m('gitti', DAY, '15:10', marked)], later, listed)).toEqual([])
   })
 
   it('yazma: alan eklenir, güncellenir ve kaldırılır (gerçek Dexie şeması)', async () => {

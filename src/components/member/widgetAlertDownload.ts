@@ -14,9 +14,9 @@ export async function downloadWidgetAlert(opts: { day: string; thresholds: Thres
   const [picks, dayMatches] = await Promise.all([picksRepo.listAll(), matchesRepo.listByDate(opts.day)])
   const matches = await matchesRepo.getMany([...new Set(picks.map((p) => p.matchId))])
   const now = new Date().toISOString()
-  const { file, targets } = buildAlertFileWithTargets({ day: opts.day, now, dayMatches, picks, matches, thresholds: opts.thresholds, sortMode: opts.sortMode, marketConflictLimit: opts.marketConflictLimit })
+  const { file, targets, listedCategories } = buildAlertFileWithTargets({ day: opts.day, now, dayMatches, picks, matches, thresholds: opts.thresholds, sortMode: opts.sortMode, marketConflictLimit: opts.marketConflictLimit })
   downloadText(UYARI_FILE_NAME, alertFileText(file), 'application/json')
   // Uyarı istatistikleri için: dosyadaki maçlarda uyarı bilgisi dondurulur (yalnızca bu günün maçları).
-  const frozen = await applyUyariFreeze(uyariFreezeUpdates(opts.day, targets, dayMatches, now))
+  const frozen = await applyUyariFreeze(uyariFreezeUpdates(opts.day, targets, dayMatches, now, listedCategories))
   return { file, frozen }
 }

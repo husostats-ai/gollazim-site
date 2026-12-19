@@ -1,4 +1,5 @@
 import { isCategoryId, type CategoryId } from '../../config/categories'
+import { WIDGET_ALERT } from '../../config/widgetAlert'
 import type { Match, UyariFreeze } from '../../types'
 import { isAfterKickoff } from '../story/shared'
 import { TODAY_LEAGUE_CATEGORIES, TODAY_LEAGUE_OTHER_CATEGORIES } from '../stats/todayLeagues'
@@ -17,30 +18,72 @@ const sameFreeze = (a: UyariFreeze | undefined, b: UyariFreeze | undefined): boo
   JSON.stringify(a && { ...a, frozenAt: '' }) === JSON.stringify(b && { ...b, frozenAt: '' })
 
 /**
+ * Widget bildirimi gitti mi: maç saati biliniyorsa başlamadan DAKIKA_ONCE dakika önce (widget'ın bildirim anı),
+ * bilinmiyorsa maç günü geçtiyse.
+ */
+export function isAfterNotification(match: Pick<Match, 'date' | 'time'>, now: string): boolean {
+  if (match.time && /^\d{2}:\d{2}$/.test(match.time)) {
+    const shifted = new Date(new Date(now).getTime() + WIDGET_ALERT.DAKIKA_ONCE * 60_000).toISOString()
+    return isAfterKickoff(match, shifted)
+  }
+  return isAfterKickoff(match, now)
+}
+
+/**
+ * Eski kurala göre oluşmuş (kural alanı olmayan) kayıtta, maçın o gün listesinde olmadığı kategorilerin satırlarını
+ * eskiKural ile işaretler; listede olduğu kategorilerin satırları yeni kurala da uyar, işaretlenmez. Yeni kural
+ * kaydına (kural: 2) dokunulmaz. Değişiklik yoksa aynı nesne döner.
+ */
+export function markOldRuleLines(freeze: UyariFreeze, listedCategories: readonly CategoryId[]): UyariFreeze {
+  if (freeze.kural === 2) return freeze
+  let changed = false
+  const lines = freeze.lines.map((l) => {
+    const old = !listedCategories.includes(l.categoryId)
+    if (old === (l.eskiKural === true)) return l
+    changed = true
+    const { eskiKural: _e, ...rest } = l
+    return old ? { ...rest, eskiKural: true as const } : rest
+  })
+  return changed ? { ...freeze, lines } : freeze
+}
+
+/**
  * "Widget uyarı dosyası indir" anında yazılacaklar. Yalnızca o günün (day) maçlarına dokunur:
- * - dosyadaki maç: dondurulur (aynı gün yeniden basılırsa güncellenir);
- * - aynı gün daha önce dondurulmuş ama artık dosyada olmayan maç: başlamadıysa kaldırılır (listeden çıktı);
- *   başladıysa korunur (başlamış maç dosyaya hiç girmez; uyarısı zaten verilmiştir);
+ * - bildirimi gitmiş (başlamasına DAKIKA_ONCE dakikadan az kalmış) ve o gün dondurulmuş maç: kayıt SİLİNMEZ ve
+ *   yeniden yazılmaz (giden bildirim budur); yalnızca eski kurala göre oluşmuşsa, maçın o kategorinin listesinde
+ *   olmadığı satırlar eskiKural ile işaretlenir (listedCategories: günün kategori listeleri);
+ * - dosyadaki diğer maçlar: yeni kurala göre dondurulur (aynı gün yeniden basılırsa güncellenir);
+ * - aynı gün daha önce dondurulmuş, bildirimi gitmemiş ama artık dosyada olmayan maç: kaldırılır (listeden çıktı);
  * - başka güne ait kayıt ve günün diğer maçları değişmez.
  * İçeriği değişmeyen kayıt yeniden yazılmaz (dondurma anı korunur).
  */
-export function uyariFreezeUpdates(day: string, targets: readonly AlertTarget[], dayMatches: readonly Match[], now: string): UyariFreezeUpdate[] {
+export function uyariFreezeUpdates(
+  day: string,
+  targets: readonly AlertTarget[],
+  dayMatches: readonly Match[],
+  now: string,
+  listedCategories: ReadonlyMap<string, readonly CategoryId[]>,
+): UyariFreezeUpdate[] {
   const byId = new Map(targets.map((t) => [t.matchId, t]))
   const out: UyariFreezeUpdate[] = []
   for (const match of dayMatches) {
     if (match.date !== day) continue
     const target = byId.get(match.id)
     const current = match.uyariAtFreeze
-    if (target) {
+    if (current?.day === day && isAfterNotification(match, now)) {
+      const marked = markOldRuleLines(current, listedCategories.get(match.id) ?? [])
+      if (marked !== current) out.push({ matchId: match.id, value: marked })
+    } else if (target) {
       const value: UyariFreeze = {
         day,
         iyListe: target.iyListe,
         lines: target.lines.map((l) => ({ categoryId: l.categoryId, category: l.category, hit: l.hit, n: l.n, percent: l.percent })),
         frozenAt: now,
+        kural: 2,
       }
       if (current?.day === day && sameFreeze(current, value)) continue
       out.push({ matchId: match.id, value })
-    } else if (current?.day === day && !isAfterKickoff(match, now)) {
+    } else if (current?.day === day) {
       out.push({ matchId: match.id, value: undefined })
     }
   }

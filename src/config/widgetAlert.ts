@@ -6,7 +6,8 @@ import { MAX_MATCHES_PER_CATEGORY } from './categories'
  * Değiştirirseniz widget'taki Config.kt'yi de eşitleyin (uyarı dosyasında dakika taşınmaz).
  *
  * - ESIK_YUZDE / MIN_MAC: lig + kategori geçmiş gerçekleşme oranı (Bugünün ligleri tablosuyla aynı sayım)
- *   en az ESIK_YUZDE VE sonuçlanmış kayıt en az MIN_MAC ise "lig satırı" yazılır. Değerlendirilemedi sayılmaz.
+ *   en az ESIK_YUZDE VE sonuçlanmış kayıt en az MIN_MAC ise "lig satırı" yazılır; yalnızca maç o gün O KATEGORİNİN
+ *   listesindeyse (başka kategoride listelenmesi yetmez). Değerlendirilemedi sayılmaz.
  * - KATEGORILER: lig satırının bakıldığı kategoriler (bu sırayla yazılır).
  * - IY_LISTE_MAX: İY 0.5 ÜST listesinden alınan en fazla maç (listenin kendi sınırıyla aynı, 15).
  * - GUNLUK_SINIR: günlük bildirim sınırı; null = sınır yok.

@@ -72,7 +72,7 @@ export default function WidgetAlertPanel({ day, disabled }: { day: string | null
         Widget uyarı dosyası indir
       </button>
       <p className="mt-1 text-muted">
-        Başlamamış maçlar: İY 0.5 ÜST listesi (en fazla {WIDGET_ALERT.IY_LISTE_MAX}) ve lig geçmişi en az %{WIDGET_ALERT.ESIK_YUZDE}, n ≥ {WIDGET_ALERT.MIN_MAC}. Yayın: npm run yayinla -- paket.json acik.json {UYARI_FILE_NAME}
+        Başlamamış maçlar: İY 0.5 ÜST listesi (en fazla {WIDGET_ALERT.IY_LISTE_MAX}) ve o kategorinin listesindeki maçlarda lig geçmişi en az %{WIDGET_ALERT.ESIK_YUZDE}, n ≥ {WIDGET_ALERT.MIN_MAC}. Yayın: npm run yayinla -- paket.json acik.json {UYARI_FILE_NAME}
       </p>
       {done && (
         <p className="mt-1 text-white" data-testid="widget-alert-result">

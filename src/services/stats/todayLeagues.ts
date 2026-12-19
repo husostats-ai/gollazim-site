@@ -1,3 +1,4 @@
+import type { CategoryId } from '../../config/categories'
 import type { Match, Pick, Thresholds } from '../../types'
 import { analyzeDay, listedCategoriesByMatch } from '../analysis/engine'
 import { formatRate } from '../../utils/format'
@@ -72,9 +73,17 @@ export const OTHER_SECTION_TITLE = 'DİĞER KATEGORİLER'
 /** Diğer kategorilerde hiç kaydı olmayan lig */
 export const NO_OTHER_RECORD_TEXT = 'kayıt yok'
 
+/**
+ * Günün kategori listeleri: maç kimliği → listelendiği kategoriler (her kategoride yüzde sırasıyla ilk 15).
+ * AppContext'teki liste kuralıyla (listedCategories) aynı çağrı; ikinci bir "listelendi" tanımı yoktur.
+ */
+export function listedCategoriesOf(dayMatches: Match[], thresholds: Thresholds, marketConflictLimit?: number): Map<string, CategoryId[]> {
+  return listedCategoriesByMatch(analyzeDay(dayMatches, thresholds, 'percent', marketConflictLimit))
+}
+
 /** Günün listesine (herhangi bir kategoride, yüzde sırasıyla ilk 15) giren maçlar; AppContext'teki liste kuralıyla aynı */
 export function listedMatchesOf(dayMatches: Match[], thresholds: Thresholds, marketConflictLimit?: number): Match[] {
-  const listed = listedCategoriesByMatch(analyzeDay(dayMatches, thresholds, 'percent', marketConflictLimit))
+  const listed = listedCategoriesOf(dayMatches, thresholds, marketConflictLimit)
   return dayMatches.filter((m) => listed.has(m.id))
 }
 

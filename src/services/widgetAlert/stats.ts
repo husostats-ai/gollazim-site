@@ -68,6 +68,8 @@ export interface AlertStats {
   compare: AlertCompare
   /** Lig oranı uyarıları, lig bazında; n ≥ LEAGUE_MIN_N, n'ye göre azalan, sonra orana göre, sonra ada göre */
   leagues: AlertLeagueRow[]
+  /** eskiKural işaretli lig oranı satırları: hiçbir sayıma girmez, yalnızca adedi ve günleri yazılır */
+  oldRule: { lines: number; days: string[] }
 }
 
 type Outcome = 'won' | 'lost' | 'pending' | 'excluded'
@@ -108,14 +110,23 @@ export function buildAlertStats(matches: readonly Match[], results: readonly Mat
   let nSum = 0
   const leagues = new Map<string, { n: number; won: number; hit: number; base: number }>()
   let count = 0
+  let oldLines = 0
+  const oldDays = new Set<string>()
 
   for (const match of matches) {
     const f = match.uyariAtFreeze
     if (!f || f.day > today || (from !== null && f.day < from)) continue
+    const counted = f.lines.filter((l) => !l.eskiKural)
+    if (counted.length < f.lines.length) {
+      oldLines += f.lines.length - counted.length
+      oldDays.add(f.day)
+    }
+    // Yalnızca eski kural satırı kalan (İY listesinde de olmayan) maç uyarı sayılmaz.
+    if (!f.iyListe && counted.length === 0) continue
     count++
     const result = resultById.get(match.id)
     if (f.iyListe) add(iy, alertOutcome('ht05', result))
-    for (const line of f.lines) {
+    for (const line of counted) {
       const bucket = (byCategory as Partial<Record<string, AlertBucket>>)[line.categoryId]
       if (!bucket) continue
       const o = alertOutcome(line.categoryId, result)
@@ -147,5 +158,15 @@ export function buildAlertStats(matches: readonly Match[], results: readonly Mat
       .filter(([, r]) => r.n >= LEAGUE_MIN_N)
       .map(([name, r]) => ({ name, n: r.n, won: r.won, rate: (r.won / r.n) * 100, atAlert: r.base > 0 ? (r.hit / r.base) * 100 : null }))
       .sort((a, b) => b.n - a.n || (b.rate ?? 0) - (a.rate ?? 0) || a.name.localeCompare(b.name, 'tr')),
+    oldRule: { lines: oldLines, days: [...oldDays].sort() },
   }
+}
+
+const dayMonth = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+/** "Eski kural nedeniyle sayılmayan: 12 satır (19 Aralık)"; satır yoksa null */
+export function oldRuleText(oldRule: AlertStats['oldRule']): string | null {
+  if (oldRule.lines === 0) return null
+  const days = oldRule.days.map((d) => dayMonth.format(new Date(`${d}T00:00:00Z`))).join(', ')
+  return `Eski kural nedeniyle sayılmayan: ${oldRule.lines} satır (${days})`
 }

@@ -6,7 +6,7 @@ import type { SortMode } from '../analysis/types'
 import { leagueNameOf } from '../stats/leagueStats'
 import {
   buildTodayLeagues,
-  listedMatchesOf,
+  listedCategoriesOf,
   TODAY_LEAGUE_CATEGORIES,
   TODAY_LEAGUE_OTHER_CATEGORIES,
   type TodayLeagueCell,
@@ -20,8 +20,10 @@ import { isAfterKickoff } from '../story/shared'
 // Yeni bir seçim ya da sayım YOKTUR; mevcut kodlar kullanılır:
 // - A (İY listesi): analyzeDay(...).ht05.predictions — admin'in İY 0.5 ÜST listesiyle aynı çağrı, aynı sıralama
 //   (admin'in sıralama ayarı) ve aynı 15 sınırı (MAX_MATCHES_PER_CATEGORY).
-// - B (lig satırı): buildTodayLeagues (İstatistik › "Bugünün ligleri", "24'te 22 tuttu · %91,7") ve günün listesi
-//   listedMatchesOf. Yalnızca tuttu / tutmadı sayılır: sonucu girilmemiş ve Değerlendirilemedi kayıtlar sayılmaz.
+// - B (lig satırı): buildTodayLeagues (İstatistik › "Bugünün ligleri", "24'te 22 tuttu · %91,7") ve günün kategori
+//   listeleri listedCategoriesOf. Bir kategoride satır için ÜÇÜ de gerekir: (1) maç bugün O KATEGORİNİN listesinde,
+//   (2) lig + kategori oranı ≥ ESIK_YUZDE, (3) n ≥ MIN_MAC. Başka bir kategoride listelenmiş olmak yetmez.
+//   Yalnızca tuttu / tutmadı sayılır: sonucu girilmemiş ve Değerlendirilemedi kayıtlar sayılmaz.
 // Başlamış (ya da saati bilinmeyen) maçlar dosyaya girmez: bildirim saati hesaplanamaz.
 
 export const UYARI_VERSION = 1
@@ -97,12 +99,18 @@ export function buildAlertFile(input: AlertInput): AlertFile {
 }
 
 /** Dosya ve dosyadaki maçların kimlikleri (aynı seçim; uyariAtFreeze dondurması bunu kullanır) */
-export function buildAlertFileWithTargets(input: AlertInput): { file: AlertFile; targets: AlertTarget[] } {
+export function buildAlertFileWithTargets(input: AlertInput): {
+  file: AlertFile
+  targets: AlertTarget[]
+  /** Günün kategori listeleri (maç → kategoriler); dondurmada eski kural satırlarını ayırmak için */
+  listedCategories: Map<string, CategoryId[]>
+} {
   const dayMatches = input.dayMatches.filter((m) => m.date === input.day)
   const analysis = analyzeDay([...dayMatches], input.thresholds, input.sortMode ?? 'percent', input.marketConflictLimit)
   const iyIds = new Set(analysis.ht05.predictions.slice(0, WIDGET_ALERT.IY_LISTE_MAX).map((p) => p.match.id))
 
-  const listed = listedMatchesOf([...dayMatches], input.thresholds, input.marketConflictLimit)
+  const listedCategories = listedCategoriesOf([...dayMatches], input.thresholds, input.marketConflictLimit)
+  const listed = dayMatches.filter((m) => listedCategories.has(m.id))
   const listedIds = new Set(listed.map((m) => m.id))
   const rows = new Map(buildTodayLeagues(listed, [...input.picks], [...input.matches]).map((r) => [r.name, r]))
 
@@ -113,8 +121,10 @@ export function buildAlertFileWithTargets(input: AlertInput): { file: AlertFile;
     if (!hasTime(match) || isAfterKickoff(match, input.now)) continue
     const row = listedIds.has(match.id) ? rows.get(leagueNameOf(match)) : undefined
     const withIds: AlertTarget['lines'] = []
+    const inLists = listedCategories.get(match.id) ?? []
     if (row)
       for (const id of WIDGET_ALERT.KATEGORILER) {
+        if (!inLists.includes(id)) continue
         const cell = cellOf(row, id)
         if (!cell || !passesThreshold(cell)) continue
         withIds.push({ categoryId: id, category: LABELS.get(id) ?? id, hit: cell.won, n: cell.decided, percent: Math.round((cell.won / cell.decided) * 1000) / 10 })
@@ -133,7 +143,7 @@ export function buildAlertFileWithTargets(input: AlertInput): { file: AlertFile;
     minMac: WIDGET_ALERT.MIN_MAC,
     items: items.map(({ target: _target, ...item }) => item),
   }
-  return { file, targets: items.map((i) => i.target) }
+  return { file, targets: items.map((i) => i.target), listedCategories }
 }
 
 /** Dosya metni: alan sırası sabit, izin listesiyle (fazladan alan yazılmaz) */

@@ -53,6 +53,11 @@ export interface UyariFreeze {
   lines: UyariFreezeLine[]
   /** Dondurma anı (ISO); yerel kayıttan aktarılanlarda yayın anı */
   frozenAt: string
+  /**
+   * 2: lig satırları "maç o kategorinin listesinde" kuralıyla (19 Aralık 2026 düzeltmesi) üretildi.
+   * Alan yoksa kayıt eski kuraldandır (maç herhangi bir kategoride listelenince lig satırı ekleniyordu).
+   */
+  kural?: 2
 }
 
 export interface UyariFreezeLine {
@@ -62,6 +67,11 @@ export interface UyariFreezeLine {
   hit: number
   n: number
   percent: number
+  /**
+   * Eski kuralla oluşmuş ve bildirimi gitmiş olduğu için korunan satır: maç o gün bu kategorinin listesinde
+   * değildi. Uyarı istatistiklerinde ana tabloya sayılmaz.
+   */
+  eskiKural?: true
 }
 
 /** Geçmişi tutulan oranlar (ondalık oran; CSV'de yoksa null) */
