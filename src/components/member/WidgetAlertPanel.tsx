@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { WIDGET_ALERT } from '../../config/widgetAlert'
-import { matchesRepo, picksRepo } from '../../services/data'
-import { alertFileText, buildAlertFileWithTargets, UYARI_FILE_NAME, type AlertFile } from '../../services/widgetAlert/build'
-import { importFromKayit, kayitDays, uyariFreezeUpdates } from '../../services/widgetAlert/freeze'
+import { matchesRepo } from '../../services/data'
+import { UYARI_FILE_NAME, type AlertFile } from '../../services/widgetAlert/build'
+import { importFromKayit, kayitDays } from '../../services/widgetAlert/freeze'
 import { applyUyariFreeze } from '../../services/widgetAlert/freezeStore'
 import { useApp } from '../../state/AppContext'
-import { downloadText } from './useMemberAdmin'
+import { downloadWidgetAlert } from './widgetAlertDownload'
 
 // Yalnızca admin "Üyeler › Yayınla" bölümünün altında: telefon widget'ının uyarı dosyası (uyari-ham.json).
 // Dosya şifresizdir ve yalnızca yerelde kalır; yayın komutu şifreleyip uyari.bin olarak yayınlar.
@@ -27,14 +27,9 @@ export default function WidgetAlertPanel({ day, disabled }: { day: string | null
     setDone(null)
     setFrozen(null)
     try {
-      const [picks, dayMatches] = await Promise.all([picksRepo.listAll(), matchesRepo.listByDate(day)])
-      const matches = await matchesRepo.getMany([...new Set(picks.map((p) => p.matchId))])
-      const now = new Date().toISOString()
-      const { file, targets } = buildAlertFileWithTargets({ day, now, dayMatches, picks, matches, thresholds, sortMode, marketConflictLimit })
-      downloadText(UYARI_FILE_NAME, alertFileText(file), 'application/json')
+      const { file, frozen: n } = await downloadWidgetAlert({ day, thresholds, sortMode, marketConflictLimit })
       setDone(file)
-      // Uyarı istatistikleri için: dosyadaki maçlarda uyarı bilgisi dondurulur (yalnızca bu günün maçları).
-      setFrozen(await applyUyariFreeze(uyariFreezeUpdates(day, targets, dayMatches, now)))
+      setFrozen(n)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {

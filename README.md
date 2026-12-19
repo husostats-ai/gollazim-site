@@ -215,6 +215,11 @@ Bütün yayın adımlarının tek listesi; diğer bölümler buraya bağlanır. 
 
 **4. Paket:** Admin → "Yayınla" ile `paket.json` indirilir, sonra `npm run yayinla -- ~/İndirilenler/paket.json`. Üye sitesi eskiyse Admin "Yayınla" onayını vermez. Ayrıntı: [Yayınlama](#yayınlama).
 
+**Günlük akış (kısa yol):**
+1. Admin → Üyeler → Yayınla → "Günlük dosyaları indir" (`paket.json`, `acik.json`, `uyari-ham.json` art arda iner; tarayıcı çoklu indirme izni isterse izin verin).
+2. `npm run gunluk`: `~/İndirilenler`'de son 12 saatin en yeni üç dosyasını bulur, günlerini denetler, özet gösterir, "e" ile onaylanınca `npm run yayinla` akışıyla yayınlar (`--evet` sorusuz; `--help` yardım).
+3. Başarılıysa üç dosya `~/İndirilenler/yayinlandi/GÜN/` klasörüne taşınır (silinmez); başarısızsa dosyalara dokunulmaz.
+
 Paket biçimi değiştiyse adımlar bu sırayla (1 → 2 → 3 → 4) yapılır: önce üye sitesi, sonra admin sitesi, sonra paket. Üye çıkarma ve şifre yenileme yeni paket yayınlandığında etkili olur.
 
 **Örnek sayfa (ayrı, günlük):** Admin → ÜYELER → ÖRNEK SAYFA → gün seç → "Örnek sayfa verisini indir" → `npm run ornek-yayinla -- ~/İndirilenler/ornek-GÜN.json`. Ayrıntı: [Örnek sayfa](#örnek-sayfa-herkese-açık-süreli).

@@ -17,6 +17,8 @@ import { NO_AUTOFILL } from '../../utils/noAutofill'
 import { DEFAULT_MEMBERSHIP_DAYS, membershipOf, SOON_DAYS } from '../../services/membership/membership'
 import MembershipCell from './MembershipCell'
 import WidgetAlertPanel from './WidgetAlertPanel'
+import { downloadWidgetAlert } from './widgetAlertDownload'
+import { UYARI_FILE_NAME } from '../../services/widgetAlert/build'
 
 // Admin sayfasının "ÜYE SAYFASI" bölümü: üye yönetimi, yayın ve üye anahtar yedeği.
 // Düz şifreler yalnızca bu bileşenin belleğinde, üretildikleri ekran kapanana dek durur.
@@ -120,7 +122,7 @@ export function IssuedBox({ issued, data, onClose, onDownloaded, onRepublish, bu
  */
 export default function MemberAdminSection({ siteStatus, onAttention }: { siteStatus: SiteVersionStatus | null; onAttention?: (on: boolean) => void }) {
   const data = useMemberAdminData()
-  const { dates, today, selectedDate, dataVersion, highlights, aiVerdicts, streak, matchNotes, refresh } = useApp()
+  const { dates, today, selectedDate, dataVersion, highlights, aiVerdicts, streak, matchNotes, refresh, thresholds, sortMode, marketConflictLimit } = useApp()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [issued, setIssued] = useState<Issued | null>(null)
@@ -131,6 +133,9 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
   const [day, setDay] = useState<string | null>(null)
   const [summary, setSummary] = useState<PublishSummary | null>(null)
   const [confirming, setConfirming] = useState(false)
+  /** Onay kutusu "Günlük dosyaları indir" için mi açıldı */
+  const [daily, setDaily] = useState(false)
+  const [dailyResult, setDailyResult] = useState<string | null>(null)
   const [published, setPublished] = useState<Publication | null>(null)
   const [publishError, setPublishError] = useState<string | null>(null)
 
@@ -195,13 +200,21 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
     }
   }
 
-  const doPublish = async () => {
+  /** Yayın paketi + açık dosya; başarılıysa true */
+  const doPublish = async (): Promise<boolean> => {
     setPublishError(null)
     setPublished(null)
+    setDailyResult(null)
     setConfirming(false)
-    if (!publishDay) return setPublishError('Yayınlanacak gün yok: önce CSV yükleyin.')
+    if (!publishDay) {
+      setPublishError('Yayınlanacak gün yok: önce CSV yükleyin.')
+      return false
+    }
     // Üye sitesi bu paketi açamıyorsa paket üretilmez (yeniden yayınlama yolları dahil).
-    if (siteStatus?.level === 'incompatible') return setPublishError(`${siteStatus.text} ${MEMBER_SITE_UPDATE_HINT}`)
+    if (siteStatus?.level === 'incompatible') {
+      setPublishError(`${siteStatus.text} ${MEMBER_SITE_UPDATE_HINT}`)
+      return false
+    }
     try {
       const publication = await publish(memberAdminRepo, publishSources, publishDay, new Date().toISOString())
       // Dosya yalnızca sızıntı denetimi geçtikten sonra indirilir.
@@ -211,9 +224,34 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
       setPublished(publication)
       // Pakete giren öne çıkan seçimler "yayınlandı" oldu: kartlar ve liste yenilenir.
       await refresh()
+      return true
     } catch (e) {
       setPublishError(messageOf(e))
+      return false
     }
+  }
+
+  const publishOnly = async () => {
+    await doPublish()
+  }
+
+  /**
+   * "Günlük dosyaları indir": MEVCUT iki iş art arda (ikinci bir mantık yok): Yayınla (paket.json + acik.json)
+   * ve Widget uyarı dosyası indir (uyari-ham.json + uyariAtFreeze dondurması). Yayın başarısızsa uyarı dosyası inmez.
+   */
+  const doDaily = async () => {
+    setDaily(false)
+    if (!(await doPublish()) || !publishDay) return
+    const { file } = await downloadWidgetAlert({ day: publishDay, thresholds, sortMode, marketConflictLimit })
+    setDailyResult(`${UYARI_FILE_NAME} indirildi: ${file.items.length} maç. Şimdi: npm run gunluk`)
+  }
+
+  /** Tek tık; yalnızca onay kutusunda ayrıca uyarı gösterilecek bir durum varsa (öne çıkan, seri) kutu açılır */
+  const startDaily = () => {
+    if (highlightCount > 0 || (summary?.streak.pending ?? 0) > 0) {
+      setDaily(true)
+      setConfirming(true)
+    } else void run(doDaily)
   }
 
   const onAdd = () =>
@@ -355,9 +393,19 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
             Aktif üye yok. Boş paket üretilmez; önce üye ekleyin.
           </p>
         ) : !confirming ? (
-          <button type="button" className={`${PRIMARY} mt-3`} disabled={busy || !publishDay || !summary} onClick={() => setConfirming(true)} data-testid="publish-start">
-            Yayınla…
-          </button>
+          <div className="mt-3">
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={PRIMARY} disabled={busy || !publishDay || !summary} onClick={() => { setDaily(false); setConfirming(true) }} data-testid="publish-start">
+                Yayınla…
+              </button>
+              <button type="button" className={SECONDARY} disabled={busy || !publishDay || !summary || incompatible} onClick={startDaily} data-testid="publish-daily">
+                Günlük dosyaları indir
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-muted" data-testid="publish-daily-note">
+              Günlük dosyalar: {PUBLICATION_FILE_NAME}, {OPEN_LIST_FILE_NAME} ve {UYARI_FILE_NAME} art arda iner. Tarayıcı çoklu indirme izni isterse izin ver. Sonra: npm run gunluk
+            </p>
+          </div>
         ) : (
           <div className="mt-3 rounded-xl border border-navy-500 bg-navy-800 p-3" data-testid="publish-confirm-box">
             <p className="text-sm">
@@ -384,10 +432,10 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
               </p>
             )}
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className={PRIMARY} disabled={busy || incompatible} onClick={() => void run(doPublish)} data-testid="publish-confirm">
-                Onayla ve {PUBLICATION_FILE_NAME} indir
+              <button type="button" className={PRIMARY} disabled={busy || incompatible} onClick={() => void run(daily ? doDaily : publishOnly)} data-testid="publish-confirm">
+                {daily ? 'Onayla ve günlük dosyaları indir' : `Onayla ve ${PUBLICATION_FILE_NAME} indir`}
               </button>
-              <button type="button" className={SECONDARY} disabled={busy} onClick={() => setConfirming(false)}>
+              <button type="button" className={SECONDARY} disabled={busy} onClick={() => { setConfirming(false); setDaily(false) }}>
                 Vazgeç
               </button>
             </div>
@@ -413,6 +461,11 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
               Dosyalar siteye yüklenene dek üyelere ulaşmaz. İkisini birlikte yayınlayın: npm run yayinla -- {PUBLICATION_FILE_NAME} {OPEN_LIST_FILE_NAME}
             </p>
           </div>
+        )}
+        {dailyResult && (
+          <p className="mt-1 text-white" data-testid="publish-daily-result">
+            {dailyResult}
+          </p>
         )}
         {publishError && (
           <p className="mt-3 rounded-xl border border-loss-line bg-loss-soft p-3 text-sm font-bold text-loss-text" data-testid="publish-error">
@@ -532,7 +585,7 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
             busy={busy}
             onClose={() => setIssued(null)}
             onDownloaded={() => setIssued({ ...issued, downloaded: true })}
-            onRepublish={() => void run(doPublish)}
+            onRepublish={() => void run(publishOnly)}
           />
         )}
 
