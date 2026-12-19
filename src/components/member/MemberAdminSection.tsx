@@ -16,6 +16,7 @@ import { downloadText, notifyMemberAdminChanged, publishSources, useMemberAdminD
 import { NO_AUTOFILL } from '../../utils/noAutofill'
 import { DEFAULT_MEMBERSHIP_DAYS, membershipOf, SOON_DAYS } from '../../services/membership/membership'
 import MembershipCell from './MembershipCell'
+import WidgetAlertPanel from './WidgetAlertPanel'
 
 // Admin sayfasının "ÜYE SAYFASI" bölümü: üye yönetimi, yayın ve üye anahtar yedeği.
 // Düz şifreler yalnızca bu bileşenin belleğinde, üretildikleri ekran kapanana dek durur.
@@ -418,6 +419,7 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
             {publishError}
           </p>
         )}
+        <WidgetAlertPanel day={publishDay} disabled={busy} />
 
         <h3 className="mt-5 text-sm font-extrabold">Yayın geçmişi</h3>
         {data.publications.length === 0 ? (

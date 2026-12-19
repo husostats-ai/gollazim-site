@@ -1,6 +1,7 @@
 // Şifreli üye yayın paketini yayın reposuna gönderir.
 //
 //   npm run yayinla -- <paket.json yolu> [<acik.json yolu>]   paketi (ve varsa açık dosyayı) yayınlar
+//   npm run yayinla -- <paket.json> <acik.json> <uyari-ham.json>  ayrıca widget uyarılarını şifreleyip uyari.bin yayınlar
 //   npm run yayinla -- --kaldir                             yayındaki paketi (ve açık dosyayı) kaldırır
 //
 // acik.json: Admin'in "Yayınla"da paketle birlikte indirdiği ŞİFRESİZ "Günün paylaşılanları" dosyası.
@@ -13,6 +14,12 @@
 // dosyayı yayın adresinden çekip SHA-256 özetinin aynı olduğunu doğrular.
 // Böylece repoda eski yayınlar görünür biçimde kalmaz.
 //
+// uyari-ham.json (isteğe bağlı 3. argüman): Admin'in "Widget uyarı dosyası indir" çıktısı. Denetlenir
+// (scripts/lib/uyari-denetim.mjs), YEREL anahtarla (~/.gollazim/uyari.key, 32 bayt, izin 600; UYARI_ANAHTAR ile
+// değiştirilebilir) AES-256-GCM ile şifrelenir ve uyari.bin olarak aynı yayına konur. Gönderimden sonra her uyarı
+// yerel kayda eklenir (~/gollazim-analiz/uyari-kayit.jsonl; scripts/lib/uyari-kayit.mjs). Verilmezse yayında
+// uyari.bin olmaz (widget "Uyarı listesi güncel değil" der ve alarm kurmaz).
+//
 // Kimlik: yalnızca mevcut `gh` oturumu kullanılır. Hiçbir anahtar dosyaya, repoya ya da
 // ekrana yazılmaz. Site reposuna (bu repo) dokunmaz.
 // Ayarlar (isteğe bağlı): YAYIN_REPO (hesap/repo), YAYIN_URL (paketin adresi), YAYIN_BEKLE_SN.
@@ -23,11 +30,15 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { checkOpenText, MAX_OPEN_BYTES } from './lib/acik-denetim.mjs'
 import { checkPackageText, MAX_PACKAGE_BYTES } from './lib/paket-denetim.mjs'
+import { checkUyariText, MAX_UYARI_BYTES } from './lib/uyari-denetim.mjs'
+import { appendUyariKayit } from './lib/uyari-kayit.mjs'
+import { encryptUyari, readUyariKey } from './lib/uyari-sifre.mjs'
 
 const REPO = process.env.YAYIN_REPO ?? 'husostats-ai/gollazim-yayin'
 const URL_ = process.env.YAYIN_URL ?? `https://${REPO.split('/')[0]}.github.io/${REPO.split('/')[1]}/paket.json`
 /** Açık dosya paketin yanındadır */
 const OPEN_URL = URL_.replace(/paket\.json$/, 'acik.json')
+const UYARI_URL = URL_.replace(/paket\.json$/, 'uyari.bin')
 const WAIT_SECONDS = Number(process.env.YAYIN_BEKLE_SN ?? 600)
 
 const fail = (message) => {
@@ -42,9 +53,9 @@ const run = (command, args, cwd) => execFileSync(command, args, { cwd, encoding:
 const args = process.argv.slice(2)
 const remove = args.includes('--kaldir')
 const positional = args.filter((a) => !a.startsWith('--'))
-const [input, openInput] = positional
-if ((remove && args.length !== 1) || (!remove && (positional.length < 1 || positional.length > 2 || positional.length !== args.length)))
-  fail('Kullanım: npm run yayinla -- <paket.json yolu> [<acik.json yolu>]   ya da   npm run yayinla -- --kaldir')
+const [input, openInput, uyariInput] = positional
+if ((remove && args.length !== 1) || (!remove && (positional.length < 1 || positional.length > 3 || positional.length !== args.length)))
+  fail('Kullanım: npm run yayinla -- <paket.json yolu> [<acik.json yolu> [<uyari-ham.json yolu>]]   ya da   npm run yayinla -- --kaldir')
 
 // 1) Dosya denetimi (ağa çıkmadan önce)
 let content = null
@@ -81,7 +92,34 @@ if (!remove && openInput) {
   if (checkPackageText(openContent.toString('utf8')).ok) fail('İkinci dosya şifreli bir paket; açık dosya (acik.json) bekleniyordu. Hiçbir şey gönderilmedi.')
   console.log(`✓ Açık dosya (şifresiz): gün ${checked.day}, ${checked.items} satır, ${checked.bytes} bayt`)
 }
-const FILES = ['.nojekyll', ...(openContent ? ['acik.json'] : []), ...(content ? ['paket.json'] : [])]
+// 1c) Widget uyarı dosyası (isteğe bağlı; ağa çıkmadan önce denetlenir ve yerel anahtarla şifrelenir)
+let uyariFile = null
+let uyariBin = null
+if (!remove && uyariInput) {
+  const path = resolve(uyariInput)
+  let size
+  try {
+    size = statSync(path).size
+  } catch {
+    fail(`Uyarı dosyası bulunamadı: ${path}`)
+  }
+  if (size > MAX_UYARI_BYTES) fail(`Uyarı dosyası çok büyük (${size} bayt); hiçbir şey gönderilmedi.`)
+  const raw = readFileSync(path)
+  const text = raw.toString('utf8')
+  const checked = checkUyariText(text)
+  if (!checked.ok) fail(`Uyarı dosyası yayınlanamaz; hiçbir şey gönderilmedi.\n  - ${checked.problems.join('\n  - ')}`)
+  let key
+  try {
+    key = readUyariKey(process.env.UYARI_ANAHTAR || undefined)
+  } catch (error) {
+    fail(`Uyarı anahtarı okunamadı: ${error.message}. Hiçbir şey gönderilmedi.`)
+  }
+  uyariFile = JSON.parse(text)
+  uyariBin = encryptUyari(Buffer.from(JSON.stringify(uyariFile), 'utf8'), key)
+  key.fill(0)
+  console.log(`✓ Uyarı dosyası: gün ${checked.day}, ${checked.items} maç, ${checked.lines} lig satırı → uyari.bin (${uyariBin.length} bayt, şifreli)`)
+}
+const FILES = ['.nojekyll', ...(openContent ? ['acik.json'] : []), ...(content ? ['paket.json'] : []), ...(uyariBin ? ['uyari.bin'] : [])]
 
 // 2) gh oturumu
 let login
@@ -101,6 +139,7 @@ try {
   writeFileSync(join(work, '.nojekyll'), '')
   if (content) writeFileSync(join(work, 'paket.json'), content)
   if (openContent) writeFileSync(join(work, 'acik.json'), openContent)
+  if (uyariBin) writeFileSync(join(work, 'uyari.bin'), uyariBin)
   const expected = FILES
   run('git', ['add', '--', ...expected], work)
   const staged = run('git', ['ls-files'], work).split('\n').sort()
@@ -130,6 +169,16 @@ try {
   console.log(`✓ Gönderildi: ${REPO} (tek commit ${commit.slice(0, 8)}; dosyalar: ${paths.join(', ')})`)
 } catch (error) {
   fail(`Gönderildi ama repo içeriği doğrulanamadı: ${String(error.message).split('\n')[0]}`)
+}
+
+// 4b) Gönderilen uyarıların yerel kaydı (ölçüm için; depoya girmez)
+if (uyariFile) {
+  try {
+    const added = appendUyariKayit(uyariFile, new Date().toISOString())
+    console.log(`✓ Uyarı kaydı: ${added} satır eklendi (yerel)`)
+  } catch (error) {
+    console.error(`! Uyarı kaydı yazılamadı (yayın etkilenmedi): ${error.message}`)
+  }
 }
 
 // 5) Yayın adresinden doğrulama (Pages'in yeni dosyayı sunmasını bekler)
@@ -175,4 +224,23 @@ if (openContent) {
   }
   if (openSeen !== openHash) fail(`Açık dosya gönderildi ama yayın adresinde henüz görünmedi; birkaç dakika sonra denetleyin:\n  ${OPEN_URL}`)
   console.log(`✓ Açık dosya yayında: ${OPEN_URL}`)
+}
+
+// 7) Uyarı dosyasının yayın adresinden doğrulanması
+if (uyariBin) {
+  const binHash = sha256(uyariBin)
+  let binSeen = null
+  const binStarted = Date.now()
+  while ((Date.now() - binStarted) / 1000 < 120) {
+    try {
+      const response = await fetch(`${UYARI_URL}?t=${Date.now()}`, { cache: 'no-store' })
+      binSeen = response.ok ? sha256(Buffer.from(await response.arrayBuffer())) : null
+    } catch {
+      binSeen = null
+    }
+    if (binSeen === binHash) break
+    await sleep(3000)
+  }
+  if (binSeen !== binHash) fail(`Uyarı dosyası gönderildi ama yayın adresinde henüz görünmedi; birkaç dakika sonra denetleyin:\n  ${UYARI_URL}`)
+  console.log(`✓ Uyarı dosyası yayında: ${UYARI_URL}`)
 }

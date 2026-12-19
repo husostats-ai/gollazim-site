@@ -262,6 +262,9 @@ Admin sayfasında **Yayınla** ile indirilen `paket.json`, ayrı bir public repo
 ```
 npm run yayinla -- ~/İndirilenler/paket.json     # paketi yayınlar
 npm run yayinla -- --kaldir                      # yayındaki paketi kaldırır (üye sayfası "yayın yok" der)
+npm run yayinla -- ~/İndirilenler/paket.json ~/İndirilenler/acik.json ~/İndirilenler/uyari-ham.json
+                                                 # + widget uyarıları: uyari-ham.json yerel anahtarla (~/.gollazim/uyari.key)
+                                                 #   şifrelenip uyari.bin olarak yayınlanır; kayıt ~/gollazim-analiz/uyari-kayit.jsonl
 ```
 
 - Komut önce dosyanın **şifreli** bir yayın paketi olduğunu denetler; düz paket, veri yedeği ya da anahtar yedeği verilirse hiçbir şey göndermeden durur.
