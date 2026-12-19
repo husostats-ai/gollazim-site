@@ -1,4 +1,5 @@
 import { WIDGET_ALERT } from '../../config/widgetAlert'
+import type { CategoryId } from '../../config/categories'
 import type { Match, Pick, Thresholds } from '../../types'
 import { analyzeDay } from '../analysis/engine'
 import type { SortMode } from '../analysis/types'
@@ -84,7 +85,19 @@ const cellOf = (row: TodayLeagueRow, id: string): TodayLeagueCell | null =>
 
 const hasTime = (m: Match): m is Match & { time: string } => typeof m.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(m.time)
 
+/** Dosyadaki bir maçın kimliği ve satırlarının kategori kimlikleri (dondurma için; dosyaya yazılmaz) */
+export interface AlertTarget {
+  matchId: string
+  iyListe: boolean
+  lines: (AlertLine & { categoryId: CategoryId })[]
+}
+
 export function buildAlertFile(input: AlertInput): AlertFile {
+  return buildAlertFileWithTargets(input).file
+}
+
+/** Dosya ve dosyadaki maçların kimlikleri (aynı seçim; uyariAtFreeze dondurması bunu kullanır) */
+export function buildAlertFileWithTargets(input: AlertInput): { file: AlertFile; targets: AlertTarget[] } {
   const dayMatches = input.dayMatches.filter((m) => m.date === input.day)
   const analysis = analyzeDay([...dayMatches], input.thresholds, input.sortMode ?? 'percent', input.marketConflictLimit)
   const iyIds = new Set(analysis.ht05.predictions.slice(0, WIDGET_ALERT.IY_LISTE_MAX).map((p) => p.match.id))
@@ -93,25 +106,34 @@ export function buildAlertFile(input: AlertInput): AlertFile {
   const listedIds = new Set(listed.map((m) => m.id))
   const rows = new Map(buildTodayLeagues(listed, [...input.picks], [...input.matches]).map((r) => [r.name, r]))
 
-  const items: AlertItem[] = []
+  const items: (AlertItem & { target: AlertTarget })[] = []
   for (const match of dayMatches) {
     const iyListe = iyIds.has(match.id)
     if (!iyListe && !listedIds.has(match.id)) continue
     if (!hasTime(match) || isAfterKickoff(match, input.now)) continue
     const row = listedIds.has(match.id) ? rows.get(leagueNameOf(match)) : undefined
-    const lines: AlertLine[] = []
+    const withIds: AlertTarget['lines'] = []
     if (row)
       for (const id of WIDGET_ALERT.KATEGORILER) {
         const cell = cellOf(row, id)
         if (!cell || !passesThreshold(cell)) continue
-        lines.push({ category: LABELS.get(id) ?? id, hit: cell.won, n: cell.decided, percent: Math.round((cell.won / cell.decided) * 1000) / 10 })
+        withIds.push({ categoryId: id, category: LABELS.get(id) ?? id, hit: cell.won, n: cell.decided, percent: Math.round((cell.won / cell.decided) * 1000) / 10 })
       }
-    if (!iyListe && lines.length === 0) continue
+    if (!iyListe && withIds.length === 0) continue
     // Alanlar tek tek yazılır: maçın diğer alanları (istatistik, oran, kimlik) dosyaya ulaşmaz.
-    items.push({ league: match.league?.trim() || null, home: match.home, away: match.away, time: match.time, iyListe, lines })
+    const lines: AlertLine[] = withIds.map((l) => ({ category: l.category, hit: l.hit, n: l.n, percent: l.percent }))
+    items.push({ league: match.league?.trim() || null, home: match.home, away: match.away, time: match.time, iyListe, lines, target: { matchId: match.id, iyListe, lines: withIds } })
   }
   items.sort((a, b) => a.time.localeCompare(b.time) || a.home.localeCompare(b.home, 'tr') || a.away.localeCompare(b.away, 'tr'))
-  return { uyariVersion: UYARI_VERSION, day: input.day, generatedAt: input.now, esik: WIDGET_ALERT.ESIK_YUZDE, minMac: WIDGET_ALERT.MIN_MAC, items }
+  const file: AlertFile = {
+    uyariVersion: UYARI_VERSION,
+    day: input.day,
+    generatedAt: input.now,
+    esik: WIDGET_ALERT.ESIK_YUZDE,
+    minMac: WIDGET_ALERT.MIN_MAC,
+    items: items.map(({ target: _target, ...item }) => item),
+  }
+  return { file, targets: items.map((i) => i.target) }
 }
 
 /** Dosya metni: alan sırası sabit, izin listesiyle (fazladan alan yazılmaz) */

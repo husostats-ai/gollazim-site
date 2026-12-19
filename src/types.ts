@@ -37,6 +37,31 @@ export interface Match {
    * Bu özellikten önce tamamlanan maçlarda yoktur, sonradan doldurulmaz.
    */
   teamGoalInfoAtFreeze?: TeamGoalInfo
+  /**
+   * Telefon widget'ı uyarısı: "Widget uyarı dosyası indir" anında, o günün uyarı dosyasına giren maçta dondurulur
+   * (aynı gün yeniden indirilirse güncellenir). Yalnızca admin ölçümü (İstatistik › Uyarı istatistikleri): analize,
+   * listeye, üye paketine, görsellere ve AI prompt'una girmez. Bu özellikten önceki maçlarda yoktur.
+   */
+  uyariAtFreeze?: UyariFreeze
+}
+
+/** Uyarı anındaki bilgi: İY listesinde miydi, hangi lig oranı satırlarıyla (o anki hit / n) */
+export interface UyariFreeze {
+  /** Uyarı dosyasının günü (YYYY-MM-DD, Europe/Istanbul) */
+  day: string
+  iyListe: boolean
+  lines: UyariFreezeLine[]
+  /** Dondurma anı (ISO); yerel kayıttan aktarılanlarda yayın anı */
+  frozenAt: string
+}
+
+export interface UyariFreezeLine {
+  categoryId: CategoryId
+  /** Kısa etiket ("2Y 0.5 ÜST"), uyarı dosyasındakiyle aynı */
+  category: string
+  hit: number
+  n: number
+  percent: number
 }
 
 /** Geçmişi tutulan oranlar (ondalık oran; CSV'de yoksa null) */

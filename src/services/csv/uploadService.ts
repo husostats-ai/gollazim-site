@@ -31,6 +31,8 @@ export async function uploadCsvFile(file: File): Promise<UploadSummary> {
   const snapshots = new Map(existing.filter((m) => m.scoreSnapshot).map((m) => [m.id, m.scoreSnapshot!]))
   // Takım golü bilgisinin dondurma kaydı da korunur (yalnızca admin ölçümü).
   const teamGoal = new Map(existing.filter((m) => m.teamGoalInfoAtFreeze).map((m) => [m.id, m.teamGoalInfoAtFreeze!]))
+  // Widget uyarısının dondurma kaydı da korunur (yalnızca admin ölçümü).
+  const uyari = new Map(existing.filter((m) => m.uyariAtFreeze).map((m) => [m.id, m.uyariAtFreeze!]))
   // Ölçüm kaydı (davranışı etkilemez): oranlar değiştiyse öncekiler, önceki yüklemenin anıyla saklanır.
   const previousById = new Map(existing.map((m) => [m.id, m]))
   const uploadedAt = new Map(uploads.map((u) => [u.id, u.uploadedAt]))
@@ -44,7 +46,8 @@ export async function uploadCsvFile(file: File): Promise<UploadSummary> {
       .filter((m) => !editedIds.has(m.id))
       .map(withHistory)
       .map((m) => (snapshots.has(m.id) ? { ...m, scoreSnapshot: snapshots.get(m.id) } : m))
-      .map((m) => (teamGoal.has(m.id) ? { ...m, teamGoalInfoAtFreeze: teamGoal.get(m.id) } : m)),
+      .map((m) => (teamGoal.has(m.id) ? { ...m, teamGoalInfoAtFreeze: teamGoal.get(m.id) } : m))
+      .map((m) => (uyari.has(m.id) ? { ...m, uyariAtFreeze: uyari.get(m.id) } : m)),
   )
   await Promise.all([...editedIds].map((id) => matchesRepo.update(id, { uploadId })))
   const upload: Upload = {

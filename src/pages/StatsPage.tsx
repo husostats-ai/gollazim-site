@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import PageTitle from '../components/PageTitle'
 import AiStatsCard from '../components/stats/AiStatsCard'
+import AlertStatsCard from '../components/stats/AlertStatsCard'
 import CalibrationCard from '../components/stats/CalibrationCard'
 import DailyStoryPanel from '../components/stats/DailyStoryPanel'
 import ScoreStatsCard from '../components/stats/ScoreStatsCard'
@@ -193,6 +194,7 @@ export default function StatsPage() {
         today={today}
       />
       <TodayLeaguesCard today={today} listedToday={listedToday} picks={picks} matches={legacyMatches} />
+      <AlertStatsCard today={today} />
       {months.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="stats-month">
           <label className="flex items-center gap-2 text-sm font-bold">

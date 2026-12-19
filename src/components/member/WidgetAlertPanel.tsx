@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { WIDGET_ALERT } from '../../config/widgetAlert'
 import { matchesRepo, picksRepo } from '../../services/data'
-import { alertFileText, buildAlertFile, UYARI_FILE_NAME, type AlertFile } from '../../services/widgetAlert/build'
+import { alertFileText, buildAlertFileWithTargets, UYARI_FILE_NAME, type AlertFile } from '../../services/widgetAlert/build'
+import { importFromKayit, kayitDays, uyariFreezeUpdates } from '../../services/widgetAlert/freeze'
+import { applyUyariFreeze } from '../../services/widgetAlert/freezeStore'
 import { useApp } from '../../state/AppContext'
 import { downloadText } from './useMemberAdmin'
 
@@ -15,18 +17,51 @@ export default function WidgetAlertPanel({ day, disabled }: { day: string | null
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<AlertFile | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [frozen, setFrozen] = useState<number | null>(null)
+  const [imported, setImported] = useState<string | null>(null)
 
   const download = async () => {
     if (!day || busy) return
     setBusy(true)
     setError(null)
     setDone(null)
+    setFrozen(null)
     try {
       const [picks, dayMatches] = await Promise.all([picksRepo.listAll(), matchesRepo.listByDate(day)])
       const matches = await matchesRepo.getMany([...new Set(picks.map((p) => p.matchId))])
-      const file = buildAlertFile({ day, now: new Date().toISOString(), dayMatches, picks, matches, thresholds, sortMode, marketConflictLimit })
+      const now = new Date().toISOString()
+      const { file, targets } = buildAlertFileWithTargets({ day, now, dayMatches, picks, matches, thresholds, sortMode, marketConflictLimit })
       downloadText(UYARI_FILE_NAME, alertFileText(file), 'application/json')
       setDone(file)
+      // Uyarı istatistikleri için: dosyadaki maçlarda uyarı bilgisi dondurulur (yalnızca bu günün maçları).
+      setFrozen(await applyUyariFreeze(uyariFreezeUpdates(day, targets, dayMatches, now)))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Yerel uyarı kaydından (uyari-kayit.jsonl) geçmiş günlerin uyarılarını aktarır; dondurulmuş maça yazmaz */
+  const importKayit = async (fileInput: HTMLInputElement) => {
+    const f = fileInput.files?.[0]
+    fileInput.value = ''
+    if (!f || busy) return
+    setBusy(true)
+    setError(null)
+    setImported(null)
+    try {
+      const text = await f.text()
+      const days = kayitDays(text)
+      const byDay = new Map(await Promise.all(days.map(async (d) => [d, await matchesRepo.listByDate(d)] as const)))
+      const r = importFromKayit(text, byDay)
+      const n = await applyUyariFreeze(r.updates)
+      setImported(
+        `${n} maç aktarıldı` +
+          (r.skipped > 0 ? ` · ${r.skipped} zaten kayıtlı` : '') +
+          (r.notFound.length > 0 ? ` · bulunamayan: ${r.notFound.join(', ')}` : '') +
+          (r.badLines > 0 ? ` · okunamayan satır: ${r.badLines}` : ''),
+      )
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -47,6 +82,16 @@ export default function WidgetAlertPanel({ day, disabled }: { day: string | null
       {done && (
         <p className="mt-1 text-white" data-testid="widget-alert-result">
           {UYARI_FILE_NAME} indirildi: {done.items.length} maç ({iy} İY listesi, {lines} lig satırı).
+          {frozen !== null && ` Uyarı istatistiği için ${frozen} maç kaydı güncellendi.`}
+        </p>
+      )}
+      <label className="mt-1 block text-muted">
+        Yerel uyarı kaydını aktar (uyari-kayit.jsonl):{' '}
+        <input type="file" accept=".jsonl,application/json,text/plain" disabled={disabled || busy} onChange={(e) => void importKayit(e.currentTarget)} data-testid="widget-alert-import" />
+      </label>
+      {imported && (
+        <p className="mt-1 text-white" data-testid="widget-alert-imported">
+          {imported}
         </p>
       )}
       {error && (

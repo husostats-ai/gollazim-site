@@ -10,6 +10,8 @@ export const matchesRepo: MatchesRepo = {
 
   listByDate: (date) => db.matches.where('date').equals(date).toArray(),
 
+  listUyariFrozen: () => db.matches.filter((m) => m.uyariAtFreeze !== undefined).toArray(),
+
   get: (id) => db.matches.get(id),
 
   async getMany(ids) {

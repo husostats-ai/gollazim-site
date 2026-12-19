@@ -38,6 +38,8 @@ export interface MatchesRepo {
   /** Verisi olan günler, yeniden eskiye */
   listDates(): Promise<string[]>
   listByDate(date: string): Promise<Match[]>
+  /** Widget uyarısı dondurulmuş maçlar (uyariAtFreeze alanı olanlar) */
+  listUyariFrozen(): Promise<Match[]>
   get(id: string): Promise<Match | undefined>
   /** Verilen kimliklerden kayıtlı olan maçlar */
   getMany(ids: string[]): Promise<Match[]>
