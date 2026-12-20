@@ -21,9 +21,12 @@ export default function ScoreOdds({ match, defaultOpen = false }: { match: Match
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         data-testid="score-odds-toggle"
-        className="-my-1 py-1 font-bold text-brand hover:underline"
+        className="flex w-full items-center justify-between py-1 text-left font-bold text-white"
       >
-        Skor olasılıkları {open ? '▲' : '▼'}
+        <span>Skor olasılıkları</span>
+        <span aria-hidden="true" className="text-muted">
+          {open ? '▲' : '▼'}
+        </span>
       </button>
       {open &&
         (forecast ? (

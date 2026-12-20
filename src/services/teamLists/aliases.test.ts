@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import TeamNotes from '../../components/TeamNotes'
+import TeamTable from '../../components/TeamTable'
 import type { TeamAlias } from '../../types'
 import { makeMatch } from '../analysis/testUtils'
 import { aliasId } from '../league/matching'
@@ -106,16 +106,19 @@ describe('kart: takım adı her zaman maç verisindeki (CSV) yazımdır', () => 
       list('cleanSheet', BL, names.cleanSheet.map((t) => (t === 'FC Bayern München' ? rate(t, 8) : t === 'BVB 09 Borussia Dortmund' ? rate(t, 7) : rate(t)))),
       list('shots', BL, names.shots.map((t) => shot(t))),
     ]
-    const { notes } = matchTeamNotes('over25', match, [match], lists, oldAliases(BL), new Date('2026-12-06T10:00:00.000Z'))
+    const teamNotes = matchTeamNotes('over25', match, [match], lists, oldAliases(BL), new Date('2026-12-06T10:00:00.000Z'))
+    const { notes } = teamNotes
     expect(notes.map(noteLine)).toEqual([
       'Çelişki: Ev Bayern München · Kalesini gole kapattığı maç: 8/13 (%62)',
       'Çelişki: Dep Borussia Dortmund · Kalesini gole kapattığı maç: 7/13 (%54)',
       'Ev Bayern München · Maç başı şut: 11,5 (13 maç)',
       'Dep Borussia Dortmund · Maç başı şut: 11,5 (13 maç)',
     ])
-    const card = renderToStaticMarkup(createElement(TeamNotes, { notes }))
+    const card = renderToStaticMarkup(createElement(TeamTable, { match, standings: { home: null, away: null }, forms: { home: null, away: null }, teamNotes, footer: null }))
     expect(card).not.toMatch(/Munchen|FC Bayern|BVB 09/)
-    for (const note of notes) expect(card).toContain(`${note.side === 'home' ? 'Ev' : 'Dep'} ${note.side === 'home' ? match.home : match.away}`)
+    // Sütun başlıkları maç verisindeki yazım
+    expect(card).toContain(`>${match.home}</th>`)
+    expect(card).toContain(`>${match.away}</th>`)
     // Kayıt (dondurma) değişmez: listedeki yazım ölçüm için olduğu gibi saklanır.
     expect(notes.map((n) => n.team)).toEqual(['FC Bayern München', 'BVB 09 Borussia Dortmund', 'Bayern Munchen', 'Borussia Dortmund'])
   })

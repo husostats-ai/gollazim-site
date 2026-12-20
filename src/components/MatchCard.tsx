@@ -1,10 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { getCategory, HT05_NOTE, supportsCautious } from '../config/categories'
 import { marketNotes } from '../services/analysis/market'
 import { statSummary } from '../services/analysis/summary'
-import { FORM_BLOCK_TEXT, matchForms, matchStandings, playedHint, STANDING_BLOCK_TEXT, type TeamForm as TeamFormInfo } from '../services/league/standing'
+import { matchForms, matchStandings, playedHint } from '../services/league/standing'
 import type { Prediction, SortMode } from '../services/analysis/types'
-import { matchTeamNotes } from '../services/teamLists/notes'
+import { matchTeamNotes, TEAM_NOTES_DISCLAIMER } from '../services/teamLists/notes'
 import { useApp } from '../state/AppContext'
 import type { SharedPick } from '../types'
 import { formatScore } from '../utils/score'
@@ -20,17 +20,41 @@ import OutcomeBadge from './OutcomeBadge'
 import ReliabilityBadge from './ReliabilityBadge'
 import ScoreOdds from './ScoreOdds'
 import SharedBadge from './SharedBadge'
-import TeamForm, { type TeamFormValue } from './TeamForm'
-import TeamNotes from './TeamNotes'
 import TeamLogo from './TeamLogo'
-import TeamPlayers from './TeamPlayers'
-import { infoNotes } from '../services/teamData/extras'
+import TeamTable from './TeamTable'
+import { ABSENCES_DISCLAIMER, ABSENCES_LABEL, absencesLine, h2hLine } from '../services/teamData/extras'
 import TeamGoalInfoBlock from './TeamGoalInfo'
 import { teamGoalInfoFor } from '../services/teamGoal/load'
 import Stars from './Stars'
 import StreakButton from './StreakButton'
 
-const formValue = (form: TeamFormInfo | null): TeamFormValue | null => form && { last: form.last5, gf: form.goalsFor, ga: form.goalsAgainst, cs: form.cs }
+/** Başlıkta bir takım satırı: 24 px logo sütunu + ad; ad satır bölse de logo solda, logo yoksa sütun boş kalır */
+function TeamLine({ name, logo }: { name: string; logo?: string }) {
+  return (
+    <span className="flex items-start gap-1.5">
+      <span aria-hidden="true" className="flex shrink-0 items-center justify-center" style={{ width: 24, height: '1.375em' }}>
+        <TeamLogo src={logo} />
+      </span>
+      <span className="min-w-0 break-words">{name}</span>
+    </span>
+  )
+}
+
+/** Varsayılan kapalı başlık satırı (tıklayınca açılır) */
+function Collapsible({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="min-w-0 text-xs" data-testid={testId}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} data-testid={`${testId}-toggle`} className="flex w-full items-center justify-between py-1 text-left font-bold text-white">
+        <span>{title}</span>
+        <span aria-hidden="true" className="text-muted">
+          {open ? '▲' : '▼'}
+        </span>
+      </button>
+      {open && <div className="mt-1">{children}</div>}
+    </div>
+  )
+}
 
 interface Props {
   prediction: Prediction
@@ -49,16 +73,25 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
     prediction
   const category = getCategory(categoryId)
   const summary = statSummary(match, categoryId)
-  const { pickFor, results, marketConflictLimit, matches, leagueTables, leagueSnapshots, teamAliases, teamLists, teamListAliases, teamGoal } = useApp()
+  const { pickFor, results, marketConflictLimit, matches, leagueTables, leagueSnapshots, teamAliases, teamLists, teamListAliases, teamGoal, aiVerdicts } = useApp()
   // Lig tablosu yalnızca gösterilir; tablo yoksa kartta hiçbir şey değişmez.
   const standings = matchStandings(match, matches, leagueTables, teamAliases, new Date(), leagueSnapshots)
   const forms = matchForms(match, matches, leagueSnapshots, teamAliases)
   const gameWeek = (standings.home ?? standings.away)?.detail?.gameWeek
   // Takım listeleri yalnızca bilgi notudur (beş büyük lig, dört kategori); liste yoksa kartta hiçbir şey değişmez.
-  const { notes: teamNotes } = matchTeamNotes(categoryId, match, matches, teamLists, teamListAliases, new Date())
+  const teamNotes = matchTeamNotes(categoryId, match, matches, teamLists, teamListAliases, new Date())
   // Takım golü bilgisi yalnızca bilgi notudur (bütün kartlarda); analiz, yüzde ve sıralama bundan etkilenmez.
   const goalInfo = useMemo(() => teamGoal && teamGoalInfoFor(match, teamGoal), [match, teamGoal])
   const pick = pickFor(match.id, categoryId)
+  const hasAi = aiVerdicts.some((v) => v.matchId === match.id)
+  const h2h = h2hLine(match)
+  const absences = absencesLine(match)
+  // Tablo kaynağı ("Kaynak: API, maç öncesi" ya da "tablo 2 gün önce") ve CSV turu: tablonun altında tek satır.
+  const tableSource = [...new Set([standings.home, standings.away].flatMap((i) => (i ? [i.text.split(' · ').slice(2).join(' · ')] : [])).filter(Boolean))].join(' / ')
+  const tableFooter =
+    [tableSource, gameWeek != null ? `CSV turu ${gameWeek} · tablo MP ${[standings.home?.played, standings.away?.played].filter((n) => n !== undefined).join(' / ')}` : null]
+      .filter(Boolean)
+      .join(' · ') || null
   const score = formatScore(results[match.id])
 
   return (
@@ -95,10 +128,10 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-base leading-snug font-extrabold break-words sm:text-lg">
-            <TeamLogo src={match.teamExtras?.home?.logo} />
-            {match.home} <span className="text-muted">–</span> <TeamLogo src={match.teamExtras?.away?.logo} />
-            {match.away}
+          <h3 className="flex flex-col text-base leading-snug font-extrabold sm:text-lg" data-testid="match-teams">
+            <TeamLine name={match.home} logo={match.teamExtras?.home?.logo} />
+            <span className="sr-only"> – </span>
+            <TeamLine name={match.away} logo={match.teamExtras?.away?.logo} />
           </h3>
           <p className="mt-1 text-xs font-bold tracking-wide text-brand">
             {category.label}
@@ -132,41 +165,22 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
         </p>
       )}
 
-      {(standings.home || standings.away) && (
-        <div className="text-xs text-muted" data-testid="league-standing">
-          {([['Ev', standings.home], ['Dep', standings.away]] as const).map(
-            ([side, info]) =>
-              info && (
-                <p key={side} className="break-words">
-                  <span className="font-semibold text-white">{side}:</span> {info.text}
-                  {info.stale && <span className="font-bold text-warn"> · ⚠ güncel değil</span>}
-                  {info.detail?.block && (
-                    <span className="font-bold text-warn" data-testid="league-maybe-old">
-                      {' '}
-                      · {STANDING_BLOCK_TEXT[info.detail.block]}
-                    </span>
-                  )}
-                </p>
-              ),
-          )}
-        </div>
+      {/* Yalnızca gösterim: sıra, form, sezon golü, takım listeleri, ilk 30 dakika ve golcüler tek tabloda. */}
+      <TeamTable match={match} standings={standings} forms={forms} teamNotes={teamNotes} footer={tableFooter} />
+
+      {h2h && (
+        <p className="text-xs break-words text-muted" data-testid="h2h-line">
+          <span className="font-semibold text-white">{h2h.head}</span> <span className="opacity-75">({h2h.detail})</span>
+        </p>
       )}
 
-      {/* Yalnızca gösterim: maçtan önceki son tablo görüntüsünden form, gol ve gol yemediği maç. */}
-      <TeamForm
-        home={formValue(forms.home)}
-        away={formValue(forms.away)}
-        notes={{ home: forms.home?.blocked && FORM_BLOCK_TEXT[forms.home.blocked], away: forms.away?.blocked && FORM_BLOCK_TEXT[forms.away.blocked] }}
-        footer={gameWeek != null ? `CSV turu ${gameWeek} · tablo MP ${[standings.home?.played, standings.away?.played].filter((n) => n !== undefined).join(' / ')}` : null}
-        testId="league-form"
-      />
+      {absences && (
+        <p className="text-xs break-words text-muted" data-testid="team-absences">
+          <span className="font-semibold text-white">{ABSENCES_LABEL}:</span> {absences} <span className="opacity-75">· {ABSENCES_DISCLAIMER}</span>
+        </p>
+      )}
 
       <TeamGoalInfoBlock info={goalInfo} />
-
-      <TeamNotes notes={teamNotes} info={infoNotes(match)} />
-
-      {/* Yalnızca gösterim: API oyuncu verisinden en çok gol atanlar ve son maçlarda oynamayanlar. */}
-      <TeamPlayers match={match} />
 
       <div className="flex flex-wrap items-center gap-1.5">
         <HighlightButton prediction={prediction} />
@@ -175,7 +189,11 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
 
       {shared && <SharedBadge record={shared.record} onRemove={shared.onRemove} />}
 
-      <AiVerdictBadges matchId={match.id} categoryId={categoryId} />
+      {hasAi && (
+        <Collapsible title="AI görüşleri" testId="ai-opinions">
+          <AiVerdictBadges matchId={match.id} categoryId={categoryId} />
+        </Collapsible>
+      )}
 
       {/* Özel not maça aittir (her kategorideki kartta aynı); yalnızca gösterim, hiçbir hesaba girmez. */}
       <MatchNotePanel matchId={match.id} />
@@ -183,6 +201,9 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
       <ScoreOdds match={match} />
 
       <div className="border-t border-line pt-2.5 text-xs text-muted">
+        <p className="mb-1 opacity-80" data-testid="info-disclaimer">
+          {TEAM_NOTES_DISCLAIMER}
+        </p>
         {summary.length > 0 && (
           <p className="flex flex-wrap gap-x-3 gap-y-1">
             {summary.map((item) => (

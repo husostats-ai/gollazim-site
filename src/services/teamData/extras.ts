@@ -82,3 +82,28 @@ export function first30Notes(match: Match): InfoNote[] {
 
 /** Kartın Takım notları bölümüne eklenen bilgi notları */
 export const infoNotes = (match: Match): InfoNote[] => [h2hNote(match), ...first30Notes(match)].filter((n): n is InfoNote => n !== null)
+
+// ---------------------------------------------------------------- kart düzeni (tablo hücreleri, tek satırlar)
+
+/** Tablo hücresi: "%27 (19/68 gol)"; veri yoksa null */
+export const first30Text = (s: { percent: number; goals: number; total: number } | undefined): string | null => (s ? shareText(s) : null)
+
+/** Tablo hücresi: "Martin Ødegaard 5 gol (15 maç)" */
+export const scorerShort = (p: PlayerNote): string => `${p.name} ${p.goals} gol (${p.apps} maç)`
+
+/** Tek satır H2H: "Son karşılaşmalar · 2022–2026 · Barcelona 7 G · 0 B · Real Sociedad 3 G" ve ayrıntı */
+export function h2hLine(match: Match): { head: string; detail: string } | null {
+  const n = h2hNote(match)
+  const h = match.teamExtras?.h2h
+  if (!n || !h) return null
+  const range = n.subject.replace(/^Son \d+ maç, /, '')
+  return { head: `Son karşılaşmalar · ${range} · ${n.label}`, detail: `${h.matches} maç · ${n.value} · ${n.detail}` }
+}
+
+/** Tek satır olası eksikler: "Arsenal: Bukayo Saka (18.10.2026) · Man United: …"; yoksa null */
+export function absencesLine(match: Match): string | null {
+  const parts = sideExtras(match)
+    .filter((s) => s.absences.length > 0)
+    .map((s) => `${s.team}: ${s.absences.map(absenceText).join(', ')}`)
+  return parts.length > 0 ? parts.join(' · ') : null
+}

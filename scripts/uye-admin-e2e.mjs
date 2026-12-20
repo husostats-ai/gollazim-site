@@ -410,13 +410,14 @@ try {
         await page.setViewport({ width, height: 844, deviceScaleFactor: 1 })
         await sleep(150)
         const fit = await page.evaluate(() =>
-          [...document.querySelectorAll('[data-testid="team-notes"]')].map((b) => ({
+          [...document.querySelectorAll('[data-testid="team-table"]')].map((b) => ({
             over:
               b.getBoundingClientRect().right > window.innerWidth + 0.5 ||
               b.scrollWidth > b.clientWidth + 1 ||
-              [...b.querySelectorAll('[data-testid="team-note"]')].some((li) => li.scrollWidth > li.clientWidth + 1 || li.getBoundingClientRect().right > b.getBoundingClientRect().right + 0.5),
-            lines: b.querySelectorAll('[data-testid="team-note"]').length,
-            disclaimers: [...b.querySelectorAll('[data-testid="team-note"]')].every((li) => li.innerText.includes('bilgi notu, tahmin değildir')),
+              [...b.querySelectorAll('td, th')].some((td) => td.scrollWidth > td.clientWidth + 1 || td.getBoundingClientRect().right > b.getBoundingClientRect().right + 0.5),
+            lines: 0,
+            // "bilgi notu, tahmin değildir" bölümlerde değil, kartın altında tek satır
+            disclaimers: (b.closest('article').innerText.match(/bilgi notu, tahmin değildir/g) || []).length === 1,
             doc: document.documentElement.scrollWidth <= window.innerWidth,
           })),
         )
@@ -424,12 +425,12 @@ try {
         for (const f of fit) if (f.over || f.lines > 3 || !f.disclaimers || !f.doc) cardIssues.push(`${slug}@${width}: ${JSON.stringify(f)}`)
       }
     }
-    step('takım notları: 2.5 ÜST, KG VAR, 2.5 ÜST & KG VAR, İY 0.5 ÜST kartlarında 320/360/390 px taşma yok, en çok 3 satır, her notta ibare', blocks > 0 && cardIssues.length === 0, `${blocks} alan · gün ${big5Day} · ${cardIssues.slice(0, 2).join(' · ')}`)
+    step('takım tablosu: 2.5 ÜST, KG VAR, 2.5 ÜST & KG VAR, İY 0.5 ÜST kartlarında 320/360/390 px taşma yok, ibare kartta tek satır', blocks > 0 && cardIssues.length === 0, `${blocks} alan · gün ${big5Day} · ${cardIssues.slice(0, 2).join(' · ')}`)
     await go(page, '/kategori/2y-0-5-ust')
-    step('takım notları: kapsam dışı kartta (2. YARI 0.5 ÜST) not yok', (await page.$$(sel('team-notes'))).length === 0)
+    step('takım notları: kapsam dışı kartta (2. YARI 0.5 ÜST) not işareti yok', (await page.$$(sel('team-note'))).length === 0)
     await go(page, '/kategori/2-5-ust')
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
-    if (await page.$(sel('team-notes'))) await shot(page, 'team-notes', 'admin-takim-notlari')
+    if (await page.$(sel('team-table'))) await shot(page, 'team-table', 'admin-takim-tablosu')
     await page.setViewport(viewport)
   }
 
