@@ -43,7 +43,12 @@ export interface ApiResultRow {
   cardsHome: number | null
   cardsAway: number | null
   eksik: string[]
+  /** API toplamı 0 olduğu için boş aktarılan alanlar: 'kart' / 'korner' */
+  dogrulanamadi: string[]
+  /** 'iyGolDakika': İY skoru gol dakikalarıyla uyuşmuyor (yalnızca uyarı, düzeltilmez) */
   uyari: string[]
+  /** API gol dakikaları ("45+2" biçimi dahil); eski dosyalarda yok */
+  golDakikalari: { home: string[]; away: string[] } | null
 }
 
 export interface ApiUnfinishedRow {
@@ -105,7 +110,10 @@ export function parseApiResultFile(text: string): ApiResultFile {
       if (!isCount(x[f])) throw new ApiResultFileError(`Sonuç ${i + 1}. satır: ${f} boş ya da sıfır veya pozitif tam sayı olmalı.`)
     }
     const scores = Object.fromEntries(SCORE_FIELDS.map((f) => [f, x[f] as number | null])) as Record<ScoreField, number | null>
-    return { ...row, status: 'completed', ...scores, eksik: textList(x.eksik), uyari: textList(x.uyari) }
+    const minutes = x.golDakikalari as { home?: unknown; away?: unknown } | undefined
+    const golDakikalari =
+      minutes && Array.isArray(minutes.home) && Array.isArray(minutes.away) ? { home: minutes.home.map(String), away: minutes.away.map(String) } : null
+    return verifyRow({ ...row, status: 'completed', ...scores, eksik: textList(x.eksik), dogrulanamadi: textList(x.dogrulanamadi), uyari: textList(x.uyari), golDakikalari })
   })
   const bitmeyenler = (r.bitmeyenler as Record<string, unknown>[]).map((x, i): ApiUnfinishedRow => ({
     ...base(x, i, 'Bitmeyen'),
@@ -113,6 +121,40 @@ export function parseApiResultFile(text: string): ApiResultFile {
     apiDurum: typeof x.apiDurum === 'string' ? x.apiDurum : '',
   }))
   return { tarih: r.tarih, uretildi: typeof r.uretildi === 'string' ? r.uretildi : '', sonuclar, bitmeyenler }
+}
+
+/** İlk yarı golü: dakikanın taban değeri 45 ve altı ("45+3" ilk yarı uzatmasıdır) */
+export const firstHalfGoals = (minutes: string[]): number => minutes.filter((x) => Number.parseInt(x, 10) <= 45).length
+
+/**
+ * Dosyadan bağımsız olarak (eski dosyalar dahil) aynı kurallar uygulanır:
+ * - kart / korner toplamı 0 ise alan boş aktarılır ve "doğrulanamadı" işaretlenir (FootyStats eksik veriyi 0 verebilir);
+ * - İY skoru gol dakikalarıyla (45' ve öncesi) uyuşmuyorsa uyarı eklenir; skor düzeltilmez. Dakika listesi maç
+ *   sonucuyla tutarlı değilse karar verilmez.
+ */
+export function verifyRow(row: ApiResultRow): ApiResultRow {
+  const out = { ...row, dogrulanamadi: [...row.dogrulanamadi], uyari: [...row.uyari] }
+  const blank = (label: string, home: ScoreField, away: ScoreField) => {
+    if (out[home] === 0 && out[away] === 0) {
+      out[home] = null
+      out[away] = null
+    }
+    if (out[home] === null && row[home] === 0 && row[away] === 0 && !out.dogrulanamadi.includes(label)) out.dogrulanamadi.push(label)
+  }
+  blank('kart', 'cardsHome', 'cardsAway')
+  blank('korner', 'cornersHome', 'cornersAway')
+  if (htMinuteMismatch(out, out.htHome, out.htAway) && !out.uyari.includes('iyGolDakika')) out.uyari.push('iyGolDakika')
+  return out
+}
+
+/**
+ * Verilen İY skoru API'nin gol dakikalarıyla uyuşmuyor mu? Dakika listesi API maç sonucuyla tutarlı değilse
+ * (ya da dakika yoksa) karar verilmez: false.
+ */
+export function htMinuteMismatch(row: ApiResultRow, htHome: number | null, htAway: number | null): boolean {
+  const m = row.golDakikalari
+  if (!m || htHome === null || htAway === null || m.home.length !== row.ftHome || m.away.length !== row.ftAway) return false
+  return firstHalfGoals(m.home) !== htHome || firstHalfGoals(m.away) !== htAway
 }
 
 /** API satırının elle girilmiş sonuçtan farkı: yalnızca API'nin değer verdiği alanlar karşılaştırılır */
@@ -135,6 +177,8 @@ export interface ImportItem {
   diffs: FieldDiff[]
   /** API'de boş olup elle girilmiş değeri olan alanlar: API yazılsa da elle değer korunur */
   keptManual: ScoreField[]
+  /** Elle girilmiş İY skoru API'nin gol dakikalarıyla uyuşmuyor (yalnızca uyarı) */
+  manualHtMismatch: boolean
 }
 
 export interface ImportPlan {
@@ -192,7 +236,8 @@ export function planImport(file: ApiResultFile, dayMatches: Match[], results: Re
       }
       if (existing.status !== 'completed') diffs.push({ field: 'status', manual: existing.status, api: 'completed' })
     }
-    plan.items.push({ match, api, existing, kind: !existing ? 'new' : diffs.length === 0 ? 'same' : 'conflict', diffs, keptManual })
+    const manualHtMismatch = !!existing && htMinuteMismatch(api, existing.htHome, existing.htAway)
+    plan.items.push({ match, api, existing, kind: !existing ? 'new' : diffs.length === 0 ? 'same' : 'conflict', diffs, keptManual, manualHtMismatch })
   }
   for (const api of file.bitmeyenler) {
     const match = byId.get(idOf(api))

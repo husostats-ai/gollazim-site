@@ -25,7 +25,9 @@ const row = (home: string, away: string, values: Partial<ApiResultRow> = {}): Ap
   cardsHome: 2,
   cardsAway: 3,
   eksik: [],
+  dogrulanamadi: [],
   uyari: [],
+  golDakikalari: null,
   ...values,
 })
 
@@ -62,6 +64,52 @@ describe('parseApiResultFile', () => {
   it('negatif ya da kesirli sayı içeren dosyayı reddeder', () => {
     expect(() => parseApiResultFile(fileText([row('A', 'B', { cardsHome: -1 })]))).toThrow('cardsHome')
     expect(() => parseApiResultFile(fileText([row('A', 'B', { ftHome: 1.5 })]))).toThrow('ftHome')
+  })
+})
+
+describe('doğrulama kuralları', () => {
+  const parseOne = (values: Partial<ApiResultRow>) => parseApiResultFile(fileText([row('A', 'B', values)])).sonuclar[0]
+
+  it('toplam kart 0 ise kart boş aktarılır ve doğrulanamadı işaretlenir (eski dosyada da)', () => {
+    const r = parseOne({ cardsHome: 0, cardsAway: 0 })
+    expect([r.cardsHome, r.cardsAway, r.dogrulanamadi]).toEqual([null, null, ['kart']])
+    expect(parseOne({ cardsHome: 0, cardsAway: 1 }).dogrulanamadi).toEqual([])
+  })
+
+  it('toplam korner 0 ise korner için aynı kural', () => {
+    const r = parseOne({ cornersHome: 0, cornersAway: 0 })
+    expect([r.cornersHome, r.cornersAway, r.dogrulanamadi]).toEqual([null, null, ['korner']])
+  })
+
+  it('İY skoru gol dakikalarıyla uyuşmuyorsa uyarı verir, skoru değiştirmez', () => {
+    // İY 1-0 ama 45+2'deki gol de ilk yarıda: dakikalara göre İY 2-0
+    const r = parseOne({ htHome: 1, htAway: 0, ftHome: 3, ftAway: 0, golDakikalari: { home: ['12', '45+2', '70'], away: [] } })
+    expect(r.uyari).toEqual(['iyGolDakika'])
+    expect([r.htHome, r.htAway]).toEqual([1, 0])
+    expect(parseOne({ htHome: 2, htAway: 0, ftHome: 3, ftAway: 0, golDakikalari: { home: ['12', '45+2', '70'], away: [] } }).uyari).toEqual([])
+  })
+
+  it('dakika listesi maç sonucuyla tutarlı değilse karar vermez', () => {
+    expect(parseOne({ htHome: 0, ftHome: 3, ftAway: 0, golDakikalari: { home: ['12'], away: [] } }).uyari).toEqual([])
+    expect(parseOne({ htHome: 0, ftHome: 3, ftAway: 0 }).uyari).toEqual([])
+  })
+
+  it('elle girilmiş İY skoru gol dakikalarıyla uyuşmuyorsa işaretler (Amed – Göztepe örneği)', () => {
+    const m = matchOf('Amed', 'Göztepe')
+    const api = row('Amed', 'Göztepe', { htHome: 3, htAway: 0, ftHome: 3, ftAway: 0, golDakikalari: { home: ['4', '10', '14'], away: [] } })
+    const plan = planImport(parseApiResultFile(fileText([api])), [m], { [m.id]: manual(m.id, { htHome: 2, ftHome: 3 }) })
+    expect(plan.items[0]).toMatchObject({ kind: 'conflict', manualHtMismatch: true })
+    expect(plan.items[0].api.uyari).toEqual([])
+  })
+
+  it('kartı doğrulanamayan satırda elle girilen kart korunur ve fark sayılmaz', () => {
+    const m = matchOf('A', 'B')
+    const plan = planImport(parseApiResultFile(fileText([row('A', 'B', { cardsHome: 0, cardsAway: 0 })])), [m], {
+      [m.id]: manual(m.id, { cardsHome: 4, cardsAway: 3 }),
+    })
+    expect(plan.items[0].kind).toBe('same')
+    expect(plan.items[0].keptManual).toEqual(['cardsHome', 'cardsAway'])
+    expect(draftFor(plan.items[0]).draft.cardsHome).toBe('4')
   })
 })
 

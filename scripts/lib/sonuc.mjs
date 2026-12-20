@@ -50,12 +50,48 @@ export function resultFields(m) {
     fields.htAway = null
     eksik.push('ilkYariTutarsiz')
   }
-  // Değer yazılır ama şüphelidir: FootyStats eksik kart/korner verisini bazen 0 olarak verir (ör. 18 Aralık
-  // Bayern – Bremen: API 0-0 kart, elle 4-3). Admin önizlemesinde gösterilir.
+  // Toplam 0 doğrulanamaz: FootyStats eksik kart/korner verisini 0 olarak verebiliyor (ör. 18 Aralık Bayern – Bremen:
+  // API 0-0 kart, elle 4-3). Alan boş aktarılır (kategori "değerlendirilemedi" kalır) ve işaretlenir.
+  const dogrulanamadi = []
+  for (const [label, h, a] of [['kart', 'cardsHome', 'cardsAway'], ['korner', 'cornersHome', 'cornersAway']]) {
+    if (fields[h] === 0 && fields[a] === 0) {
+      fields[h] = null
+      fields[a] = null
+      dogrulanamadi.push(label)
+    }
+  }
+  // İY skoru ile gol dakikaları (45' ve öncesi, 45+ dahil) karşılaştırılır; düzeltme yapılmaz, yalnızca uyarı.
+  const golDakikalari = { home: minutesOf(m.homeGoals), away: minutesOf(m.awayGoals) }
   const uyari = []
-  if (fields.cardsHome === 0 && fields.cardsAway === 0) uyari.push('kart0-0')
-  if (fields.cornersHome === 0 && fields.cornersAway === 0) uyari.push('korner0-0')
-  return { fields, eksik, uyari }
+  if (htMinuteMismatch(fields, golDakikalari)) uyari.push('iyGolDakika')
+  return { fields, eksik, dogrulanamadi, uyari, golDakikalari }
+}
+
+/** API gol dakikaları: dizi ya da JSON metni ("[\"13\",\"45+2\"]"); okunamazsa null */
+export function minutesOf(v) {
+  let list = v
+  if (typeof v === 'string') {
+    try {
+      list = JSON.parse(v)
+    } catch {
+      return null
+    }
+  }
+  return Array.isArray(list) ? list.map(String) : null
+}
+
+/** İlk yarı golü: dakikanın taban değeri 45 ve altı ("45+3" ilk yarı uzatmasıdır) */
+export const firstHalfGoals = (minutes) => minutes.filter((x) => Number.parseInt(x, 10) <= 45).length
+
+/**
+ * İY skoru gol dakikalarıyla uyuşmuyor mu? Yalnızca dakika listesi maç sonucuyla tutarlıysa (gol sayısı = liste
+ * uzunluğu) karar verilir; aksi halde dakika verisi eksik sayılır ve uyarı verilmez.
+ */
+export function htMinuteMismatch(fields, minutes) {
+  const { htHome, htAway, ftHome, ftAway } = fields
+  if (htHome === null || ftHome === null || !minutes.home || !minutes.away) return false
+  if (minutes.home.length !== ftHome || minutes.away.length !== ftAway) return false
+  return firstHalfGoals(minutes.home) !== htHome || firstHalfGoals(minutes.away) !== htAway
 }
 
 /** API durumunu sonuç dosyasındaki duruma çevirir */

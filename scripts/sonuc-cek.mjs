@@ -72,8 +72,8 @@ async function main() {
       bitmeyenler.push({ ...base, durum: state, apiDurum: m.status })
       continue
     }
-    const { fields, eksik, uyari } = resultFields(m)
-    sonuclar.push({ ...base, status: 'completed', ...fields, eksik, uyari })
+    const { fields, eksik, dogrulanamadi, uyari, golDakikalari } = resultFields(m)
+    sonuclar.push({ ...base, status: 'completed', ...fields, eksik, dogrulanamadi, uyari, golDakikalari })
   }
 
   const file = join(OUT, `sonuclar-${date}.json`)
@@ -83,15 +83,18 @@ async function main() {
     kaynak: 'FootyStats API',
     tarih: date,
     uretildi: new Date().toISOString(),
-    not: 'Kart = sarı + kırmızı (kırmızı 1 sayılır; cards_num kullanılmaz). 2. yarı yazılmaz. Boş (null) alan: API veri vermedi. uyari: kart0-0 / korner0-0 API\'de eksik veri olabilir.',
+    not: 'Kart = sarı + kırmızı (kırmızı 1 sayılır; cards_num kullanılmaz). 2. yarı yazılmaz. Boş (null) alan: API veri vermedi. dogrulanamadi: API toplamı 0 olan kart/korner boş aktarılır. uyari iyGolDakika: İY skoru gol dakikalarıyla (45\' ve öncesi) uyuşmuyor; düzeltilmez.',
     sonuclar,
     bitmeyenler,
   }
   writeFileSync(file, JSON.stringify(out, null, 2) + '\n')
 
   const noHt = sonuclar.filter((s) => s.htHome === null).length
+  const unverified = (label) => sonuclar.filter((s) => s.dogrulanamadi.includes(label)).length
+  const htWarn = sonuclar.filter((s) => s.uyari.includes('iyGolDakika')).length
   const byState = bitmeyenler.reduce((acc, b) => ({ ...acc, [b.durum]: (acc[b.durum] ?? 0) + 1 }), {})
   console.log(`sonuc-cek ${date}: ${sonuclar.length} biten maç, ${bitmeyenler.length} bitmeyen ${JSON.stringify(byState)}, İY skoru olmayan ${noHt}`)
+  console.log(`  Doğrulanamayan (boş aktarılır): kart ${unverified('kart')}, korner ${unverified('korner')}; İY/gol dakikası uyuşmazlığı ${htWarn}`)
   console.log(`  Ligler: ${lg.active.length} açık ve seçili (API'de seçili ${lg.chosenCount})`)
   const meta = client.meta()
   console.log(`  İstek: ${client.count()} (kalan ${meta?.remaining ?? '?'} / ${meta?.limit ?? '?'})`)

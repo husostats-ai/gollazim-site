@@ -4,6 +4,7 @@ import {
   ApiResultFileError,
   draftFor,
   FIELD_LABELS,
+  firstHalfGoals,
   parseApiResultFile,
   planImport,
   type ApiResultRow,
@@ -22,9 +23,39 @@ const scoreLine = (r: ApiResultRow) =>
   `İY ${pair(r.htHome, r.htAway)} · MS ${pair(r.ftHome, r.ftAway)} · Korner ${pair(r.cornersHome, r.cornersAway)} · Kart ${pair(r.cardsHome, r.cardsAway)}`
 const valueText = (v: number | string | null) =>
   v === null ? 'boş' : typeof v === 'string' && v in STATUS_LABELS ? STATUS_LABELS[v as MatchStatus] : String(v)
-const WARNING_TEXT: Record<string, string> = {
-  'kart0-0': "Kart 0-0: API'de veri eksik olabilir",
-  'korner0-0': "Korner 0-0: API'de veri eksik olabilir",
+const UNVERIFIED_TEXT: Record<string, string> = {
+  kart: 'Kart verisi doğrulanamadı (API 0-0): kart aktarılmaz',
+  korner: 'Korner verisi doğrulanamadı (API 0-0): korner aktarılmaz',
+}
+
+/** Satırın etiketleri: doğrulanamayan alanlar, İY / gol dakikası uyuşmazlığı, elle korunan alanlar */
+function Flags({ api, keptManual, manualHtMismatch = false }: { api: ApiResultRow; keptManual: ImportItem['keptManual']; manualHtMismatch?: boolean }) {
+  const minutes = api.golDakikalari
+  const minuteText = minutes
+    ? ` (45' ve öncesi gol: ${firstHalfGoals(minutes.home)}-${firstHalfGoals(minutes.away)}; dakikalar ev ${minutes.home.join(', ') || '—'} / dep ${minutes.away.join(', ') || '—'})`
+    : ''
+  return (
+    <>
+      {api.dogrulanamadi.map((d) => (
+        <span key={d} className="block text-xs text-loss-text" data-testid="api-import-unverified" data-field={d}>
+          {UNVERIFIED_TEXT[d] ?? d}
+        </span>
+      ))}
+      {api.uyari.includes('iyGolDakika') && (
+        <span className="block text-xs text-loss-text" data-testid="api-import-ht-minutes" data-side="api">
+          İY skoru gol dakikalarıyla uyuşmuyor (API){minuteText}; düzeltilmez
+        </span>
+      )}
+      {manualHtMismatch && (
+        <span className="block text-xs text-loss-text" data-testid="api-import-ht-minutes" data-side="manual">
+          İY skoru gol dakikalarıyla uyuşmuyor (elle girilen){minuteText}; düzeltilmez
+        </span>
+      )}
+      {keptManual.length > 0 && (
+        <span className="block text-xs text-muted">API'de boş, elle girilen korunur: {keptManual.map((f) => FIELD_LABELS[f]).join(', ')}</span>
+      )}
+    </>
+  )
 }
 
 function Section({ title, count, testId, children, open = true }: { title: string; count: number; testId: string; children: ReactNode; open?: boolean }) {
@@ -132,16 +163,7 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
             {FIELD_LABELS[d.field]}: elle {valueText(d.manual)} → API {valueText(d.api)}
           </span>
         ))}
-        {item.keptManual.length > 0 && (
-          <span className="block text-xs text-muted">
-            API'de boş, elle girilen korunur: {item.keptManual.map((f) => FIELD_LABELS[f]).join(', ')}
-          </span>
-        )}
-        {item.api.uyari.map((u) => (
-          <span key={u} className="block text-xs text-loss-text">
-            {WARNING_TEXT[u] ?? u}
-          </span>
-        ))}
+        <Flags api={item.api} keptManual={item.keptManual} manualHtMismatch={item.manualHtMismatch} />
       </span>
     </label>
   )
@@ -198,16 +220,7 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
             {same.map((i) => (
               <p key={i.match.id}>
                 {i.match.home} – {i.match.away} <span className="text-muted">{scoreLine(i.api)}</span>
-                {i.keptManual.length > 0 && (
-                  <span className="block text-xs text-muted">
-                    API'de boş, elle girilen korunur: {i.keptManual.map((f) => FIELD_LABELS[f]).join(', ')}
-                  </span>
-                )}
-                {i.api.uyari.map((u) => (
-                  <span key={u} className="block text-xs text-loss-text">
-                    {WARNING_TEXT[u] ?? u}
-                  </span>
-                ))}
+                <Flags api={i.api} keptManual={i.keptManual} manualHtMismatch={i.manualHtMismatch} />
               </p>
             ))}
           </Section>
