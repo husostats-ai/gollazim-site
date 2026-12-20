@@ -1,5 +1,6 @@
 import { leagueRepo, matchesRepo, settingsRepo, teamListsRepo } from '../data'
 import { parseTeamDataFile, planTeamData, type TeamDataPlan } from './apiTeamData'
+import { laterManualAt, manualOverrides } from './manualOverride'
 
 export interface TeamDataSummary {
   fileName: string
@@ -30,9 +31,17 @@ export async function applyTeamDataFile(file: File, now = new Date()): Promise<T
   if (dayMatches.length === 0) throw new Error(`Takım verisi ${data.tarih} için; bu günün maçları admin'de yok. Önce günün CSV dosyasını yükleyin.`)
   const appliedAt = now.toISOString()
   const plan: TeamDataPlan = planTeamData(data, dayMatches, appliedAt)
+  // API verisinden sonra elle tablo yapıştırılmışsa (maçtan önce) o maçın kaynağı "elle" kalır.
+  const manualSnapshots = await leagueRepo.listSnapshots()
+  const byId = new Map(dayMatches.map((m) => [m.id, m]))
   await leagueRepo.saveApiTables(plan.tables, plan.snapshots)
   for (const list of plan.lists) await teamListsRepo.save(list)
-  await Promise.all([...plan.sources].map(([id, tableSource]) => matchesRepo.update(id, { tableSource })))
+  await Promise.all(
+    [...plan.sources].map(([id, tableSource]) => {
+      const manualAt = laterManualAt(byId.get(id)!, tableSource.at, manualSnapshots)
+      return matchesRepo.update(id, { tableSource: manualAt ? { ...tableSource, source: 'elle', manualAt } : tableSource })
+    }),
+  )
   if (plan.matched.length > 0 && !(await settingsRepo.getTableApiSince())) await settingsRepo.setTableApiSince(appliedAt)
   return {
     fileName: file.name,
@@ -45,4 +54,21 @@ export async function applyTeamDataFile(file: File, now = new Date()): Promise<T
     noSample: plan.matched.filter(({ match }) => plan.sources.get(match.id)?.sample == null).map(({ match }) => label(match.home, match.away, match.league)),
     renamed: plan.matched.filter((m) => m.how === 'normalize').map(({ file: f, match }) => `${label(match.home, match.away)} ← API: ${label(f.ev.ad, f.dep.ad)}`),
   }
+}
+
+/**
+ * Elle tablo kaydedildikten sonra: API verisi olan, o ligin henüz başlamamış maçlarının kaynağını "elle" yapar.
+ * Değişen maç sayısını döndürür.
+ */
+export async function markManualTable(league: string, pastedAt: string): Promise<number> {
+  const day = pastedAt.slice(0, 10)
+  const dates = (await matchesRepo.listDates()).filter((d) => d >= day)
+  let changed = 0
+  for (const date of dates) {
+    for (const { id, tableSource } of manualOverrides(await matchesRepo.listByDate(date), league, pastedAt)) {
+      await matchesRepo.update(id, { tableSource })
+      changed++
+    }
+  }
+  return changed
 }

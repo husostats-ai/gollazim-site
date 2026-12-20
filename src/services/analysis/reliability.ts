@@ -119,8 +119,6 @@ export const withSampleFloor = (estimate: number | null, floor: number | null): 
  * Yalnızca örneklemden gelen seviyeler (Az/Orta/Çok) değişir; sayı değişmezse ya da taban null ise aynı nesne döner.
  */
 export const withReliabilityFloor = (reliability: Reliability, floor: number | null): Reliability => {
-  // API tablosundan kesin sayı: tahmine göre konan taban uygulanmaz.
-  if (reliability.exact) return reliability
   if (reliability.level !== 'low' && reliability.level !== 'medium' && reliability.level !== 'high') return reliability
   const sampleSize = withSampleFloor(reliability.sampleSize, floor)
   return sampleSize === reliability.sampleSize ? reliability : { level: levelForSample(sampleSize), sampleSize }
@@ -132,12 +130,23 @@ export const exactSampleSize = (match: Match): number | null => {
   return Number.isInteger(sample) && sample! >= 0 ? sample : null
 }
 
-/** Dondurmaya yazılan örneklem: kesin sayı varsa o, yoksa tahmin (tablo tabanıyla) */
-export const sampleForFreeze = (match: Match, floor: number | null): number | null => exactSampleSize(match) ?? withSampleFloor(estimateSampleSize(match), floor)
+/**
+ * Kesin sayıyı güvenilirliğe uygular: tablo tabanının (withReliabilityFloor) yerine geçer ve onunla aynı
+ * kapsamdadır: yalnızca örneklemden gelen seviyeler (Az/Orta/Çok), sayı ve seviye kesin sayıdan.
+ * Yalnızca seviye etiketi ve gösterim değişir; yıldız, sıralama ve temkinli yüzde tahminden kalır.
+ */
+export const withExactSample = (reliability: Reliability, exact: number): Reliability => {
+  if (reliability.level !== 'low' && reliability.level !== 'medium' && reliability.level !== 'high') return reliability
+  return { level: levelForSample(exact), sampleSize: exact, exact: true }
+}
+
+/** Dondurmaya yazılan örneklem: tahmin çıkarılamadıysa null (eskisi gibi); varsa kesin sayı, yoksa tahmin + tablo tabanı */
+export const sampleForFreeze = (match: Match, floor: number | null): number | null => {
+  const estimate = estimateSampleSize(match)
+  return estimate === null ? null : (exactSampleSize(match) ?? withSampleFloor(estimate, floor))
+}
 
 export const assessReliability = (match: Match): Reliability => {
-  const exact = exactSampleSize(match)
-  if (exact !== null) return { level: levelForSample(exact), sampleSize: exact, exact: true }
   const sampleSize = estimateSampleSize(match)
   return { level: levelForSample(sampleSize), sampleSize }
 }

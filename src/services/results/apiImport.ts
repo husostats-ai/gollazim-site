@@ -285,13 +285,16 @@ export function relevantMatchIds(dayMatches: Match[], listed: readonly Match[], 
 export const isSavable = (item: ImportItem): boolean => item.kind === 'new' || item.kind === 'conflict'
 
 /**
- * Kaydedilecek form taslağı. API'nin boş bıraktığı alan elle girilmiş değeri korur (elle değer silinmez).
+ * Kaydedilecek form taslağı. API'nin boş bıraktığı alan elle girilmiş değeri korur (elle değer silinmez);
+ * "API şüpheli (0 kart)" tarafında da elle girilen kart korunur.
  * Taslak saveResult'a verilir: doğrulama, dondurma ve diğer bütün yan işler elle girişle aynıdır.
  */
 export function draftFor(item: ImportItem): { draft: ScoreDraft; status: MatchStatus } {
+  // "API şüpheli (0 kart)": o tarafın kartı API'nin 0'ı ile değil, elle girilen değerle kalır.
+  const keepManual = new Set<ScoreField>(item.suspectZeroCards.map((side) => (side === 'home' ? 'cardsHome' : 'cardsAway')))
   const draft = Object.fromEntries(
     SCORE_FIELDS.map((f) => {
-      const v = item.api[f] ?? item.existing?.[f] ?? null
+      const v = keepManual.has(f) ? (item.existing?.[f] ?? null) : (item.api[f] ?? item.existing?.[f] ?? null)
       return [f, v === null ? '' : String(v)]
     }),
   ) as ScoreDraft

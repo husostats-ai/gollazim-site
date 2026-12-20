@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { makeMatch } from '../analysis/testUtils'
-import { assessReliability, sampleForFreeze, sampleText, withReliabilityFloor } from '../analysis/reliability'
+import { withSampleFloors, type DayAnalysis } from '../analysis/engine'
+import { assessReliability, exactSampleSize, sampleForFreeze, sampleText, withReliabilityFloor } from '../analysis/reliability'
+import type { Reliability } from '../analysis/types'
+import type { Match } from '../../types'
+import { laterManualAt, manualOverrides } from './manualOverride'
 import { buildMatchId } from '../csv/importer'
 import { nextSnapshot } from '../league/history'
 import { normalizeLeagueTables } from '../league/matching'
@@ -104,26 +108,68 @@ describe('planTeamData', () => {
   })
 })
 
-describe('kesin örneklem: güvenilirlik ve dondurma', () => {
-  const withApi = (sample: number | null) => makeMatch({}, { tableSource: { source: 'api', at: 'x', appliedAt: 'x', homeHome: null, awayAway: null, sample } })
+describe('kesin örneklem: yalnızca seviye etiketi (tablo tabanı gibi), yıldız tahminden', () => {
+  const src = (sample: number | null, source: 'api' | 'elle' = 'api') => ({ tableSource: { source, at: 'x', appliedAt: 'x', homeHome: null, awayAway: null, sample } })
+  const one = (match: Match, level: Reliability['level'], sampleSize: number | null, stars = 4) =>
+    ({ over25: { predictions: [{ match, percent: 80, stars, reliability: { level, sampleSize } }] } }) as unknown as DayAnalysis
+  const after = (a: DayAnalysis) => a.over25.predictions[0]
 
-  it('seviye kesin sayıdan (aynı 8 / 16 eşikleri), tablo tabanı uygulanmaz', () => {
-    expect(assessReliability(withApi(16))).toEqual({ level: 'high', sampleSize: 16, exact: true })
-    expect(assessReliability(withApi(15))).toEqual({ level: 'medium', sampleSize: 15, exact: true })
-    expect(assessReliability(withApi(7)).level).toBe('low')
-    const rel = assessReliability(withApi(15))
-    expect(withReliabilityFloor(rel, 20)).toBe(rel)
-    expect(sampleForFreeze(withApi(15), 20)).toBe(15)
+  it('assessReliability eskisi gibi: tahminden (kesin sayı ona girmez)', () => {
+    const m = makeMatch({}, src(16))
+    expect(assessReliability(m)).toEqual(assessReliability(makeMatch({})))
+    expect(assessReliability(m).exact).toBeUndefined()
   })
 
-  it('kesin sayı yoksa eski tahmin aynen', () => {
-    expect(assessReliability(withApi(null)).exact).toBeUndefined()
-    expect(assessReliability(makeMatch({})).exact).toBeUndefined()
+  it('kesin sayı tabanın yerine geçer: sayı ve seviye kesin sayıdan, yıldız aynı', () => {
+    const p = after(withSampleFloors(one(makeMatch({}, src(16)), 'medium', 10, 4), () => 12))
+    expect(p.reliability).toEqual({ level: 'high', sampleSize: 16, exact: true })
+    expect(p.stars).toBe(4)
+    const down = after(withSampleFloors(one(makeMatch({}, src(7)), 'high', 17, 5), () => 20))
+    expect(down.reliability).toEqual({ level: 'low', sampleSize: 7, exact: true })
+    expect(down.stars).toBe(5)
+  })
+
+  it('tahmin yoksa (unknown) dokunulmaz; kaynak "elle" ise eski taban', () => {
+    const unknown = one(makeMatch({}, src(16)), 'unknown', null, 3)
+    expect(withSampleFloors(unknown, () => 20)).toEqual(unknown)
+    expect(after(withSampleFloors(one(makeMatch({}, src(16, 'elle')), 'medium', 10), () => 12)).reliability).toEqual({ level: 'medium', sampleSize: 12 })
+    const rel = { level: 'medium', sampleSize: 10 } as Reliability
+    expect(withReliabilityFloor(rel, 20)).toEqual({ level: 'high', sampleSize: 20 })
+  })
+
+  it('dondurma kaydı: tahmin yoksa null, varsa kesin sayı', () => {
+    expect(sampleForFreeze(makeMatch({}, src(15)), 20)).toBeNull()
   })
 
   it('yazım', () => {
     expect(sampleText(12, true)).toBe('12 saha maçı (API)')
     expect(sampleText(12)).toBe('en az 12 saha maçı (tahmini)')
+  })
+})
+
+describe('elle tablo API verisinden sonra: kaynak "elle"', () => {
+  const api = { source: 'api' as const, at: '2026-12-20T08:00:00.000Z', appliedAt: 'x', homeHome: 8, awayAway: 8, sample: 16 }
+  const future = makeMatch({}, { date: DAY, time: '17:00', league: L, tableSource: api })
+  const started = makeMatch({}, { date: DAY, time: '10:00', league: L, tableSource: api })
+  const other = makeMatch({}, { date: DAY, time: '17:00', league: 'Başka · Lig', tableSource: api })
+
+  it('henüz başlamamış, API verisi elle tablodan eski maçlar', () => {
+    const out = manualOverrides([future, started, other], L, '2026-12-20T09:00:00.000Z')
+    expect(out).toEqual([{ id: future.id, tableSource: { ...api, source: 'elle', manualAt: '2026-12-20T09:00:00.000Z' } }])
+    // API verisi elle tablodan yeniyse değişmez
+    expect(manualOverrides([future], L, '2026-12-20T07:00:00.000Z')).toEqual([])
+  })
+
+  it('kaynak "elle" iken kesin sayı kullanılmaz; dondurmada "elle"', () => {
+    expect(exactSampleSize({ ...future, tableSource: { ...api, source: 'elle' } })).toBeNull()
+    expect(exactSampleSize(future)).toBe(16)
+  })
+
+  it('API yeniden yüklenirken sonradan yapıştırılmış elle görüntü varsa "elle" kalır', () => {
+    const manual = { id: 'x', league: L, pastedAt: '2026-12-20T09:00:00.000Z', rows: [] }
+    expect(laterManualAt(future, api.at, [manual])).toBe(manual.pastedAt)
+    expect(laterManualAt(future, api.at, [{ ...manual, source: 'api' as const }])).toBeNull()
+    expect(laterManualAt(future, api.at, [{ ...manual, pastedAt: '2026-12-20T07:00:00.000Z' }])).toBeNull()
   })
 })
 

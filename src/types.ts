@@ -51,9 +51,14 @@ export interface Match {
   tableSource?: MatchTableSource
 }
 
-/** API takım verisinden maça yazılan kaynak bilgisi */
+/**
+ * API takım verisinden maça yazılan kaynak bilgisi. API verisinden sonra (maç başlamadan) aynı lige elle
+ * tablo yapıştırılırsa kaynak 'elle' olur (manualAt: yapıştırma anı); kesin sayı o zaman kullanılmaz.
+ */
 export interface MatchTableSource {
-  source: 'api'
+  source: 'api' | 'elle'
+  /** Kaynağı 'elle' yapan elle tablonun yapıştırılma anı (ISO) */
+  manualAt?: string
   /** Verinin anı (ISO): maç başlamamışsa üretim anı, başlamışsa başlama − 1 sn */
   at: string
   /** Dosyanın yüklendiği an (ISO) */

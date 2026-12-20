@@ -223,4 +223,11 @@ describe('API şüpheli (0 kart)', () => {
     const plan = planAll(parseApiResultFile(fileText([row('Kart', 'Sıfır', { cardsHome: 0 })])), [m], { [m.id]: manual(m.id, { cardsHome: 3, cardsAway: 3 }) })
     expect(plan.items[0]).toMatchObject({ kind: 'conflict', suspectZeroCards: ['home'] })
   })
+
+  it('seçilse bile API\'nin 0\'ı yazılmaz: o tarafın elle kartı korunur, diğer alanlar API\'den', () => {
+    const m = matchOf('Kart', 'Korunur')
+    const plan = planAll(parseApiResultFile(fileText([row('Kart', 'Korunur', { cardsHome: 0, cardsAway: 4, ftHome: 2 })])), [m], { [m.id]: manual(m.id, { cardsHome: 3, cardsAway: 3, ftHome: 3 }) })
+    const { draft } = draftFor(plan.items[0])
+    expect(draft).toMatchObject({ cardsHome: '3', cardsAway: '4', ftHome: '2' })
+  })
 })

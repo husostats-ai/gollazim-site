@@ -178,12 +178,13 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
         )}
         {item.suspectZeroCards.length > 0 && (
           <span className="block text-xs font-bold text-warn" data-testid="api-import-suspect-cards">
-            API şüpheli (0 kart): {item.suspectZeroCards.map((s) => (s === 'home' ? `ev elle ${item.existing?.cardsHome}` : `deplasman elle ${item.existing?.cardsAway}`)).join(', ')} → API 0; seçili gelmez
+            API şüpheli (0 kart): {item.suspectZeroCards.map((s) => (s === 'home' ? `ev elle ${item.existing?.cardsHome}` : `deplasman elle ${item.existing?.cardsAway}`)).join(', ')} → API 0; seçili gelmez, seçilirse elle kart korunur
           </span>
         )}
         {item.diffs.map((d) => (
           <span key={d.field} className="block text-xs text-loss-text" data-testid="api-import-diff">
             {FIELD_LABELS[d.field]}: elle {valueText(d.manual)} → API {valueText(d.api)}
+            {((d.field === 'cardsHome' && item.suspectZeroCards.includes('home')) || (d.field === 'cardsAway' && item.suspectZeroCards.includes('away'))) && ' · yazılmaz, elle korunur'}
           </span>
         ))}
         <Flags api={item.api} keptManual={item.keptManual} manualHtMismatch={item.manualHtMismatch} />

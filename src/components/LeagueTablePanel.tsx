@@ -7,6 +7,7 @@ import { LEAGUE_MISMATCH_CONFIRM, leagueFit } from '../services/league/leagueFit
 import { aliasId, canonicalRow, matchTeams, NOT_IN_TABLE, type TeamMatch } from '../services/league/matching'
 import { parseLeagueTable, type TableParseResult } from '../services/league/parser'
 import { API_TABLE_TEXT, tableAgeText } from '../services/league/standing'
+import { markManualTable } from '../services/teamData/applyTeamData'
 import { useApp } from '../state/AppContext'
 import type { LeagueTableRow, TeamAlias } from '../types'
 import LeagueMismatchWarning from './LeagueMismatchWarning'
@@ -94,10 +95,17 @@ export default function LeagueTablePanel() {
   const onSave = async () => {
     // Kaydetme engellenmez; seçili ligle uyuşmayan tablo için onay istenir.
     if (fit?.mismatch && !window.confirm(LEAGUE_MISMATCH_CONFIRM)) return
-    if (preview) await leagueRepo.saveTable({ id: selected, league: selected, pastedAt: new Date().toISOString(), rows })
+    const pastedAt = new Date().toISOString()
+    if (preview) await leagueRepo.saveTable({ id: selected, league: selected, pastedAt, rows })
+    // API verisi olan, henüz başlamamış maçların tablo kaynağı artık "elle".
+    const toManual = preview ? await markManualTable(selected, pastedAt) : 0
     await saveAliases()
     await refresh()
-    setMessage(preview ? `${rows.length} takımlık tablo kaydedildi.` : 'Eşleştirmeler kaydedildi.')
+    setMessage(
+      preview
+        ? `${rows.length} takımlık tablo kaydedildi.${toManual > 0 ? ` ${toManual} maçın tablo kaynağı API'den "elle"ye geçti.` : ''}`
+        : 'Eşleştirmeler kaydedildi.',
+    )
     setPreview(null)
     setDraft({})
     setText('')
