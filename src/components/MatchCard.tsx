@@ -201,9 +201,6 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
       <ScoreOdds match={match} />
 
       <div className="border-t border-line pt-2.5 text-xs text-muted">
-        <p className="mb-1 opacity-80" data-testid="info-disclaimer">
-          {TEAM_NOTES_DISCLAIMER}
-        </p>
         {summary.length > 0 && (
           <p className="flex flex-wrap gap-x-3 gap-y-1">
             {summary.map((item) => (
@@ -215,6 +212,10 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
         )}
         <p className="mt-1 opacity-80" data-testid="basis">
           Kaynak: {basis}
+        </p>
+        {/* Kartın sonunda tek satır: tablo, H2H, eksikler ve takım golü bilgisi için */}
+        <p className="mt-1 opacity-80" data-testid="info-disclaimer">
+          {TEAM_NOTES_DISCLAIMER}
         </p>
       </div>
     </article>

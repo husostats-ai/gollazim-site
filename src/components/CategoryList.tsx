@@ -109,7 +109,9 @@ export default function CategoryList({ analysis }: { analysis: CategoryAnalysis 
       {predictions.length === 0 ? (
         <EmptyAnalysis analysis={analysis} total={matches.length} />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        // Admin kartı: tek sütun, geniş ekranda en çok 720 px (dar ekranda tam genişlik, eskisi gibi).
+        // Genişlik satır içi stille: yeni Tailwind sınıfı üye CSS'ine sızmasın.
+        <div className="grid grid-cols-1 gap-3" style={{ maxWidth: 720 }} data-testid="card-list">
           {predictions.map((p, i) => (
             <MatchCard
               key={p.match.id}
