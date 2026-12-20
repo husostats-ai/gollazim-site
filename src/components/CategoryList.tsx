@@ -1,6 +1,7 @@
 import { getCategory, MAX_MATCHES_PER_CATEGORY, showsHt05Note, supportsCautious } from '../config/categories'
 import type { CategoryAnalysis } from '../services/analysis/types'
 import type { SharedPick } from '../types'
+import { useCardColumns } from '../state/cardColumns'
 import { useState } from 'react'
 import { DEFAULT_STORY_TEXTS, type StoryTexts } from '../config/storyTexts'
 import { settingsRepo } from '../services/data'
@@ -24,6 +25,7 @@ const withRecord = (record: SharedPick | undefined, onRemove: () => void) => (re
 export default function CategoryList({ analysis }: { analysis: CategoryAnalysis }) {
   const { matches, sortMode, storySelections, setStorySelection, aiVerdicts, sharedPicks, removeShared, selectedDate, listedCategories } = useApp()
   const category = getCategory(analysis.categoryId)
+  const columns = useCardColumns()
   const { predictions, qualifiedCount, threshold } = analysis
   const selectedIds = storySelections[category.id] ?? []
   const approvedIds = majorityApprovedIds(predictions, aiVerdicts, category.id)
@@ -109,9 +111,9 @@ export default function CategoryList({ analysis }: { analysis: CategoryAnalysis 
       {predictions.length === 0 ? (
         <EmptyAnalysis analysis={analysis} total={matches.length} />
       ) : (
-        // Admin kartı: tek sütun, geniş ekranda en çok 720 px (dar ekranda tam genişlik, eskisi gibi).
-        // Genişlik satır içi stille: yeni Tailwind sınıfı üye CSS'ine sızmasın.
-        <div className="grid grid-cols-1 gap-3" style={{ maxWidth: 720 }} data-testid="card-list">
+        // Admin kartları: < 1000 px tek, 1000 px ve üstü iki, 1700 px ve üstü üç sütun; kart sütununu doldurur.
+        // Sütun sayısı satır içi stille: yeni Tailwind sınıfı üye CSS'ine sızmasın.
+        <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }} data-testid="card-list" data-columns={columns}>
           {predictions.map((p, i) => (
             <MatchCard
               key={p.match.id}

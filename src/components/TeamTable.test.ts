@@ -48,6 +48,14 @@ describe('Admin takım tablosu', () => {
     expect(h).toContain('⚠')
     expect(h).not.toContain('team-notes')
   })
+  it('kısa etiketler; tam metin title ve ekran okuyucu metninde', () => {
+    const h = html([])
+    for (const [short, full] of [['Gol (A–Y)', 'Sezon golü (attığı–yediği)'], ['Gol yemedi', 'Gol yemediği maç'], ['2.5 ÜST/ALT', '2.5 ÜST / ALT biten maç'], ['Kale kapattı', 'Kalesini kapattığı maç']]) {
+      expect(h).toContain(`title="${full}"`)
+      expect(h).toContain(`<span aria-hidden="true">${short}</span><span class="sr-only">${full}</span>`)
+    }
+  })
+
   it('hiç veri yoksa tablo yok', () => {
     const empty = makeMatch({}, {})
     expect(renderToStaticMarkup(createElement(TeamTable, { match: empty, standings: { home: null, away: null }, forms: { home: null, away: null }, teamNotes: { listing: { lists: [], listed: [] }, notes: [] }, footer: null }))).toBe('')

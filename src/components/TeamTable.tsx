@@ -17,6 +17,8 @@ type Cell = { content: ReactNode; signal?: NoteSignal; stale?: boolean; spoken?:
 interface Row {
   key: string
   label: string
+  /** Kısa etiketin tam metni (title) */
+  title?: string
   cells: Record<Side, Cell>
 }
 
@@ -49,7 +51,11 @@ function listRows(teamNotes: MatchTeamNotes): Row[] {
     return { ...base, content: `${r.hits}/${r.played} (%${r.percent})` }
   }
   const row = (key: string, label: string, type: 'over25' | 'cleanSheet' | 'shots'): Row => ({ key, label, cells: { home: cell('home', type), away: cell('away', type) } })
-  return [row('over25', '2.5 ÜST / ALT biten maç', 'over25'), row('cleanSheet', 'Kalesini kapattığı maç', 'cleanSheet'), row('shots', 'Maç başı şut', 'shots')]
+  return [
+    { ...row('over25', '2.5 ÜST/ALT', 'over25'), title: '2.5 ÜST / ALT biten maç' },
+    { ...row('cleanSheet', 'Kale kapattı', 'cleanSheet'), title: 'Kalesini kapattığı maç' },
+    row('shots', 'Maç başı şut', 'shots'),
+  ]
 }
 
 export function teamTableRows({ match, standings, forms, teamNotes }: Omit<Props, 'footer'>): Row[] {
@@ -99,8 +105,8 @@ export function teamTableRows({ match, standings, forms, teamNotes }: Omit<Props
         }
       }),
     },
-    { key: 'goals', label: 'Sezon golü (attığı–yediği)', cells: both((side) => (forms[side] ? { content: `${forms[side]!.goalsFor}–${forms[side]!.goalsAgainst}` } : null)) },
-    { key: 'cs', label: 'Gol yemediği maç', cells: both((side) => (forms[side] && forms[side]!.cs !== null ? { content: `%${forms[side]!.cs}` } : null)) },
+    { key: 'goals', label: 'Gol (A–Y)', title: 'Sezon golü (attığı–yediği)', cells: both((side) => (forms[side] ? { content: `${forms[side]!.goalsFor}–${forms[side]!.goalsAgainst}` } : null)) },
+    { key: 'cs', label: 'Gol yemedi', title: 'Gol yemediği maç', cells: both((side) => (forms[side] && forms[side]!.cs !== null ? { content: `%${forms[side]!.cs}` } : null)) },
     ...listRows(teamNotes),
     { key: 'first30For', label: 'İlk 30 dk attığı', cells: both((side) => cellOf(first30Text(match.teamExtras?.[side]?.first30?.scored))) },
     { key: 'first30Against', label: 'İlk 30 dk yediği', cells: both((side) => cellOf(first30Text(match.teamExtras?.[side]?.first30?.conceded))) },
@@ -128,9 +134,10 @@ export default function TeamTable(props: Props) {
     <section className="text-xs text-muted" data-testid="team-table" aria-label="Takım karşılaştırması">
       <table style={{ width: '100%', tableLayout: 'fixed', borderSpacing: 0 }}>
         <colgroup>
-          <col style={{ width: '34%' }} />
-          <col style={{ width: '33%' }} />
-          <col style={{ width: '33%' }} />
+          {/* Etiket sütunu kısa etiketlere göre sabit; takım sütunları kalan alanı eşit paylaşır */}
+          <col style={{ width: 96 }} />
+          <col />
+          <col />
         </colgroup>
         <thead>
           <tr className="text-white">
@@ -148,8 +155,15 @@ export default function TeamTable(props: Props) {
         <tbody>
           {rows.map((row) => (
             <tr key={row.key} data-testid="team-table-row" data-row={row.key}>
-              <th scope="row" style={tdStyle} className="border-t border-line text-left font-normal break-words">
-                {row.label}
+              <th scope="row" style={tdStyle} className="border-t border-line text-left font-normal break-words" title={row.title}>
+                {row.title ? (
+                  <>
+                    <span aria-hidden="true">{row.label}</span>
+                    <span className="sr-only">{row.title}</span>
+                  </>
+                ) : (
+                  row.label
+                )}
               </th>
               {(['home', 'away'] as const).map((side) => {
                 const c = row.cells[side]
