@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import ApiResultImport from '../components/ApiResultImport'
 import DatePicker from '../components/DatePicker'
 import EmptyState from '../components/EmptyState'
 import NoData from '../components/NoData'
@@ -10,6 +11,8 @@ import { useApp } from '../state/AppContext'
 export default function ScoreEntryPage() {
   const { matches, dates, loading, analysis, picks, results } = useApp()
   const [onlyRecommended, setOnlyRecommended] = useState(true)
+  // API içe aktarmasından sonra formlar kayıtlı değerle yeniden açılsın (form taslağı ilk açılışta okunur)
+  const [formsVersion, setFormsVersion] = useState(0)
 
   // Önerilen, önerisi dondurulmuş veya skoru girilmiş maçlar
   const relevantIds = useMemo(() => {
@@ -34,6 +37,7 @@ export default function ScoreEntryPage() {
         <NoData />
       ) : (
         <>
+          <ApiResultImport onImported={() => setFormsVersion((v) => v + 1)} />
           <div className="mb-4 space-y-3">
             <DatePicker />
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -56,7 +60,7 @@ export default function ScoreEntryPage() {
               {matches.length === 0 ? 'Bu tarih için maç verisi yok.' : 'Bu tarihte önerilen maç yok.'}
             </EmptyState>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div key={formsVersion} className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
               {visible.map((m) => (
                 <ScoreForm key={m.id} match={m} />
               ))}

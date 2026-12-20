@@ -16,8 +16,9 @@ export class ScoreValidationError extends Error {
 /**
  * Skoru doğrular, kaydeder ve maçın önerilerini dondurur / yeniden değerlendirir.
  * Tutarsız skor ScoreValidationError fırlatır ve hiçbir şey kaydedilmez.
+ * source 'api': kayıt "API sonuçlarını içe aktar"dan geldi (kayda işaretlenir); verilmezse elle giriş.
  */
-export async function saveResult(matchId: string, draft: ScoreDraft, status: MatchStatus): Promise<Pick[]> {
+export async function saveResult(matchId: string, draft: ScoreDraft, status: MatchStatus, source?: 'api'): Promise<Pick[]> {
   const parsed = parseScores(draft, status)
   if (!parsed.ok) throw new ScoreValidationError(parsed.errors)
 
@@ -25,7 +26,7 @@ export async function saveResult(matchId: string, draft: ScoreDraft, status: Mat
   if (!match) throw new Error('Maç bulunamadı.')
 
   const now = new Date().toISOString()
-  const result: MatchResult = { matchId, status, ...parsed.scores, updatedAt: now }
+  const result: MatchResult = { matchId, status, ...parsed.scores, updatedAt: now, ...(source ? { source } : {}) }
   const [dayMatches, thresholds, existing, marketConflictLimit, uploads, teamLists, teamListAliases, leagueSnapshots, leagueAliases] = await Promise.all([
     matchesRepo.listByDate(match.date),
     settingsRepo.getThresholds(),

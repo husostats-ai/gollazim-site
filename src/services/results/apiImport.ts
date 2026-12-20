@@ -1,0 +1,218 @@
+import { buildMatchId } from '../csv/importer'
+import { normalizeHeader } from '../csv/values'
+import type { Match, MatchResult, MatchStatus } from '../../types'
+import type { ScoreDraft, ScoreField } from './validation'
+
+/**
+ * "API sonuçlarını içe aktar": yerel `npm run sonuc-cek` aracının yazdığı JSON'u okur ve admin'deki maçlarla
+ * eşleştirir. Dosyada anahtar yoktur, burada da ağ isteği yoktur. Kayıt elle girişle aynı fonksiyondan
+ * (saveResult) yapılır; bu modül yalnızca önizlemeyi ve formdaki taslağı üretir.
+ */
+
+export const API_RESULT_FILE_TYPE = 'gollazim-api-sonuc'
+export const API_RESULT_FILE_VERSION = 1
+
+const SCORE_FIELDS: ScoreField[] = ['htHome', 'htAway', 'ftHome', 'ftAway', 'cornersHome', 'cornersAway', 'cardsHome', 'cardsAway']
+
+export const FIELD_LABELS: Record<ScoreField | 'status', string> = {
+  htHome: 'İY ev',
+  htAway: 'İY dep',
+  ftHome: 'MS ev',
+  ftAway: 'MS dep',
+  cornersHome: 'Korner ev',
+  cornersAway: 'Korner dep',
+  cardsHome: 'Kart ev',
+  cardsAway: 'Kart dep',
+  status: 'Durum',
+}
+
+export interface ApiResultRow {
+  apiId: number
+  date: string
+  time: string
+  league: string
+  home: string
+  away: string
+  status: 'completed'
+  htHome: number | null
+  htAway: number | null
+  ftHome: number | null
+  ftAway: number | null
+  cornersHome: number | null
+  cornersAway: number | null
+  cardsHome: number | null
+  cardsAway: number | null
+  eksik: string[]
+  uyari: string[]
+}
+
+export interface ApiUnfinishedRow {
+  apiId: number
+  date: string
+  time: string
+  league: string
+  home: string
+  away: string
+  /** ertelendi / iptal / devam / baslamadi */
+  durum: string
+  apiDurum: string
+}
+
+export interface ApiResultFile {
+  tarih: string
+  uretildi: string
+  sonuclar: ApiResultRow[]
+  bitmeyenler: ApiUnfinishedRow[]
+}
+
+export class ApiResultFileError extends Error {}
+
+const isCount = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0)
+const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const textList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+/** Dosyayı doğrular. Biçim tanınmazsa ApiResultFileError; tek tek bozuk satırlar atlanmaz, dosya reddedilir. */
+export function parseApiResultFile(text: string): ApiResultFile {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new ApiResultFileError('Dosya JSON değil.')
+  }
+  const r = raw as Record<string, unknown>
+  if (!r || typeof r !== 'object' || r.tur !== API_RESULT_FILE_TYPE) {
+    throw new ApiResultFileError('Bu dosya bir API sonuç dosyası değil (npm run sonuc-cek çıktısı bekleniyor).')
+  }
+  if (r.surum !== API_RESULT_FILE_VERSION) throw new ApiResultFileError(`Desteklenmeyen dosya sürümü: ${String(r.surum)}.`)
+  if (!isDay(r.tarih)) throw new ApiResultFileError('Dosyada geçerli bir tarih yok.')
+  if (!Array.isArray(r.sonuclar) || !Array.isArray(r.bitmeyenler)) throw new ApiResultFileError('Dosyada sonuç listesi yok.')
+
+  const base = (x: Record<string, unknown>, i: number, list: string) => {
+    if (!isDay(x.date) || !isText(x.home) || !isText(x.away)) throw new ApiResultFileError(`${list} ${i + 1}. satır: tarih ya da takım adı eksik.`)
+    return {
+      apiId: typeof x.apiId === 'number' ? x.apiId : 0,
+      date: x.date,
+      time: typeof x.time === 'string' ? x.time : '',
+      league: typeof x.league === 'string' ? x.league : '',
+      home: x.home,
+      away: x.away,
+    }
+  }
+  const sonuclar = (r.sonuclar as Record<string, unknown>[]).map((x, i): ApiResultRow => {
+    const row = base(x, i, 'Sonuç')
+    for (const f of SCORE_FIELDS) {
+      if (!isCount(x[f])) throw new ApiResultFileError(`Sonuç ${i + 1}. satır: ${f} boş ya da sıfır veya pozitif tam sayı olmalı.`)
+    }
+    const scores = Object.fromEntries(SCORE_FIELDS.map((f) => [f, x[f] as number | null])) as Record<ScoreField, number | null>
+    return { ...row, status: 'completed', ...scores, eksik: textList(x.eksik), uyari: textList(x.uyari) }
+  })
+  const bitmeyenler = (r.bitmeyenler as Record<string, unknown>[]).map((x, i): ApiUnfinishedRow => ({
+    ...base(x, i, 'Bitmeyen'),
+    durum: typeof x.durum === 'string' ? x.durum : '',
+    apiDurum: typeof x.apiDurum === 'string' ? x.apiDurum : '',
+  }))
+  return { tarih: r.tarih, uretildi: typeof r.uretildi === 'string' ? r.uretildi : '', sonuclar, bitmeyenler }
+}
+
+/** API satırının elle girilmiş sonuçtan farkı: yalnızca API'nin değer verdiği alanlar karşılaştırılır */
+export interface FieldDiff {
+  field: ScoreField | 'status'
+  manual: number | string | null
+  api: number | string | null
+}
+
+export interface ImportItem {
+  match: Match
+  api: ApiResultRow
+  existing: MatchResult | undefined
+  /**
+   * new: elle sonuç yok, kaydedilebilir (varsayılan seçili)
+   * same: elle sonuç API ile aynı, yazılmaz
+   * conflict: elle sonuç farklı; yalnızca kullanıcı seçerse yazılır (varsayılan seçili değil)
+   */
+  kind: 'new' | 'same' | 'conflict'
+  diffs: FieldDiff[]
+  /** API'de boş olup elle girilmiş değeri olan alanlar: API yazılsa da elle değer korunur */
+  keptManual: ScoreField[]
+}
+
+export interface ImportPlan {
+  date: string
+  items: ImportItem[]
+  /** İY skoru olmayan biten maçlar: "Tamamlandı" kaydı İY ister, yazılamaz */
+  noHalfTime: { api: ApiResultRow; match: Match | undefined }[]
+  /** Admin'de eşi olmayan API sonuçları; aynı günde bir takımı tutan admin maçı varsa ad farkı olarak gösterilir */
+  unmatched: { api: ApiResultRow; candidate: Match | undefined }[]
+  /** Ertelenen, iptal, devam eden: yazılmaz, yalnızca gösterilir */
+  unfinished: { api: ApiUnfinishedRow; match: Match | undefined }[]
+  /** O günün admin maçlarından dosyada sonucu olmayanlar */
+  adminWithoutApi: Match[]
+}
+
+const idOf = (row: { date: string; home: string; away: string }) => buildMatchId(row.date, row.home, row.away)
+
+/** Aynı günde ev ya da deplasman adı tutan tek admin maçı (takım adı farkı adayı) */
+function candidateFor(row: { home: string; away: string }, dayMatches: Match[]): Match | undefined {
+  const h = normalizeHeader(row.home)
+  const a = normalizeHeader(row.away)
+  const hits = dayMatches.filter((m) => normalizeHeader(m.home) === h || normalizeHeader(m.away) === a)
+  return hits.length === 1 ? hits[0] : undefined
+}
+
+/**
+ * Önizleme planı. dayMatches: dosyanın günündeki admin maçları; results: o maçların kayıtlı sonuçları.
+ * Hiçbir şey yazmaz.
+ */
+export function planImport(file: ApiResultFile, dayMatches: Match[], results: Record<string, MatchResult | undefined>): ImportPlan {
+  const byId = new Map(dayMatches.map((m) => [m.id, m]))
+  const seen = new Set<string>()
+  const plan: ImportPlan = { date: file.tarih, items: [], noHalfTime: [], unmatched: [], unfinished: [], adminWithoutApi: [] }
+
+  for (const api of file.sonuclar) {
+    const match = byId.get(idOf(api))
+    if (match) seen.add(match.id)
+    if (!match) {
+      plan.unmatched.push({ api, candidate: candidateFor(api, dayMatches) })
+      continue
+    }
+    if (api.htHome === null || api.ftHome === null) {
+      plan.noHalfTime.push({ api, match })
+      continue
+    }
+    const existing = results[match.id]
+    const diffs: FieldDiff[] = []
+    const keptManual: ScoreField[] = []
+    if (existing) {
+      for (const f of SCORE_FIELDS) {
+        const manual = existing[f] ?? null
+        if (api[f] === null) {
+          if (manual !== null) keptManual.push(f)
+        } else if (manual !== api[f]) diffs.push({ field: f, manual, api: api[f] })
+      }
+      if (existing.status !== 'completed') diffs.push({ field: 'status', manual: existing.status, api: 'completed' })
+    }
+    plan.items.push({ match, api, existing, kind: !existing ? 'new' : diffs.length === 0 ? 'same' : 'conflict', diffs, keptManual })
+  }
+  for (const api of file.bitmeyenler) {
+    const match = byId.get(idOf(api))
+    if (match) seen.add(match.id)
+    plan.unfinished.push({ api, match })
+  }
+  plan.adminWithoutApi = dayMatches.filter((m) => !seen.has(m.id))
+  return plan
+}
+
+/**
+ * Kaydedilecek form taslağı. API'nin boş bıraktığı alan elle girilmiş değeri korur (elle değer silinmez).
+ * Taslak saveResult'a verilir: doğrulama, dondurma ve diğer bütün yan işler elle girişle aynıdır.
+ */
+export function draftFor(item: ImportItem): { draft: ScoreDraft; status: MatchStatus } {
+  const draft = Object.fromEntries(
+    SCORE_FIELDS.map((f) => {
+      const v = item.api[f] ?? item.existing?.[f] ?? null
+      return [f, v === null ? '' : String(v)]
+    }),
+  ) as ScoreDraft
+  return { draft, status: 'completed' }
+}

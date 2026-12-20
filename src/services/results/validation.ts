@@ -7,7 +7,7 @@ export const STATUS_LABELS: Record<MatchStatus, string> = {
   cancelled: 'İptal',
 }
 
-type ScoreFields = Omit<MatchResult, 'matchId' | 'status' | 'updatedAt'>
+type ScoreFields = Omit<MatchResult, 'matchId' | 'status' | 'updatedAt' | 'source'>
 export type ScoreField = keyof ScoreFields
 
 /** Formdaki ham metinler; boş metin "girilmedi" demektir */

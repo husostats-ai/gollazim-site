@@ -134,6 +134,11 @@ export interface MatchResult {
   /** Sarı + kırmızı kart toplamı */
   cardsAway: number | null
   updatedAt: string
+  /**
+   * Son kaydın kaynağı: 'api' = "API sonuçlarını içe aktar" ile yazıldı. Alan yoksa elle girildi (eski kayıtlar
+   * dahil); formdan elle kaydedilince alan kalkar. Yalnızca admin bilgisidir, hesaplara girmez.
+   */
+  source?: 'api'
 }
 
 /**
