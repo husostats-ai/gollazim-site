@@ -165,7 +165,8 @@ async function main() {
   // 4b) Takım verisi (admin "lig tablosu ve takım notları" girdisi): her görüntü (lig + veri anı) ayrı blok
   const teamData = buildTeamData({ date, matches, snapshots, fixtures, players, h2h, bySeason, snapKey, nowUnix })
   const teamDataPath = join(OUT, `takim-verisi-${date}.json`)
-  writeFileSync(teamDataPath, JSON.stringify(teamData, null, 1) + '\n')
+  // Girintisiz (boyut): 15 dk dizileri dahil her şey tek satırda. Admin eski girintili dosyaları da okur.
+  writeFileSync(teamDataPath, JSON.stringify(teamData) + '\n')
 
   const csvPath = join(OUT, `matches_api-${date}.csv`)
   const csvText = toCsv(rows)

@@ -179,6 +179,17 @@ describe('admin: sürüm 1 ve 2 dosyaları', () => {
     })
   })
 
+  it('girintili (eski) ve girintisiz (yeni) dosya aynı planı verir', () => {
+    const text = fileOf(2, { ...v1Entry(1, 'Kuzey FC'), ...v2Fields(entry) }, v1Entry(2, 'Güney Town'))
+    const data = JSON.parse(text)
+    const indented = JSON.stringify(data, null, 1) + '\n'
+    const minified = JSON.stringify(data) + '\n'
+    expect(minified.split('\n')).toHaveLength(2)
+    expect(minified.length).toBeLessThan(indented.length)
+    const plan = (t: string) => planTeamData(parseTeamDataFile(t), [adminMatch], 'x')
+    expect(plan(minified)).toEqual(plan(indented))
+  })
+
   it('kısmi ya da bozuk sürüm 2 alanları hata vermez: eksik değer null', () => {
     const partial = { ...v1Entry(1, 'x'), son5Ev: { form: 'WX', mac: 2 }, ilkYari: { genel: { golAtamadigiYuzde: 140 } } } as unknown as ApiTeamEntry
     const st = teamExtraOf(partial).stats!
