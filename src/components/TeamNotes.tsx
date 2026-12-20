@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { InfoNote } from '../services/teamData/extras'
 import { noteLine, noteParts, SIDE_LABEL, SIGNAL_PREFIX, TEAM_NOTE_STALE_TEXT, TEAM_NOTES_DISCLAIMER, TEAM_NOTES_TITLE, TEAM_NOTES_VISIBLE, type NoteSignal, type TeamNote } from '../services/teamLists/notes'
 
 // Admin kartındaki "Takım notları": yalnızca gösterim. Çelişki amber renk + ⚠ + "Çelişki:" metniyle,
@@ -12,9 +13,9 @@ export const SIGNAL_TONE: Record<NoteSignal, string> = {
 }
 export const SIGNAL_ICON: Record<NoteSignal, string> = { conflict: '⚠', support: 'ⓘ', neutral: '' }
 
-export default function TeamNotes({ notes }: { notes: readonly TeamNote[] }) {
+export default function TeamNotes({ notes, info = [] }: { notes: readonly TeamNote[]; info?: readonly InfoNote[] }) {
   const [open, setOpen] = useState(false)
-  if (notes.length === 0) return null
+  if (notes.length === 0 && info.length === 0) return null
   const shown = open ? notes : notes.slice(0, TEAM_NOTES_VISIBLE)
   const hidden = notes.length - TEAM_NOTES_VISIBLE
   return (
@@ -44,6 +45,21 @@ export default function TeamNotes({ notes }: { notes: readonly TeamNote[] }) {
             </li>
           )
         })}
+        {/* H2H ve ilk 30 dakika: yalnızca bilgi (yüzdeye, yıldıza, sıralamaya ve AI istemine girmez) */}
+        {info.map((note) => (
+          <li
+            key={note.key}
+            className={`rounded-lg border px-2 py-1 break-words ${SIGNAL_TONE.neutral}`}
+            data-testid="team-info-note"
+            aria-label={`${note.subject} · ${note.label}: ${note.value} (${note.detail}) · ${TEAM_NOTES_DISCLAIMER}`}
+          >
+            <p>
+              <span className="font-semibold text-white">{note.subject}</span> · {note.label}: <span className="font-bold text-white">{note.value}</span>{' '}
+              <span className="opacity-75">({note.detail})</span>
+            </p>
+            <p className="text-[11px] text-muted">{TEAM_NOTES_DISCLAIMER}</p>
+          </li>
+        ))}
       </ul>
       {hidden > 0 && (
         <button

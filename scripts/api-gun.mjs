@@ -16,7 +16,7 @@ import {
   ApiError, PRE_MATCH_COLUMNS, PPG_COLUMNS, ODDS_COLUMNS, FIELD_OF, buildRow, classifyValue, compareRows, createClient, differingColumns,
   istanbulDate, istanbulTime, maskWith, matchState, resolveLeagues, tableRowsOf, teamStatsOf, toCsv, todayIstanbul, utcDaysCovering,
 } from './lib/api-gun.mjs'
-import { entryChecks, tableTeamIds, teamEntry, TEAM_DATA_FILE_TYPE, TEAM_DATA_FILE_VERSION } from './lib/takim.mjs'
+import { entryChecks, h2hSummary, tableTeamIds, teamEntry, TEAM_DATA_FILE_TYPE, TEAM_DATA_FILE_VERSION } from './lib/takim.mjs'
 import { analyzeCsv, analyzeMatches, loadEngine, percentOf, settingsFrom } from './lib/api-gun-motor.mjs'
 
 const HELP = `Kullanım: npm run api-gun -- [--tarih YYYY-AA-GG] [--karsilastir <csv yolu>] [--yedek <admin yedeği>]
@@ -151,8 +151,19 @@ async function main() {
     }
   }
 
+  // 3d) H2H: maç başına bir istek (match ucu); yalnızca maçın başlama anından önceki karşılaşmalar sayılır
+  const h2h = new Map()
+  for (const m of matches) {
+    try {
+      const detail = (await client.get('match', { match_id: m.id }, `match-${m.id}`)).data
+      h2h.set(m.id, h2hSummary(detail?.h2h, m.homeID, m.awayID, m.date_unix))
+    } catch (e) {
+      console.log(`  match ${m.id}: ${e.message}`)
+    }
+  }
+
   // 4b) Takım verisi (admin "lig tablosu ve takım notları" girdisi): her görüntü (lig + veri anı) ayrı blok
-  const teamData = buildTeamData({ date, matches, snapshots, fixtures, players, bySeason, snapKey, nowUnix })
+  const teamData = buildTeamData({ date, matches, snapshots, fixtures, players, h2h, bySeason, snapKey, nowUnix })
   const teamDataPath = join(OUT, `takim-verisi-${date}.json`)
   writeFileSync(teamDataPath, JSON.stringify(teamData, null, 1) + '\n')
 
@@ -195,7 +206,7 @@ function isLeagueFormat(name, tables) {
  * Admin'in "API takım verisi" dosyası. Takım adı, takımın league-teams cleanName'i (CSV'deki yazım);
  * maçlar listesi maçtaki takım kimliklerini ve CSV'deki adları verir. Ham API yanıtı yoktur.
  */
-function buildTeamData({ date, matches, snapshots, fixtures, players, bySeason, snapKey, nowUnix }) {
+function buildTeamData({ date, matches, snapshots, fixtures, players, h2h, bySeason, snapKey, nowUnix }) {
   const ligler = []
   const logoPath = new Map(matches.flatMap((m) => [[m.homeID, m.home_image], [m.awayID, m.away_image]]))
   for (const [key, snap] of snapshots) {
@@ -235,6 +246,7 @@ function buildTeamData({ date, matches, snapshots, fixtures, players, bySeason, 
         veri: snapKey(m),
         ev: { id: m.homeID, ad: nameOf(snap, m.homeID, m.home_name) },
         dep: { id: m.awayID, ad: nameOf(snap, m.awayID, m.away_name) },
+        h2h: h2h.get(m.id) ?? null,
       }
     }),
   }

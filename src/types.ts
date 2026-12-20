@@ -72,6 +72,28 @@ export interface TeamExtra {
   scorers?: PlayerNote[]
   /** Golcüler ve en çok dakika alanlardan son 3 lig maçının hiçbirinde oynamayanlar; doğrulanmış sakatlık / ceza değildir */
   absences?: PlayerNote[]
+  /** Sezon golünün ilk 30 dakikaya düşen payı; gol dakikası kaydı eksikse ya da sezon golü 10'dan azsa yok */
+  first30?: { scored?: First30Share; conceded?: First30Share }
+}
+
+export interface First30Share {
+  goals: number
+  total: number
+  percent: number
+}
+
+/** Maç tarihinden önceki son karşılaşmalar (en çok 10, en az 3); takım adlarıyla yazılır */
+export interface H2hSummary {
+  matches: number
+  homeWins: number
+  draws: number
+  awayWins: number
+  goals: number
+  over25: number
+  btts: number
+  /** ISO */
+  first: string
+  last: string
 }
 
 export interface MatchTeamExtras {
@@ -79,6 +101,7 @@ export interface MatchTeamExtras {
   at: string
   home: TeamExtra
   away: TeamExtra
+  h2h?: H2hSummary
 }
 
 /**

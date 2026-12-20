@@ -24,6 +24,7 @@ import TeamForm, { type TeamFormValue } from './TeamForm'
 import TeamNotes from './TeamNotes'
 import TeamLogo from './TeamLogo'
 import TeamPlayers from './TeamPlayers'
+import { infoNotes } from '../services/teamData/extras'
 import TeamGoalInfoBlock from './TeamGoalInfo'
 import { teamGoalInfoFor } from '../services/teamGoal/load'
 import Stars from './Stars'
@@ -162,7 +163,7 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
 
       <TeamGoalInfoBlock info={goalInfo} />
 
-      <TeamNotes notes={teamNotes} />
+      <TeamNotes notes={teamNotes} info={infoNotes(match)} />
 
       {/* Yalnızca gösterim: API oyuncu verisinden en çok gol atanlar ve son maçlarda oynamayanlar. */}
       <TeamPlayers match={match} />

@@ -37,3 +37,47 @@ export function promptAbsencesLine(match: Match): string | null {
     .map((s) => `${s.side === 'home' ? 'ev' : 'deplasman'} ${s.team}: ${s.absences.map(absenceText).join(', ')}`)
   return parts.length > 0 ? `${PROMPT_ABSENCES_LABEL}: ${parts.join(' ; ')}` : null
 }
+
+// ---------------------------------------------------------------- H2H ve ilk 30 dakika (Takım notları'nda bilgi notu)
+
+/** Takım notları bölümündeki bilgi satırı (yalnızca gösterim) */
+export interface InfoNote {
+  key: string
+  /** Satırın kalın başlığı (takım adları ya da takım) */
+  subject: string
+  label: string
+  value: string
+  detail: string
+}
+
+const monthFmt = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', month: '2-digit', year: 'numeric' })
+const oneDecimal = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** H2H notu: takım adlarıyla (saha değiştiği için ev/dep değil) */
+export function h2hNote(match: Match): InfoNote | null {
+  const h = match.teamExtras?.h2h
+  if (!h) return null
+  const range = `${monthFmt.format(new Date(h.first))}–${monthFmt.format(new Date(h.last))}`
+  return {
+    key: 'h2h',
+    subject: `Son ${h.matches} karşılaşma`,
+    label: `${match.home} ${h.homeWins} G · ${h.draws} B · ${match.away} ${h.awayWins} G`,
+    value: `ort. ${oneDecimal.format(h.goals / h.matches)} gol`,
+    detail: `2.5 ÜST ${h.over25}/${h.matches} · KG VAR ${h.btts}/${h.matches} · ${range}`,
+  }
+}
+
+const shareText = (s: { percent: number; goals: number; total: number }) => `%${s.percent} (${s.goals}/${s.total} gol)`
+
+/** İlk 30 dakika notları: her takım için sezon golünün ilk 30 dakikaya düşen payı, atılan ve yenen ayrı */
+export function first30Notes(match: Match): InfoNote[] {
+  return sideExtras(match).flatMap(({ side, team }) => {
+    const f = match.teamExtras?.[side]?.first30
+    if (!f || (!f.scored && !f.conceded)) return []
+    const parts = [f.scored && `atılan ${shareText(f.scored)}`, f.conceded && `yenen ${shareText(f.conceded)}`].filter(Boolean)
+    return [{ key: `ilk30|${side}`, subject: team, label: 'İlk 30 dk gol payı', value: parts.join(' · '), detail: 'sezon, tüm maçlar' }]
+  })
+}
+
+/** Kartın Takım notları bölümüne eklenen bilgi notları */
+export const infoNotes = (match: Match): InfoNote[] => [h2hNote(match), ...first30Notes(match)].filter((n): n is InfoNote => n !== null)

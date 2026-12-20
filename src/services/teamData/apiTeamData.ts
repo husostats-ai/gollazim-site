@@ -3,7 +3,7 @@ import { snapshotId } from '../league/history'
 import { normalizeTeam } from '../league/matching'
 import { API_TEAM_LIST_SOURCE } from '../teamLists/matching'
 import { teamListId, type RateRow, type TeamList } from '../teamLists/types'
-import type { LeagueTable, LeagueTableRow, LeagueTableSnapshot, Match, MatchTableSource, MatchTeamExtras, PlayerNote, TeamExtra } from '../../types'
+import type { First30Share, H2hSummary, LeagueTable, LeagueTableRow, LeagueTableSnapshot, Match, MatchTableSource, MatchTeamExtras, PlayerNote, TeamExtra } from '../../types'
 
 // API takım verisi dosyası (npm run api-gun: ~/gollazim-analiz/api-csv/takim-verisi-YYYY-MM-DD.json).
 // Elle yapıştırılan lig tablosunun ve takım listelerinin (2.5 ÜST, kalesini kapatma) yerine geçer; kayıtlar
@@ -38,6 +38,7 @@ export interface ApiTeamEntry {
   /** Takım görseli adresi; eski dosyalarda yok */
   logo?: string | null
   /** league-players'tan; kupa ya da başlamış maç görüntüsünde null, eski dosyalarda yok */
+  ilk30?: { mac: number; kayitli: number; atilan: ApiFirst30Part; yenilen: ApiFirst30Part } | null
   oyuncular?: { esik: string | null; golculer: ApiPlayer[]; atlanan: ApiPlayer[]; eksikler: ApiPlayer[] } | null
 }
 
@@ -63,6 +64,27 @@ export interface ApiFileMatch {
   veri: string
   ev: { id: number; ad: string }
   dep: { id: number; ad: string }
+  /** match ucundan, maç anından önceki son karşılaşmalar; eski dosyalarda yok */
+  h2h?: ApiH2h | null
+}
+
+export interface ApiH2h {
+  mac: number
+  evGalibiyet: number
+  berabere: number
+  depGalibiyet: number
+  gol: number
+  ust25: number
+  kgVar: number
+  ilk: string
+  son: string
+}
+
+export interface ApiFirst30Part {
+  gol?: number
+  toplam?: number
+  yuzde?: number
+  yok?: string
 }
 
 export interface TeamDataFile {
@@ -134,11 +156,34 @@ const playerNote = (p: ApiPlayer): PlayerNote | null =>
     ? { name: p.ad, goals: p.gol, apps: p.mac, lastMatch: isIso(p.sonMac) ? p.sonMac : null }
     : null
 
+/** İlk 30 dakika notu için en az sezon golü */
+export const FIRST30_MIN_GOALS = 10
+
+function first30Part(p: ApiFirst30Part | undefined): First30Share | null {
+  if (!p || !isCount(p.gol) || !isCount(p.toplam) || p.toplam < FIRST30_MIN_GOALS || p.gol > p.toplam) return null
+  return { goals: p.gol, total: p.toplam, percent: Math.round((100 * p.gol) / p.toplam) }
+}
+
+/** Dosyadaki H2H özeti; tutarsız ya da 3'ten az maçsa null */
+export function h2hOf(h: ApiH2h | null | undefined): H2hSummary | null {
+  if (!h || !isCount(h.mac) || h.mac < 3 || h.mac > 10) return null
+  const nums = [h.evGalibiyet, h.berabere, h.depGalibiyet, h.gol, h.ust25, h.kgVar]
+  if (!nums.every(isCount) || h.evGalibiyet + h.berabere + h.depGalibiyet !== h.mac || h.ust25 > h.mac || h.kgVar > h.mac) return null
+  if (!isIso(h.ilk) || !isIso(h.son)) return null
+  return { matches: h.mac, homeWins: h.evGalibiyet, draws: h.berabere, awayWins: h.depGalibiyet, goals: h.gol, over25: h.ust25, btts: h.kgVar, first: h.ilk, last: h.son }
+}
+
 /** Takımın kart ekleri (logo, golcüler, olası eksikler); veri olmayan alan yazılmaz */
 export function teamExtraOf(entry: ApiTeamEntry | null): TeamExtra {
   const out: TeamExtra = {}
   if (!entry) return out
   if (typeof entry.logo === 'string' && LOGO_URL.test(entry.logo)) out.logo = entry.logo
+  const i = entry.ilk30
+  if (i && isCount(i.mac) && isCount(i.kayitli) && i.kayitli >= i.mac && i.mac > 0) {
+    const scored = first30Part(i.atilan)
+    const conceded = first30Part(i.yenilen)
+    if (scored || conceded) out.first30 = { ...(scored ? { scored } : {}), ...(conceded ? { conceded } : {}) }
+  }
   const o = entry.oyuncular
   if (o && Array.isArray(o.golculer)) {
     const scorers = o.golculer.map(playerNote).filter((p): p is PlayerNote => p !== null).slice(0, 2)
@@ -261,7 +306,9 @@ export function planTeamData(file: TeamDataFile, dayMatches: readonly Match[], a
     if (!view) continue
     const home = teamExtraOf(entryOf(fm.veri, fm.ev.id))
     const away = teamExtraOf(entryOf(fm.veri, fm.dep.id))
-    if (Object.keys(home).length > 0 || Object.keys(away).length > 0) extras.set(match.id, { at: new Date(view.veriAni).toISOString(), home, away })
+    const h2h = h2hOf(fm.h2h)
+    if (Object.keys(home).length > 0 || Object.keys(away).length > 0 || h2h)
+      extras.set(match.id, { at: new Date(view.veriAni).toISOString(), home, away, ...(h2h ? { h2h } : {}) })
   }
   return { date: file.tarih, matched, unmatched, adminWithout, tables, snapshots, lists, sources, extras, teamCount }
 }

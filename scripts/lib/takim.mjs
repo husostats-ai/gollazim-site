@@ -109,6 +109,7 @@ export function teamEntry(teamId, tables, team, fixtures, beforeUnix, { players 
     ust25: { sayi: over25Count(played), mac: played.length, apiSayi: count(s.seasonOver25Num_overall) },
     fiksturMac: played.length,
     logo: logoOf(team, logoPath),
+    ilk30: first30Of(team),
     oyuncular: players ? playerLists(players, teamId, played) : null,
   }
 }
@@ -178,4 +179,76 @@ export function logoOf(team, relative) {
   if (typeof team?.image === 'string' && /^https:\/\//.test(team.image)) return team.image
   if (typeof relative === 'string' && relative.trim() !== '') return /^https:\/\//.test(relative) ? relative : `https://cdn.footystats.org/img/${relative.replace(/^\/+/, '')}`
   return null
+}
+
+// ---------------------------------------------------------------- H2H ve ilk 30 dakika (bilgi notları)
+
+/** H2H: en çok bu kadar son karşılaşma; bundan azsa not çıkmaz */
+export const H2H_MAX = 10
+export const H2H_MIN = 3
+
+/**
+ * match ucunun h2h.previous_matches_ids listesinden, maçın başlama anından ÖNCE oynanmış son H2H_MAX karşılaşma.
+ * Takım kimlikleriyle sayılır (saha değiştiği için ev/dep değil). H2H_MIN'den azsa null.
+ */
+export function h2hSummary(h2h, homeId, awayId, beforeUnix) {
+  const list = Array.isArray(h2h?.previous_matches_ids) ? h2h.previous_matches_ids : []
+  const ok = (n) => Number.isInteger(n) && n >= 0
+  const games = list
+    .filter((m) => Number.isInteger(m?.date_unix) && m.date_unix < beforeUnix && ok(m.team_a_goals) && ok(m.team_b_goals))
+    .filter((m) => (m.team_a_id === homeId && m.team_b_id === awayId) || (m.team_a_id === awayId && m.team_b_id === homeId))
+    .sort((a, b) => b.date_unix - a.date_unix)
+    .slice(0, H2H_MAX)
+  if (games.length < H2H_MIN) return null
+  let ev = 0, dep = 0, berabere = 0, gol = 0, ust25 = 0, kg = 0
+  for (const m of games) {
+    const goalsOf = (id) => (m.team_a_id === id ? m.team_a_goals : m.team_b_goals)
+    const h = goalsOf(homeId)
+    const a = goalsOf(awayId)
+    if (h > a) ev++
+    else if (a > h) dep++
+    else berabere++
+    gol += h + a
+    if (h + a >= 3) ust25++
+    if (h > 0 && a > 0) kg++
+  }
+  const dates = games.map((m) => m.date_unix)
+  return {
+    mac: games.length,
+    evGalibiyet: ev,
+    berabere,
+    depGalibiyet: dep,
+    gol,
+    ust25,
+    kgVar: kg,
+    ilk: new Date(Math.min(...dates) * 1000).toISOString(),
+    son: new Date(Math.max(...dates) * 1000).toISOString(),
+  }
+}
+
+const SCORED_BUCKETS = ['0_to_10', '11_to_20', '21_to_30', '31_to_40', '41_to_50', '51_to_60', '61_to_70', '71_to_80', '81_to_90']
+/** İlk 30 dakika notu için en az sezon golü (atılan ya da yenen, ayrı ayrı) */
+export const FIRST30_MIN_GOALS = 10
+
+/**
+ * Sezon golünün ilk 30 dakikaya düşen payı (atılan ve yenen ayrı). Gol dakikası kaydı eksikse
+ * (seasonMatchesPlayedGoalTimingRecorded_overall < seasonMatchesPlayed_overall) ya da dakika dilimlerinin
+ * toplamı sezon golünü tutmuyorsa null. Sezon golü FIRST30_MIN_GOALS'tan az olan taraf yazılmaz.
+ */
+export function first30Of(team) {
+  const s = team?.stats
+  if (!s) return null
+  const mp = count(s.seasonMatchesPlayed_overall)
+  const rec = count(s.seasonMatchesPlayedGoalTimingRecorded_overall)
+  if (mp === null || rec === null || mp === 0 || rec < mp) return null
+  const part = (kind, totalField) => {
+    const total = count(s[totalField])
+    const buckets = SCORED_BUCKETS.map((b) => count(s[`goals_${kind}_min_${b}`]))
+    if (total === null || buckets.some((b) => b === null)) return { yok: 'veri yok' }
+    if (buckets.reduce((x, y) => x + y, 0) !== total) return { yok: 'dakika dilimleri toplamı sezon golünü tutmuyor' }
+    if (total < FIRST30_MIN_GOALS) return { yok: `sezon golü ${total} (< ${FIRST30_MIN_GOALS})` }
+    const x = buckets[0] + buckets[1] + buckets[2]
+    return { gol: x, toplam: total, yuzde: Math.round((100 * x) / total) }
+  }
+  return { mac: mp, kayitli: rec, atilan: part('scored', 'seasonScoredNum_overall'), yenilen: part('conceded', 'seasonConcededNum_overall') }
 }
