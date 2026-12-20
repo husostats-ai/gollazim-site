@@ -33,16 +33,33 @@ export async function loadEngine() {
 }
 
 /**
- * Bir CSV metnini admin ayrıştırıcısıyla okur, hedef günün maçlarını alır ve AppContext'teki liste kuralıyla
- * (analyzeDay, 'percent', varsayılan eşikler ve piyasa çelişkisi sınırı) kategori listelerini çıkarır.
+ * Admin ayarı: eşikler ve piyasa çelişkisi sınırı. Yedek verilirse oradan okunur (eksik kategori varsayılanla
+ * tamamlanır), verilmezse kodun varsayılanları kullanılır.
+ * @param {{ thresholds?: Record<string, number>, marketConflictLimit?: number } | null} backup
  */
-export function analyzeCsv(eng, text, date, uploadId) {
+export function settingsFrom(eng, backup) {
+  const defaults = eng.categories.defaultThresholds()
+  const fromBackup = backup && backup.thresholds && typeof backup.thresholds === 'object'
+  return {
+    thresholds: fromBackup ? { ...defaults, ...backup.thresholds } : defaults,
+    marketConflictLimit: typeof backup?.marketConflictLimit === 'number' ? backup.marketConflictLimit : undefined,
+    kaynak: fromBackup ? 'yedek' : 'varsayılan',
+  }
+}
+
+/**
+ * Bir CSV metnini admin ayrıştırıcısıyla okur, hedef günün maçlarını alır ve AppContext'teki liste kuralıyla
+ * (analyzeDay, 'percent', verilen eşikler ve piyasa çelişkisi sınırı) kategori listelerini çıkarır.
+ */
+export function analyzeCsv(eng, text, date, uploadId, settings) {
   const parsed = eng.importer.importCsv(text, uploadId)
   const dayMatches = parsed.matches.filter((m) => m.date === date)
-  const thresholds = eng.categories.defaultThresholds()
-  const analysis = eng.engine.analyzeDay(dayMatches, thresholds, 'percent')
-  const listed = eng.engine.listedCategoriesByMatch(analysis)
-  return { parsed, dayMatches, thresholds, analysis, listed }
+  return { parsed, ...analyzeMatches(eng, dayMatches, settings) }
+}
+
+export function analyzeMatches(eng, dayMatches, settings) {
+  const analysis = eng.engine.analyzeDay(dayMatches, settings.thresholds, 'percent', settings.marketConflictLimit)
+  return { dayMatches, thresholds: settings.thresholds, analysis, listed: eng.engine.listedCategoriesByMatch(analysis) }
 }
 
 /** Bir maçın kategori yüzdesi (eşik ve sıralama öncesi); veri yoksa eksik alanlar. */

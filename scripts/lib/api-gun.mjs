@@ -183,6 +183,10 @@ export const FIELD_OF = Object.fromEntries([
 export const PRE_MATCH_COLUMNS = HEADERS.filter((h) => /Pre-Match|Current|Average|^Odds_|Game Week/.test(h))
 export const PPG_COLUMNS = HEADERS.filter((h) => /Points Per Game/.test(h))
 export const ODDS_COLUMNS = HEADERS.filter((h) => h.startsWith('Odds_'))
+/** Maç bilgisi kolonları: her durumda yazılır */
+const IDENTITY_COLUMNS = ['date_unix', 'date_GMT', 'Country', 'League', 'Home Team', 'Away Team', 'Match Status', 'Match FootyStats URL']
+/** Sonuç kolonları (skor, korner, kart, şut, topa sahip olma, maç xG): başlamış ya da bitmiş maçta boş bırakılır */
+export const RESULT_COLUMNS = HEADERS.filter((h) => !PRE_MATCH_COLUMNS.includes(h) && !IDENTITY_COLUMNS.includes(h))
 
 /**
  * -1 / -2 / 0 değerinin anlamı, alan bazında (2026-12-20 iki maç raporundaki sınıflandırma).
@@ -202,12 +206,19 @@ export const formatNumber = (n) => String(n).replace('.', ',')
 /** RFC 4180 alanı: virgül, tırnak ya da satır sonu varsa tırnaklanır. */
 export const csvField = (s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
 
-/** Bir API maçını CSV satırına (kolon → metin) çevirir. Değer gelmeyen kolonlar boş kalır ve listelenir. */
+/**
+ * Bir API maçını CSV satırına (kolon → metin) çevirir. Değer gelmeyen kolonlar boş kalır ve listelenir.
+ * ctx.blankResults: maç başlamış ya da bitmişse sonuç kolonları bilerek boş yazılır (yalnız maç öncesi alanlar).
+ */
 export function buildRow(match, ctx) {
   const row = {}
   const empty = []
   for (const h of HEADERS) {
     let v
+    if (ctx.blankResults && RESULT_COLUMNS.includes(h)) {
+      row[h] = ''
+      continue
+    }
     if (h === 'date_GMT') v = gmtText(match.date_unix)
     else if (h === 'Country') v = ctx.country
     else if (h === 'League') v = ctx.league
