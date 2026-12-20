@@ -1,7 +1,7 @@
 import { PROMPT_ABSENCES_RULE } from '../teamData/extras'
 import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
-import { AI_CATEGORY_IDS, AI_CHUNK_SIZE, AI_PROVIDERS, type AiDecision } from '../../config/ai'
+import { AI_CATEGORY_IDS, AI_CHUNK_SIZE, providerInstruction, type AiDecision } from '../../config/ai'
 import { defaultThresholds } from '../../config/categories'
 import type { AiVerdict, Match, Pick } from '../../types'
 import { formatPoints } from '../../utils/format'
@@ -12,7 +12,7 @@ import { AI_SOURCES, approvalEdge, buildCategoryAiStats, buildLegacyAiStats, bui
 import { agreementLabel, agreementText, majorityDecision, summarizeVerdicts } from './consensus'
 import { collectAiMatches } from './collect'
 import { askedMap, numberMap, OLD_FORMAT_MESSAGE, parseAiResponse, parseLine } from './parser'
-import { buildPrompts, DATA_END, DATA_START, matchBlock } from './prompt'
+import { buildPrompts, DATA_END, DATA_START, matchBlock, PERCENT_RULE, todayLabel } from './prompt'
 
 const collect = (matches: ReturnType<typeof makeMatch>[]) => collectAiMatches(analyzeDay(matches, defaultThresholds()))
 
@@ -118,13 +118,18 @@ describe('prompt üretimi', () => {
     expect(bare).toContain('1X2 oranları: veri yok')
   })
 
-  it('her maç için gol modeli satırı ekler; hesaplanamayan değer "veri yok" olur', () => {
-    expect(matchBlock(items[1], 2)).toContain('Gol modeli: 2.5 Üst %51 ; 3.5 Üst %29 ; 4.5 Üst %14 ; KG Var %47')
+  it('gol modeli satırı yalnızca "Değerlendir"deki kategorilerin karşılığını yazar; hesaplanamayan değer "veri yok" olur', () => {
+    // csv-v3: 3.5 / 4.5 Üst sorulmadığı için yazılmaz; KG Var yalnızca KG VAR sorulan maçta.
+    expect(matchBlock(items[1], 2)).toContain('Gol modeli: 2.5 Üst %51 ; KG Var %47\n')
     // Bu maçta xG de gol ortalaması da yok
-    expect(matchBlock(items[0], 1)).toContain('Gol modeli: 2.5 Üst veri yok ; 3.5 Üst veri yok ; 4.5 Üst veri yok ; KG Var veri yok')
-    // Yalnızca gol ortalaması varsa üst çizgileri hesaplanır, KG Var hesaplanmaz
+    expect(matchBlock(items[0], 1)).toContain('Gol modeli: 2.5 Üst veri yok\n')
+    // Yalnızca gol ortalaması varsa üst çizgileri hesaplanır
     const [onlyAverage] = collect([makeMatch({ over25Pct: 80, avgGoals: 3 })])
-    expect(matchBlock(onlyAverage, 1)).toContain('Gol modeli: 2.5 Üst %58 ; 3.5 Üst %35 ; 4.5 Üst %18 ; KG Var veri yok')
+    expect(matchBlock(onlyAverage, 1)).toContain('Gol modeli: 2.5 Üst %58\n')
+    // Yalnızca İLK YARI 0.5 ÜST soruluyorsa modelde karşılığı yok: satır hiç yazılmaz
+    const [htOnly] = collect([makeMatch({ ht05Pct: 95, avgGoals: 3, homeXg: 1.4, awayXg: 1.2 })])
+    expect(htOnly.evaluate).toEqual(['ht05'])
+    expect(matchBlock(htOnly, 1)).not.toContain('Gol modeli')
     expect(chunk.text).toContain('"Gol modeli" satırı')
     expect(chunk.text).toContain('25 puandan fazla fark varsa "Model çelişkisi" yazar')
   })
@@ -134,7 +139,8 @@ describe('prompt üretimi', () => {
       'Yalnızca aşağıdaki VERİ bloğundaki bilgileri ve kendi aradığın kaynakları kullan',
       'Veri uydurma',
       '"bilinmiyor" yaz',
-      'Kesinlik iddia etme',
+      'Garanti ya da kesinlik iddia etme.',
+      "(%100 gösterilenlerin yaklaşık %73'ü gerçekleşti)",
       'Her maç için "Değerlendir" satırındaki HER kategoriye ayrı bir KARAR ver: Güçlü, Orta, Zayıf veya Eleme. Listede olmayan kategoriye karar verme.',
       '#numara | KATEGORİ: KARAR ; KATEGORİ: KARAR | gerekçe | risk | SKOR: ev-deplasman',
       'Kategori adlarını "Değerlendir" satırındakiyle birebir aynı yaz.',
@@ -155,16 +161,19 @@ describe('prompt üretimi', () => {
     expect(data.match(/^Değerlendir: /gm)).toHaveLength(2)
   })
 
-  it('KURALLAR bölümü ve eski tek kararlı biçim: kurallar aynı (csv-v2 yalnızca lig tablosu maddesini ekler), eski biçim satırı yok', () => {
+  it('KURALLAR bölümü ve eski tek kararlı biçim: kurallar sabit (csv-v3: yüzde maddesi, Değerlendir kapsamı), eski biçim satırı yok', () => {
     const rules = chunk.text.slice(chunk.text.indexOf('KURALLAR'), chunk.text.indexOf('GÖREV'))
     const tableRule = rules.split('\n').filter((l) => l.startsWith('- "Lig tablosu" satırı'))
     expect(tableRule).toHaveLength(1)
     // Sakatlık / ceza denetimi maddesi (olası eksikler) her istemde bir kez.
     const absenceRule = rules.split('\n').filter((l) => l === `- ${PROMPT_ABSENCES_RULE}`)
     expect(absenceRule).toHaveLength(1)
-    // Lig tablosu ve sakatlık / ceza maddeleri çıkarılınca kurallar csv-v1 ile birebir aynıdır.
-    const v1Rules = rules.split('\n').filter((l) => l !== tableRule[0] && l !== absenceRule[0]).join('\n')
-    expect(createHash('sha256').update(v1Rules).digest('hex')).toBe('2b14f61fa56f846aa54e00561c9bd124221a44760546033d60ad2de2664bd4e6')
+    // Lig tablosu ve sakatlık / ceza maddeleri çıkarılınca kalan kurallar sabittir. csv-v3'te değişen yalnızca
+    // "yüzde olasılık değildir" maddesi (PERCENT_RULE) ve Gol modeli / Piyasa maddelerindeki "Değerlendir" kapsamı.
+    const baseRules = rules.split('\n').filter((l) => l !== tableRule[0] && l !== absenceRule[0])
+    expect(baseRules).toContain(`- ${PERCENT_RULE}`)
+    expect(rules).not.toContain('olasılık tahminleridir')
+    expect(createHash('sha256').update(baseRules.join('\n')).digest('hex')).toBe('efb4ed99e5891e26f3a578cc1a5cb8561e0d6b076dd0ce35005c535851f3da7f')
     expect(chunk.text).not.toContain('#numara | KARAR | gerekçe | risk')
     expect(chunk.text).not.toContain('tek bir KARAR ver')
   })
@@ -189,14 +198,30 @@ describe('prompt üretimi', () => {
     const body = (text: string) => text.slice(0, text.lastIndexOf('\n'))
     expect(body(claude)).toBe(body(buildPrompts(items, 'chatgpt', 'x')[0].text))
     expect(body(claude)).toBe(body(buildPrompts(items, 'gemini', 'x')[0].text))
-    expect(claude.slice(claude.lastIndexOf('\n') + 1)).toMatch(/^Claude için yönerge: Cevap vermeden önce web arama özelliğini aç\. /)
+    expect(claude.slice(claude.lastIndexOf('\n') + 1)).toMatch(/^Claude için yönerge: Bugünün tarihi .+\. Web arama ya da araştırma aracın varsa kullan; /)
     expect(claude).not.toContain('ChatGPT için yönerge')
   })
 
-  it('ChatGPT ve Gemini yönergeleri Claude eklenirken değişmedi', () => {
-    const hash = (id: string) => createHash('sha256').update(AI_PROVIDERS.find((p) => p.id === id)!.instruction).digest('hex')
-    expect(hash('chatgpt')).toBe('4fda49c603816953c9c415de4e651bea77f64bad0d0108a06d95a54e69dd1398')
-    expect(hash('gemini')).toBe('d163eb80110936218e5afb9ab5d91a5b3a7eccfb9f8cc58f92526044c3dfc299')
+  it('yönergeler yapay zekâya göre ayrıdır ve {tarih} doldurulur', () => {
+    const today = '21 Aralık 2026 Pazartesi'
+    const tail = (id: 'chatgpt' | 'gemini' | 'claude') => {
+      const text = buildPrompts(items, id, 'x', undefined, today)[0].text
+      return text.slice(text.lastIndexOf('\n') + 1)
+    }
+    for (const id of ['chatgpt', 'gemini', 'claude'] as const) {
+      expect(tail(id)).toBe(providerInstruction(id, today))
+      expect(tail(id)).toContain(`Bugünün tarihi ${today}.`)
+      expect(tail(id)).not.toContain('{tarih}')
+      expect(tail(id)).toContain('Eğitim verindeki eski sezon bilgilerini güncelmiş gibi kullanma')
+    }
+    expect(tail('chatgpt')).toContain('web arama (Search) özelliğini aç')
+    expect(tail('gemini')).toContain("Google Arama'yı kullan")
+    expect(tail('gemini')).toContain('kaynak ya da bağlantı uydurma')
+    expect(tail('gemini')).toContain('giriş, açıklama, tablo, başlık, madde işareti veya kalın yazı ekleme')
+    expect(tail('claude')).toContain('araç yoksa güncel kadro bilgisi uydurma')
+    expect(tail('claude')).toContain('giriş, açıklama, kapanış cümlesi, başlık veya kalın yazı ekleme')
+    // Tarih verilmezse uygulamanın bugünü (TSİ) yazılır
+    expect(buildPrompts(items, 'chatgpt', 'x')[0].text).toContain(`Bugünün tarihi ${todayLabel()}.`)
   })
 
   it('maç yoksa parça üretmez', () => {

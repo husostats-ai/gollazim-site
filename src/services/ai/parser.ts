@@ -93,12 +93,23 @@ function stripCitations(text: string): string {
     .replace(/ +([.,;])/g, '$1')
 }
 
-/** Atıf işaretlerini, kalın yazı, kod işareti, madde imi ve tablo kenar çizgilerini temizler */
+/**
+ * Atıf işaretlerini, kalın yazı, kod işareti, madde imi, markdown başlığı ("## "), alıntı ("> "), satırı saran
+ * italik işaretini ve tablo kenar çizgilerini temizler. Bölünmez ve görünmez boşluklar sıradan boşluk sayılır;
+ * tam genişlikli "｜" alan ayırıcıdır.
+ */
 const clean = (line: string): string =>
   stripCitations(line)
+    .replace(/[\u00A0\u2007\u202F\t]/g, ' ')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/｜/g, '|')
     .replace(/\*\*|__|`/g, '')
     .trim()
+    .replace(/^>\s*/, '')
+    .replace(/^#{1,6}\s+(?=\S)/, '')
     .replace(/^[-*•]\s+/, '')
+    .replace(/^[*_](?=#?\s*\d)/, '')
+    .replace(/(?<=\S)[*_]$/, '')
     .replace(/^\|/, '')
     .replace(/\|$/, '')
     .trim()
@@ -162,7 +173,8 @@ function parseDecisions(
       continue
     }
     const label = getCategory(categoryId).label
-    const decision = DECISION_BY_LABEL.get(normalize(part.slice(colon + 1)))
+    // Karar kelimesinin ardındaki nokta ya da ünlem ("Orta.") kararı bozmaz.
+    const decision = DECISION_BY_LABEL.get(normalize(part.slice(colon + 1)).replace(/[.!]+$/, ''))
     if (!asked.includes(categoryId)) {
       warnings.push(`#${number}: ${label} bu maç için sorulmadı; karar yok sayıldı.`)
       skipped++
@@ -195,11 +207,14 @@ export function parseLineDetailed(raw: string, numbers: ReadonlyMap<number, stri
   if (/^[\s|:-]+$/.test(line)) return { kind: 'ignored' }
 
   const fields = line.split('|').map((f) => f.trim())
-  const startsWithNumber = /^#?\s*\d+\b/.test(fields[0])
-  // Ne numarayla başlıyor ne de alan ayırıcı içeriyor: açıklama cümlesi
-  if (!startsWithNumber && fields.length === 1) return { kind: 'ignored' }
-  // Biçimin başlık olarak tekrar edilmesi: "#numara | KATEGORİ: KARAR | gerekçe | risk"
-  if (!startsWithNumber && fields.length > 1 && /^(karar|kategori)/.test(normalize(fields[1]))) return { kind: 'ignored' }
+  // Maç satırı "#3 |" ile (ya da ilk alanı yalnızca numara olarak: "3 |", "3) |") başlar.
+  const startsWithNumber = /^#\s*\d/.test(line) || /^\d+\s*[.)]?$/.test(fields[0])
+  if (!startsWithNumber) {
+    // Giriş / kapanış cümlesi, başlık, açıklama (rakamla başlasa da: "2025-26 sezonu…"): yok sayılır.
+    if (fields.length < 4) return { kind: 'ignored' }
+    // Biçimin başlık olarak tekrar edilmesi: "#numara | KATEGORİ: KARAR | gerekçe | risk"
+    if (/^(karar|kategori)/.test(normalize(fields[1]))) return { kind: 'ignored' }
+  }
 
   const numberMatch = /^#?\s*(\d+)\s*[.)]?$/.exec(fields[0])
   if (!numberMatch) return { kind: 'error', cause: 'noNumber', message: 'Satır maç numarasıyla (#1 gibi) başlamıyor.' }

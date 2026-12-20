@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AI_PROMPT_VERSION, AI_PROVIDERS, promptVersionOf } from '../../config/ai'
+import { AI_PROMPT_VERSION, AI_PROVIDERS, promptVersionOf, providerInstruction } from '../../config/ai'
 import { defaultThresholds } from '../../config/categories'
 import type { AiVerdict, LeagueTableRow, LeagueTableSnapshot, Match, TeamAlias } from '../../types'
 import { analyzeDay } from '../analysis/engine'
@@ -7,7 +7,7 @@ import { makeMatch } from '../analysis/testUtils'
 import { aliasId, NOT_IN_TABLE } from '../league/matching'
 import { verifiedTableRows } from '../league/standing'
 import { collectAiMatches, withTableRows } from './collect'
-import { buildPrompts, TABLE_BLOCKED, TABLE_MISSING } from './prompt'
+import { buildPrompts, TABLE_BLOCKED, TABLE_MISSING, todayLabel } from './prompt'
 
 // AI ANALİZİ prompt'undaki "Lig tablosu" satırı: kaynak maçtan önceki son görüntü ve dört engel kuralı
 // (verifiedTableRows). Engelli, eski, doğrulanamayan ya da eşleşmeyen tablo için hiçbir sayı yazılmaz.
@@ -38,10 +38,14 @@ describe('prompt: doğrulanmış tablo satırı', () => {
     )
   })
 
-  it('satır "Piyasa" satırından sonra, "Değerlendir" satırından hemen önce gelir', () => {
+  it('satır "Piyasa" satırından sonra gelir; ardından yalnızca takım verisi satırları, sonra "Değerlendir"', () => {
     const lines = promptText(game(), [snap(FULL)]).split('\n')
     const at = lines.findIndex((l) => l.startsWith('Lig tablosu: '))
-    expect(lines[at + 1]).toMatch(/^Değerlendir: /)
+    const end = lines.findIndex((l, i) => i > at && l.startsWith('Değerlendir: '))
+    expect(lines.slice(at + 1, end)).toEqual([
+      'Sezon golü (A–Y, veri 05.10.2026): ev 9–5, 5 maç (maç başı 1,80–1,00) ; deplasman 6–8, 6 maç (maç başı 1,00–1,33)',
+      'Gol yemediği maç (veri 05.10.2026): ev %40 (5 maç) ; deplasman %17 (6 maç)',
+    ])
   })
 
   it('form yoksa ya da tanınmayan harf varsa form kısmı yazılmaz; sıra/maç/puan yine yazılır', () => {
@@ -120,18 +124,19 @@ describe('prompt: kurallar ve sağlayıcılar', () => {
 
   it('üç yapay zekâya giden prompt yalnızca sondaki arama yönergesinde farklıdır', () => {
     const texts = AI_PROVIDERS.map((p) => promptText(game(), [snap(FULL)], [], p.id))
-    const strip = (t: string, i: number) => t.replace(AI_PROVIDERS[i].instruction, '<YÖNERGE>')
+    const instruction = (i: number) => providerInstruction(AI_PROVIDERS[i].id, todayLabel())
+    const strip = (t: string, i: number) => t.replace(instruction(i), '<YÖNERGE>')
     expect(new Set(texts.map(strip)).size).toBe(1)
-    texts.forEach((t, i) => expect(t.trimEnd().endsWith(AI_PROVIDERS[i].instruction)).toBe(true))
+    texts.forEach((t, i) => expect(t.trimEnd().endsWith(instruction(i))).toBe(true))
   })
 })
 
 describe('promptVersion', () => {
   const verdict: AiVerdict = { id: 'm|chatgpt', matchId: 'm', date: '2026-10-07', provider: 'chatgpt', byCategory: { over25: 'medium' }, reason: '', risk: '', savedAt: '2026-10-07T10:00:00.000Z', promptKind: 'csv' }
-  it('alanı olmayan eski kayıt csv-v1 sayılır; yazılmış sürüm olduğu gibi okunur; güncel sürüm csv-v2', () => {
+  it('alanı olmayan eski kayıt csv-v1 sayılır; yazılmış sürüm olduğu gibi okunur; güncel sürüm csv-v3', () => {
     expect(promptVersionOf(verdict)).toBe('csv-v1')
     expect(promptVersionOf({ ...verdict, promptVersion: 'csv-v2' })).toBe('csv-v2')
     expect(promptVersionOf({ promptVersion: 'csv-v1' })).toBe('csv-v1')
-    expect(AI_PROMPT_VERSION).toBe('csv-v2')
+    expect(AI_PROMPT_VERSION).toBe('csv-v3')
   })
 })

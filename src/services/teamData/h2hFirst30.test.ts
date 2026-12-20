@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error -- .mjs betik kütüphanesi (api-gun), tür bildirimi yok
 import { first30Of, h2hSummary } from '../../../scripts/lib/takim.mjs'
 import { makeMatch } from '../analysis/testUtils'
-import { buildPrompts } from '../ai/prompt'
+import { buildPrompts, DATA_END, DATA_START } from '../ai/prompt'
 import { h2hOf, teamExtraOf, type ApiTeamEntry } from './apiTeamData'
 import { first30Notes, h2hNote, infoNotes } from './extras'
 
@@ -80,9 +80,14 @@ describe('kart: Takım notları bilgi satırları', () => {
     expect(h2hOf({ ...h2h, berabere: 3 })).toBeNull()
     expect(teamExtraOf({ ilk30: { ...ilk30, kayitli: 14 } } as unknown as ApiTeamEntry)).toEqual({})
   })
-  it('AI istemine girmez', () => {
-    const text = buildPrompts([{ match: m, predictions: [], evaluate: [] }], 'chatgpt', 'x')[0].text
+  it('AI istemine (csv-v3): H2H tek satır; ilk 30 dakika yalnızca İLK YARI 0.5 ÜST sorulan maçta', () => {
+    const full = buildPrompts([{ match: m, predictions: [], evaluate: ['over25'] }], 'chatgpt', 'x')[0].text
+    const text = full.slice(full.indexOf(DATA_START), full.indexOf(DATA_END))
+    expect(text).toContain('H2H: Son karşılaşmalar · 2021–2025 · Ev FC 6 G · 2 B · Dep FC 2 G (10 maç · ort. 2,9 gol · 2.5 ÜST 6/10 · KG VAR 5/10)')
     expect(text).not.toContain('Son 10 maç')
     expect(text).not.toContain('İlk 30')
+    const ht = buildPrompts([{ match: m, predictions: [], evaluate: ['ht05'] }], 'chatgpt', 'x')[0].text
+    // Yalnızca geçerli taraf (deplasmanın verisi yok)
+    expect(ht).toContain('İlk 30 dk gol payı (API verisi): ev atılan %27 (12/45 gol)\n')
   })
 })

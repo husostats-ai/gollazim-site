@@ -1,6 +1,7 @@
-import { AI_CHUNK_SIZE, AI_DECISIONS, AI_PROVIDERS, type AiProvider } from '../../config/ai'
+import { AI_CHUNK_SIZE, AI_DECISIONS, AI_PERCENT100_HIT_RATE, providerInstruction, type AiProvider } from '../../config/ai'
 import { getCategory } from '../../config/categories'
-import { formatNumber } from '../../utils/format'
+import { todayInAppZone } from '../../utils/date'
+import { formatLongDate, formatNumber } from '../../utils/format'
 import { RELIABILITY_LABELS, SAMPLE_HINT, SAMPLE_HINT_EXACT, sampleText } from '../analysis/reliability'
 import { goalModelPercent, MODEL_CONFLICT_LIMIT } from '../analysis/goalModel'
 import { MARKET_CATEGORY_IDS, MARKET_CONFLICT_LABEL, marketPercent } from '../analysis/market'
@@ -9,7 +10,8 @@ import { usableAvgCards, usableAvgCorners, usableAvgGoals, usableXg } from '../a
 import type { Prediction } from '../analysis/types'
 import type { VerifiedTableRow } from '../league/standing'
 import type { AiMatchItem } from './collect'
-import { PROMPT_ABSENCES_RULE, promptAbsencesLine } from '../teamData/extras'
+import { first30Text, h2hLine, lastMatchText, PROMPT_ABSENCES_RULE, promptAbsencesLine, scorerShort } from '../teamData/extras'
+import type { RateRow } from '../teamLists/types'
 
 export interface PromptChunk {
   /** 1'den başlar */
@@ -50,9 +52,21 @@ const GOAL_MODEL_LINES = [
   ['btts', 'KG Var'],
 ] as const
 
-/** "Piyasa: 2.5 Üst %67 ; KG Var %60": yalnızca iki yönlü oranı olan kategoriler; hiç oran yoksa null */
+/**
+ * "Gol modeli: 2.5 Üst %58 ; KG Var veri yok": yalnızca "Değerlendir" satırındaki, modelde karşılığı olan
+ * kategoriler (2.5 Üst, KG Var). Karşılığı olan kategori sorulmadıysa (ör. yalnızca İY 0.5 ÜST) null: satır yazılmaz.
+ */
+function goalModelLine(item: AiMatchItem): string | null {
+  const parts = GOAL_MODEL_LINES.filter(([id]) => item.evaluate.includes(id)).map(([id, label]) => {
+    const result = goalModelPercent(item.match, id)
+    return `${label} ${result ? `%${result.percent}` : MISSING}`
+  })
+  return parts.length > 0 ? `Gol modeli: ${parts.join(' ; ')}` : null
+}
+
+/** "Piyasa: 2.5 ÜST %67 ; KG VAR %60": "Değerlendir" satırındaki, iki yönlü oranı olan kategoriler; yoksa null */
 function marketLine(item: AiMatchItem): string | null {
-  const parts = MARKET_CATEGORY_IDS.flatMap((id) => {
+  const parts = MARKET_CATEGORY_IDS.filter((id) => item.evaluate.includes(id)).flatMap((id) => {
     const percent = marketPercent(item.match, id)
     return percent === null ? [] : [`${getCategory(id).label} %${percent}`]
   })
@@ -85,8 +99,108 @@ function sideTable(side: 'ev' | 'deplasman', verified: VerifiedTableRow | null |
 export const tableLine = (item: AiMatchItem): string =>
   `${TABLE_LABEL}: ${sideTable('ev', item.table?.home)} ; ${sideTable('deplasman', item.table?.away)}`
 
+// ---------------------------------------------------------------- takım verisi satırları (kartla aynı değerler)
+
+type Side = 'home' | 'away'
+const SIDE_WORD: Record<Side, string> = { home: 'ev', away: 'deplasman' }
+const perGame = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/** "ev … ; deplasman …": yalnızca değeri olan taraflar; hiçbirinde yoksa null */
+function bothSides(value: (side: Side) => string | null): string | null {
+  const parts = (['home', 'away'] as const).flatMap((side) => {
+    const text = value(side)
+    return text ? [`${SIDE_WORD[side]} ${text}`] : []
+  })
+  return parts.length > 0 ? parts.join(' ; ') : null
+}
+
+/** Engelsiz (doğrulanmış) tablo satırı; "Lig tablosu" satırıyla aynı kural: engelliyse hiçbir sayı yazılmaz */
+const openRow = (item: AiMatchItem, side: Side) => {
+  const verified = item.table?.[side]
+  return verified && verified.blocked === null ? verified.row : null
+}
+
+/** Takım listesi satırı (kartın "2.5 ÜST/ALT" ve "Kale kapattı" hücreleri) */
+function listed(item: AiMatchItem, side: Side, type: 'over25' | 'cleanSheet') {
+  const entry = item.listing?.listed.find((l) => l.side === side && l.list.type === type)
+  return entry ? { row: entry.row as RateRow, at: entry.list.pastedAt } : null
+}
+
+/** Satır etiketleri: KURALLAR'daki takım verisi maddesi bunları sayar */
+export const TEAM_DATA_LABELS = {
+  goals: 'Sezon golü',
+  cleanSheetPct: 'Gol yemediği maç',
+  cleanSheet: 'Kalesini kapattığı maç',
+  over25: '2.5 ÜST/ALT biten maç',
+  first30: 'İlk 30 dk gol payı',
+  scorers: 'En çok gol atanlar',
+  h2h: 'H2H',
+} as const
+
 /**
- * Bir maçın veri bloğundaki satırlar (oran varsa "Piyasa" satırı eklenir; "Lig tablosu" satırı her zaman vardır).
+ * Kartta gösterilen takım verisinden kısa satırlar (aynı değerler, maç sayısı ve veri tarihiyle). Değeri olmayan
+ * satır yazılmaz. Sezon golü ve gol yemediği maç doğrulanmış tablo satırından (engelliyse yok), 2.5 ÜST/ALT ve
+ * kalesini kapatma takım listelerinden, ilk 30 dakika (yalnızca İLK YARI 0.5 ÜST sorulan maçta), golcüler ve H2H
+ * API takım verisinden. Hepsi sezonun tüm maçlarıdır; ev/deplasman ayrımı veride yoktur.
+ */
+export function teamDataLines(item: AiMatchItem): string[] {
+  const { match } = item
+  const lines: string[] = []
+  const tableDate = item.tableAt ? `veri ${lastMatchText(item.tableAt)}` : null
+  const goals = bothSides((side) => {
+    const row = openRow(item, side)
+    if (!row || row.goalsFor === undefined || row.goalsAgainst === undefined || row.played <= 0) return null
+    return `${row.goalsFor}–${row.goalsAgainst}, ${row.played} maç (maç başı ${perGame.format(row.goalsFor / row.played)}–${perGame.format(row.goalsAgainst / row.played)})`
+  })
+  if (goals) lines.push(`${TEAM_DATA_LABELS.goals} (A–Y${tableDate ? `, ${tableDate}` : ''}): ${goals}`)
+  // Tablodaki gol yememe yüzdesi; aynı maç sayısı ve yüzdeyle "Kalesini kapattığı maç" listesinde de varsa
+  // (API verisinde ikisi aynı kaynaktır) tekrar yazılmaz.
+  const tableCs = (side: Side) => {
+    const row = openRow(item, side)
+    if (!row || row.cs === undefined || !Number.isInteger(row.cs)) return null
+    const l = listed(item, side, 'cleanSheet')
+    return l && l.row.played === row.played && l.row.percent === row.cs ? null : `%${row.cs} (${row.played} maç)`
+  }
+  const cs = bothSides(tableCs)
+  if (cs) lines.push(`${TEAM_DATA_LABELS.cleanSheetPct} (${tableDate ?? 'tablo'}): ${cs}`)
+  const listDate = (type: 'over25' | 'cleanSheet') => {
+    const at = listed(item, 'home', type)?.at ?? listed(item, 'away', type)?.at
+    return `liste ${lastMatchText(at ?? null)}`
+  }
+  const cleanSheet = bothSides((side) => {
+    const l = listed(item, side, 'cleanSheet')
+    return l ? `${l.row.hits}/${l.row.played} (%${l.row.percent})` : null
+  })
+  if (cleanSheet) lines.push(`${TEAM_DATA_LABELS.cleanSheet} (${listDate('cleanSheet')}): ${cleanSheet}`)
+  const over25 = bothSides((side) => {
+    const l = listed(item, side, 'over25')
+    return l ? `ÜST ${l.row.hits} · ALT ${l.row.played - l.row.hits} / ${l.row.played} (%${l.row.percent})` : null
+  })
+  if (over25) lines.push(`${TEAM_DATA_LABELS.over25} (${listDate('over25')}): ${over25}`)
+  const extras = match.teamExtras
+  // Takım verisi dosyasının veri anı; okunamıyorsa yalnızca kaynak yazılır
+  const apiDate = extras && !Number.isNaN(Date.parse(extras.at)) ? `veri ${lastMatchText(extras.at)}` : 'API verisi'
+  if (item.evaluate.includes('ht05')) {
+    const first30 = bothSides((side) => {
+      const f = extras?.[side]?.first30
+      const parts = [first30Text(f?.scored) && `atılan ${first30Text(f?.scored)}`, first30Text(f?.conceded) && `yenen ${first30Text(f?.conceded)}`].filter(Boolean)
+      return parts.length > 0 ? parts.join(' · ') : null
+    })
+    if (first30) lines.push(`${TEAM_DATA_LABELS.first30} (${apiDate}): ${first30}`)
+  }
+  const scorers = bothSides((side) => {
+    const list = extras?.[side]?.scorers ?? []
+    return list.length > 0 ? list.map(scorerShort).join(', ') : null
+  })
+  if (scorers) lines.push(`${TEAM_DATA_LABELS.scorers} (lig, ${apiDate}): ${scorers}`)
+  const h2h = h2hLine(match)
+  if (h2h) lines.push(`${TEAM_DATA_LABELS.h2h}: ${h2h.head} (${h2h.detail})`)
+  return lines
+}
+
+/**
+ * Bir maçın veri bloğundaki satırlar. "Gol modeli" ve "Piyasa" yalnızca sorulan kategorilerin karşılığıyla
+ * (karşılık yoksa satır yok); "Lig tablosu" satırı her zaman vardır; takım verisi satırları veri varsa.
  * Numara, cevabın maça bağlanacağı tek anahtardır.
  */
 export function matchBlock(item: AiMatchItem, number: number): string {
@@ -104,27 +218,37 @@ export function matchBlock(item: AiMatchItem, number: number): string {
     `Maç öncesi xG: ${xg ? pair(xg.home, xg.away) : MISSING}`,
     `1X2 oranları: ${odds.every((o) => o === null) ? MISSING : odds.map(num).join(' / ')}`,
   ]
-  const model = GOAL_MODEL_LINES.map(([id, label]) => {
-    const result = goalModelPercent(match, id)
-    return `${label} ${result ? `%${result.percent}` : MISSING}`
-  })
+  const model = goalModelLine(item)
   const market = marketLine(item)
   const absences = promptAbsencesLine(match)
   return [
     `#${number} | ${match.time ?? 'saat yok'} | ${match.league ?? 'lig yok'} | ${match.home} - ${match.away}`,
     `Öneriler: ${item.predictions.map(predictionText).join(' ; ')}`,
     `İstatistik: ${stats.join(' ; ')}`,
-    `Gol modeli: ${model.join(' ; ')}`,
+    ...(model ? [model] : []),
     ...(market ? [market] : []),
     tableLine(item),
+    ...teamDataLines(item),
     ...(absences ? [absences] : []),
     `${EVALUATE_LABEL}: ${item.evaluate.map((id) => getCategory(id).label).join(' ; ')}`,
   ].join('\n')
 }
 
+/** "Bugünün tarihi" için: uygulama saat dilimindeki (TSİ) bugün, "20 Aralık 2026 Pazar" */
+export const todayLabel = (): string => formatLongDate(todayInAppZone())
+
+/** KURALLAR'daki "yüzde olasılık değildir" maddesi; oran AI_PERCENT100_HIT_RATE sabitinden */
+export const PERCENT_RULE = `Önerilerdeki hazır yüzde, geçmiş maç istatistiklerinden çıkarılan bir orandır, olasılık değildir. Geçmiş ölçümde yüksek yüzdeler gerçekleşme oranından belirgin yüksek kaldı (%100 gösterilenlerin yaklaşık %${AI_PERCENT100_HIT_RATE}'ü gerçekleşti). Kararını yüzdenin büyüklüğüne değil; Gol modeli, Piyasa, xG, ev/deplasman verileri ve örneklem büyüklüğüne dayandır. Garanti ya da kesinlik iddia etme.`
+
+/** Veri bloğunda takım verisi satırı varsa KURALLAR'a eklenen madde */
+export const TEAM_DATA_RULE = `"${TEAM_DATA_LABELS.goals}", "${TEAM_DATA_LABELS.cleanSheetPct}", "${TEAM_DATA_LABELS.cleanSheet}", "${TEAM_DATA_LABELS.over25}", "${TEAM_DATA_LABELS.first30}", "${TEAM_DATA_LABELS.scorers}" ve "${TEAM_DATA_LABELS.h2h}" satırları sitenin takım verisinden gelen bilgi notlarıdır, tahmin değildir. Hepsi bu sezonun tüm maçlarıdır (iç saha / dış saha ayrımı değildir); parantezdeki tarih verinin alındığı gündür, maç sayısını dikkate al. A–Y attığı–yediği goldür; "${TEAM_DATA_LABELS.first30}" takımın sezon golünün (atılan ya da yenen) ilk 30 dakikaya düşen payıdır; "${TEAM_DATA_LABELS.h2h}" iki takımın son karşılaşmalarıdır. Satır yoksa o veri yoktur.`
+
+const TEAM_DATA_LINE = new RegExp(`^(?:${Object.values(TEAM_DATA_LABELS).map((l) => l.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})[ :(]`, 'm')
+
 function chunkText(args: {
   provider: AiProvider
   dateLabel: string
+  todayLabel: string
   blocks: string[]
   index: number
   total: number
@@ -132,7 +256,7 @@ function chunkText(args: {
   to: number
   matchCount: number
 }): string {
-  const { provider, dateLabel, blocks, index, total, from, to, matchCount } = args
+  const { provider, dateLabel, todayLabel: today, blocks, index, total, from, to, matchCount } = args
   const decisions = AI_DECISIONS.map((d) => d.label).join(', ')
   const part =
     total > 1
@@ -144,13 +268,14 @@ function chunkText(args: {
     'KURALLAR',
     '- Yalnızca aşağıdaki VERİ bloğundaki bilgileri ve kendi aradığın kaynakları kullan.',
     '- Veri uydurma. Bilmediğin ya da bulamadığın bilgi için "bilinmiyor" yaz.',
-    '- Kesinlik iddia etme. Yüzdeler geçmiş maç istatistiklerinden ve oranlardan hesaplanmış olasılık tahminleridir, garanti değildir.',
+    `- ${PERCENT_RULE}`,
     '- "veri yok" yazan alanlar için tahmin yürütme.',
-    `- "Gol modeli" satırı, maç öncesi xG değerlerinden (yoksa gol ortalamasından) Poisson ile hesaplanan ikinci bir tahmindir. Önerideki hazır yüzde ile model arasında ${MODEL_CONFLICT_LIMIT} puandan fazla fark varsa "Model çelişkisi" yazar; bunu kararında dikkate al.`,
-    '- "Piyasa" satırı, bahis oranlarından marj arındırılarak çıkarılan olasılıktır; yalnızca oranı olan kategoriler yazılır. Öneride "Piyasa çelişkisi" yazıyorsa hazır yüzde ile piyasa arasındaki fark büyüktür; bunu kararında dikkate al.',
+    `- "Gol modeli" satırı, maç öncesi xG değerlerinden (yoksa gol ortalamasından) Poisson ile hesaplanan ikinci bir tahmindir; yalnızca "${EVALUATE_LABEL}" satırındaki kategoriler için yazılır. Önerideki hazır yüzde ile model arasında ${MODEL_CONFLICT_LIMIT} puandan fazla fark varsa "Model çelişkisi" yazar; bunu kararında dikkate al.`,
+    `- "Piyasa" satırı, bahis oranlarından marj arındırılarak çıkarılan olasılıktır; yalnızca "${EVALUATE_LABEL}" satırındaki ve oranı olan kategoriler yazılır. Öneride "Piyasa çelişkisi" yazıyorsa hazır yüzde ile piyasa arasındaki fark büyüktür; bunu kararında dikkate al.`,
     `- Önerilerdeki "en az N saha maçı (tahmini)" ifadesi örneklem büyüklüğüdür: ${SAMPLE_HINT}`,
     ...(blocks.some((b) => b.includes('saha maçı (API)')) ? [`- "N saha maçı (API)" ifadesi aynı örneklemin kesin sayısıdır: ${SAMPLE_HINT_EXACT}`] : []),
     `- ${PROMPT_ABSENCES_RULE}`,
+    ...(blocks.some((b) => TEAM_DATA_LINE.test(b)) ? [`- ${TEAM_DATA_RULE}`] : []),
     `- "${TABLE_LABEL}" satırı sitenin kendi doğrulanmış lig tablosundan, maçtan önceki son görüntüden gelir; tablo yoksa ya da güncel olduğu doğrulanamadıysa sayı yazılmaz. Form son maçların sonucudur, soldan sağa eskiden yeniye: G galibiyet, B beraberlik, M mağlubiyet. Bu bilgi aradığın başka bir kaynakla çelişirse kaynağını gerekçede yaz.`,
     '',
     'GÖREV',
@@ -170,7 +295,7 @@ function chunkText(args: {
     blocks.join('\n\n'),
     DATA_END,
     '',
-    AI_PROVIDERS.find((p) => p.id === provider)!.instruction,
+    providerInstruction(provider, today),
   ].join('\n')
 }
 
@@ -184,6 +309,7 @@ export function buildPrompts(
   provider: AiProvider,
   dateLabel: string,
   chunkSize: number = AI_CHUNK_SIZE,
+  today: string = todayLabel(),
 ): PromptChunk[] {
   const total = Math.ceil(items.length / chunkSize)
   return Array.from({ length: total }, (_, i) => {
@@ -191,7 +317,7 @@ export function buildPrompts(
     const from = i * chunkSize + 1
     const to = from + slice.length - 1
     const blocks = slice.map((item, j) => matchBlock(item, from + j))
-    const text = chunkText({ provider, dateLabel, blocks, index: i + 1, total, from, to, matchCount: slice.length })
+    const text = chunkText({ provider, dateLabel, todayLabel: today, blocks, index: i + 1, total, from, to, matchCount: slice.length })
     return { index: i + 1, total, from, to, text }
   })
 }

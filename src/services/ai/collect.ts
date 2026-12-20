@@ -3,7 +3,11 @@ import { CATEGORIES, type CategoryId } from '../../config/categories'
 import type { LeagueTableSnapshot, Match, TeamAlias } from '../../types'
 import type { DayAnalysis } from '../analysis/engine'
 import type { Prediction } from '../analysis/types'
+import { kickoffOf } from '../highlights/highlights'
+import { snapshotAt } from '../league/history'
 import { verifiedTableRows, type MatchTableRows } from '../league/standing'
+import { listCutoff, matchListing, type MatchListing } from '../teamLists/matching'
+import type { TeamList } from '../teamLists/types'
 
 /** Yapay zekâya sorulacak bir maç */
 export interface AiMatchItem {
@@ -14,6 +18,10 @@ export interface AiMatchItem {
   evaluate: CategoryId[]
   /** Prompt'taki "Lig tablosu" satırının kaynağı (withTableRows); yoksa iki taraf da "tablo verisi yok" yazılır */
   table?: MatchTableRows
+  /** Tablo satırlarının geldiği görüntünün yapıştırılma (API: veri) anı, ISO; tablo yoksa yok */
+  tableAt?: string
+  /** Takım listeleri (2.5 ÜST/ALT, kalesini kapatma): kartla aynı kural, maçtan önceki son listeler */
+  listing?: MatchListing
 }
 
 export const byKickoff = (a: Match, b: Match): number =>
@@ -37,6 +45,26 @@ export function collectAiMatches(analysis: DayAnalysis): AiMatchItem[] {
   return [...byMatch.values()].filter((item) => item.evaluate.length > 0).sort((a, b) => byKickoff(a.match, b.match))
 }
 
-/** Her maça, maçtan önceki son görüntüden doğrulanmış lig tablosu satırlarını ekler (kart ve üye paketiyle aynı kural) */
-export const withTableRows = (items: AiMatchItem[], dayMatches: Match[], snapshots: LeagueTableSnapshot[], aliases: TeamAlias[]): AiMatchItem[] =>
-  items.map((item) => ({ ...item, table: verifiedTableRows(item.match, dayMatches, snapshots, aliases) }))
+/**
+ * Her maça, maçtan önceki son görüntüden doğrulanmış lig tablosu satırlarını (kart ve üye paketiyle aynı kural),
+ * o görüntünün tarihini ve kartın takım listelerini (verilirse) ekler. Yalnızca prompt metnine girer.
+ */
+export const withTableRows = (
+  items: AiMatchItem[],
+  dayMatches: Match[],
+  snapshots: LeagueTableSnapshot[],
+  aliases: TeamAlias[],
+  lists: readonly TeamList[] = [],
+  listAliases: readonly TeamAlias[] = [],
+): AiMatchItem[] =>
+  items.map((item) => {
+    const kickoff = kickoffOf(item.match)
+    const snapshot = item.match.league && kickoff ? snapshotAt(snapshots, item.match.league, kickoff) : null
+    const listing = matchListing(item.match, dayMatches, lists, listAliases, listCutoff(item.match) ?? undefined)
+    return {
+      ...item,
+      table: verifiedTableRows(item.match, dayMatches, snapshots, aliases),
+      ...(snapshot ? { tableAt: snapshot.pastedAt } : {}),
+      ...(listing.listed.length > 0 ? { listing } : {}),
+    }
+  })

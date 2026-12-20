@@ -33,6 +33,12 @@ function withOldScorePick(forecast: ReturnType<typeof scoreForecast>, snapshot: 
   return { forecast: oldForecast, snapshot: oldSnapshot.top ? { ...oldSnapshot, best: { home: oldSnapshot.top[0].home, away: oldSnapshot.top[0].away } } : oldSnapshot }
 }
 
+const withoutModelMarketLines = (block: string): string =>
+  block
+    .split('\n')
+    .filter((l) => !/^(Gol modeli|Piyasa): /.test(l))
+    .join('\n')
+
 /** Hesabın tüm çıktıları: listeler (iki sıralama, eşik 0 ve varsayılan eşikler), skor, dondurma, prompt */
 export function analysisOutputs(matches: Match[]) {
   const thresholds = defaultThresholds()
@@ -49,7 +55,9 @@ export function analysisOutputs(matches: Match[]) {
     score: matches.map((m) => ({ id: m.id, ...withOldScorePick(scoreForecast(m), buildScoreSnapshot(m, '2026-10-05T21:00:00.000Z')) })),
     frozen: matches.map((m) => buildPicksForResult({ match: m, dayMatches: matches, thresholds, result: result(m.id), existing: [], now: '2026-10-05T21:00:00.000Z' })),
     frozenAtZero: matches.map((m) => buildPicksForResult({ match: m, dayMatches: matches, thresholds: Object.fromEntries(CATEGORIES.map((c) => [c.id, 0])) as typeof thresholds, result: result(m.id), existing: [], now: '2026-10-05T21:00:00.000Z' })),
-    prompt: collectAiMatches(day).map((item, i) => matchBlock(item, i + 1)),
+    // csv-v3 (21 Aralık 2026): "Gol modeli" ve "Piyasa" satırları bilerek değişti (yalnızca "Değerlendir"deki
+    // kategoriler). Görüntüde bu iki satır iki taraftan da çıkarılır; prompt'un diğer bütün satırları birebir aynı kalmalıdır.
+    prompt: collectAiMatches(day).map((item, i) => withoutModelMarketLines(matchBlock(item, i + 1))),
   }
 }
 

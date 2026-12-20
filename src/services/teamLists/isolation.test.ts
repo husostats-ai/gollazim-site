@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest'
 // istatistik, yapay zekâ prompt'ları, Story/Instagram görselleri, paylaşım metinleri, CSV, öne çıkanlar,
 // seri, lig tablosu, üye paketi ve üye sitesi takım listesi modüllerini, deposunu ya da bileşenini
 // kullanamaz; kullanmaya başlarsa bu test kırılır.
+// İstisna (csv-v3, 21 Aralık 2026): AI ANALİZİ prompt'u kartta gösterilen "2.5 ÜST/ALT" ve "Kalesini kapattığı maç"
+// değerlerini bilgi satırı olarak yazar. Yalnızca okuma; listeler kararı, yüzdeyi, sırayı ve paketi etkilemez.
 
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
@@ -39,6 +41,8 @@ const ISOLATED_FILES = ['src/pages/StatsPage.tsx', 'src/pages/AiPage.tsx', 'src/
 const TEAM_LIST_USE = /teamLists\/|teamListsRepo|teamListAliases|\bTeamList\b|TeamNotes|db\.teamLists/
 /** Yalnızca dondurma: skor kaydında notların ham kaydını yazar (tip ve kayıt fonksiyonu) */
 const WRITERS = ['src/services/results/freeze.ts', 'src/services/results/resultService.ts']
+/** Yalnızca AI ANALİZİ prompt'unun takım verisi satırları (okuma) */
+const AI_PROMPT_READERS = ['src/pages/AiPage.tsx', 'src/services/ai/collect.ts', 'src/services/ai/prompt.ts']
 
 describe('takım listeleri: hesaplara, dışa çıkan metinlere ve üyeye girmez', () => {
   const targets = [...ISOLATED_DIRS.flatMap(files), ...ISOLATED_FILES]
@@ -48,8 +52,8 @@ describe('takım listeleri: hesaplara, dışa çıkan metinlere ve üyeye girmez
     for (const file of [...ISOLATED_FILES, ...WRITERS]) expect(statSync(file).isFile(), file).toBe(true)
   })
 
-  it('takım listesini kullanan yalnızca dondurma kayıt noktaları', () => {
-    expect(targets.filter((file) => TEAM_LIST_USE.test(readFileSync(file, 'utf8'))).sort()).toEqual(WRITERS)
+  it('takım listesini kullanan yalnızca dondurma kayıt noktaları ve AI prompt satırları', () => {
+    expect(targets.filter((file) => TEAM_LIST_USE.test(readFileSync(file, 'utf8'))).sort()).toEqual([...AI_PROMPT_READERS, ...WRITERS].sort())
   })
 
   it('dondurma tarafı yalnızca dondurma fonksiyonunu ve tipini alır (kart bileşeni, depo yazımı yok)', () => {
