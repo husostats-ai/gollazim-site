@@ -20,8 +20,16 @@ describe('h2hSummary', () => {
     expect(s.ilk.slice(0, 10)).toBe('2024-10-01')
     expect(s.son.slice(0, 10)).toBe('2026-05-01')
   })
+  it('yalnızca maç tarihinden önceki son 8 yıl; 8 yıl içinde 3\'ten azsa null', () => {
+    const kick = at('2026-12-19')
+    const old = [g('2017-04-08', A, B, 3, 1), g('2016-12-26', B, A, 0, 3), g('2015-12-01', A, B, 4, 1), g('2014-09-27', B, A, 2, 4)]
+    expect(h2hSummary({ previous_matches_ids: old }, A, B, kick)).toBeNull()
+    const mixed = [g('2018-12-20', A, B, 1, 0), g('2018-12-18', A, B, 1, 0), g('2022-01-01', A, B, 2, 2), g('2025-01-01', B, A, 0, 1), ...old]
+    expect(h2hSummary({ previous_matches_ids: mixed }, A, B, kick)).toMatchObject({ mac: 3, evGalibiyet: 2, berabere: 1, depGalibiyet: 0 })
+  })
+
   it('en çok son 10; 3\'ten az ya da başka takımların maçı sayılmaz', () => {
-    const many = Array.from({ length: 14 }, (_, i) => g(`20${10 + i}-01-01`, A, B, 1, 0))
+    const many = Array.from({ length: 14 }, (_, i) => g(`20${19 + Math.floor(i / 2)}-0${1 + (i % 2) * 6}-01`, A, B, 1, 0))
     expect(h2hSummary({ previous_matches_ids: many }, A, B, at('2026-01-02'))).toMatchObject({ mac: 10, evGalibiyet: 10 })
     expect(h2hSummary({ previous_matches_ids: [g('2025-01-01', A, B, 1, 0), g('2024-01-01', A, 9, 1, 0), g('2023-01-01', A, B, 1, 0)] }, A, B, at('2026-01-01'))).toBeNull()
     expect(h2hSummary(null, A, B, at('2026-01-01'))).toBeNull()
@@ -58,10 +66,15 @@ describe('kart: Takım notları bilgi satırları', () => {
   const m = makeMatch({}, { home: 'Ev FC', away: 'Dep FC', teamExtras: { at: 'x', home: teamExtraOf({ ilk30 } as unknown as ApiTeamEntry), away: {}, h2h: h2hOf(h2h)! } })
 
   it('H2H takım adlarıyla; ilk 30 dakika yalnızca geçerli taraf', () => {
-    expect(h2hNote(m)).toMatchObject({ subject: 'Son 10 karşılaşma', label: 'Ev FC 6 G · 2 B · Dep FC 2 G', value: 'ort. 2,9 gol', detail: '2.5 ÜST 6/10 · KG VAR 5/10 · 03.2021–12.2025' })
+    expect(h2hNote(m)).toMatchObject({ subject: 'Son 10 maç, 2021–2025', label: 'Ev FC 6 G · 2 B · Dep FC 2 G', value: 'ort. 2,9 gol', detail: '2.5 ÜST 6/10 · KG VAR 5/10' })
     expect(first30Notes(m)).toEqual([{ key: 'ilk30|home', subject: 'Ev FC', label: 'İlk 30 dk gol payı', value: 'atılan %27 (12/45 gol)', detail: 'sezon, tüm maçlar' }])
     expect(infoNotes(m)).toHaveLength(2)
   })
+  it('8 yıl kuralından önce üretilmiş dosya: en eski karşılaşma 8 yıldan eskiyse gösterilmez', () => {
+    expect(h2hOf({ ...h2h, ilk: '2008-12-26T15:00:00.000Z' }, '2026-12-19')).toBeNull()
+    expect(h2hOf(h2h, '2026-12-19')).not.toBeNull()
+  })
+
   it('tutarsız H2H ve eksik gol dakikası kaydı alınmaz', () => {
     expect(h2hOf({ ...h2h, mac: 2, evGalibiyet: 0 })).toBeNull()
     expect(h2hOf({ ...h2h, berabere: 3 })).toBeNull()
@@ -69,7 +82,7 @@ describe('kart: Takım notları bilgi satırları', () => {
   })
   it('AI istemine girmez', () => {
     const text = buildPrompts([{ match: m, predictions: [], evaluate: [] }], 'chatgpt', 'x')[0].text
-    expect(text).not.toContain('karşılaşma')
+    expect(text).not.toContain('Son 10 maç')
     expect(text).not.toContain('İlk 30')
   })
 })

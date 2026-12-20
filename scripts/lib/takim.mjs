@@ -186,16 +186,27 @@ export function logoOf(team, relative) {
 /** H2H: en çok bu kadar son karşılaşma; bundan azsa not çıkmaz */
 export const H2H_MAX = 10
 export const H2H_MIN = 3
+/** H2H: yalnızca maç tarihinden önceki son bu kadar yıl */
+export const H2H_YEARS = 8
+
+/** Maç anından H2H_YEARS takvim yılı önce (unix saniye) */
+export const h2hSince = (beforeUnix) => {
+  const d = new Date(beforeUnix * 1000)
+  d.setUTCFullYear(d.getUTCFullYear() - H2H_YEARS)
+  return Math.floor(d.getTime() / 1000)
+}
 
 /**
- * match ucunun h2h.previous_matches_ids listesinden, maçın başlama anından ÖNCE oynanmış son H2H_MAX karşılaşma.
+ * match ucunun h2h.previous_matches_ids listesinden, maçın başlama anından ÖNCE ve son H2H_YEARS yıl içinde
+ * oynanmış son H2H_MAX karşılaşma.
  * Takım kimlikleriyle sayılır (saha değiştiği için ev/dep değil). H2H_MIN'den azsa null.
  */
 export function h2hSummary(h2h, homeId, awayId, beforeUnix) {
   const list = Array.isArray(h2h?.previous_matches_ids) ? h2h.previous_matches_ids : []
   const ok = (n) => Number.isInteger(n) && n >= 0
+  const since = h2hSince(beforeUnix)
   const games = list
-    .filter((m) => Number.isInteger(m?.date_unix) && m.date_unix < beforeUnix && ok(m.team_a_goals) && ok(m.team_b_goals))
+    .filter((m) => Number.isInteger(m?.date_unix) && m.date_unix < beforeUnix && m.date_unix >= since && ok(m.team_a_goals) && ok(m.team_b_goals))
     .filter((m) => (m.team_a_id === homeId && m.team_b_id === awayId) || (m.team_a_id === awayId && m.team_b_id === homeId))
     .sort((a, b) => b.date_unix - a.date_unix)
     .slice(0, H2H_MAX)

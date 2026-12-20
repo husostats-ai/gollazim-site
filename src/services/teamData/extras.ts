@@ -50,20 +50,21 @@ export interface InfoNote {
   detail: string
 }
 
-const monthFmt = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', month: '2-digit', year: 'numeric' })
+const yearFmt = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', year: 'numeric' })
 const oneDecimal = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 /** H2H notu: takım adlarıyla (saha değiştiği için ev/dep değil) */
 export function h2hNote(match: Match): InfoNote | null {
   const h = match.teamExtras?.h2h
   if (!h) return null
-  const range = `${monthFmt.format(new Date(h.first))}–${monthFmt.format(new Date(h.last))}`
+  const [y1, y2] = [yearFmt.format(new Date(h.first)), yearFmt.format(new Date(h.last))]
   return {
     key: 'h2h',
-    subject: `Son ${h.matches} karşılaşma`,
+    // Gerçek tarih aralığı (yalnızca son 8 yıl sayılır): "Son 10 maç, 2019–2026"
+    subject: `Son ${h.matches} maç, ${y1 === y2 ? y1 : `${y1}–${y2}`}`,
     label: `${match.home} ${h.homeWins} G · ${h.draws} B · ${match.away} ${h.awayWins} G`,
     value: `ort. ${oneDecimal.format(h.goals / h.matches)} gol`,
-    detail: `2.5 ÜST ${h.over25}/${h.matches} · KG VAR ${h.btts}/${h.matches} · ${range}`,
+    detail: `2.5 ÜST ${h.over25}/${h.matches} · KG VAR ${h.btts}/${h.matches}`,
   }
 }
 

@@ -164,9 +164,21 @@ function first30Part(p: ApiFirst30Part | undefined): First30Share | null {
   return { goals: p.gol, total: p.toplam, percent: Math.round((100 * p.gol) / p.toplam) }
 }
 
-/** Dosyadaki H2H özeti; tutarsız ya da 3'ten az maçsa null */
-export function h2hOf(h: ApiH2h | null | undefined): H2hSummary | null {
+/** H2H: maç tarihinden önceki son bu kadar yıl (api-gun ile aynı) */
+export const H2H_YEARS = 8
+
+/**
+ * Dosyadaki H2H özeti; tutarsız, 3'ten az maç ya da en eski karşılaşma maç gününden 8 yıldan eskiyse null
+ * (8 yıl kuralından önce üretilmiş dosyalar için koruma: o not gösterilmez).
+ */
+export function h2hOf(h: ApiH2h | null | undefined, matchDay?: string): H2hSummary | null {
   if (!h || !isCount(h.mac) || h.mac < 3 || h.mac > 10) return null
+  if (matchDay && isIso(h.ilk)) {
+    const since = new Date(`${matchDay}T00:00:00Z`)
+    since.setUTCFullYear(since.getUTCFullYear() - H2H_YEARS)
+    // gün sınırında saat dilimi payı: bir gün geriye
+    if (Date.parse(h.ilk) < since.getTime() - 86_400_000) return null
+  }
   const nums = [h.evGalibiyet, h.berabere, h.depGalibiyet, h.gol, h.ust25, h.kgVar]
   if (!nums.every(isCount) || h.evGalibiyet + h.berabere + h.depGalibiyet !== h.mac || h.ust25 > h.mac || h.kgVar > h.mac) return null
   if (!isIso(h.ilk) || !isIso(h.son)) return null
@@ -306,7 +318,7 @@ export function planTeamData(file: TeamDataFile, dayMatches: readonly Match[], a
     if (!view) continue
     const home = teamExtraOf(entryOf(fm.veri, fm.ev.id))
     const away = teamExtraOf(entryOf(fm.veri, fm.dep.id))
-    const h2h = h2hOf(fm.h2h)
+    const h2h = h2hOf(fm.h2h, file.tarih)
     if (Object.keys(home).length > 0 || Object.keys(away).length > 0 || h2h)
       extras.set(match.id, { at: new Date(view.veriAni).toISOString(), home, away, ...(h2h ? { h2h } : {}) })
   }
