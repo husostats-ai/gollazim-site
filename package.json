@@ -21,6 +21,7 @@
     "yayinla": "node scripts/yayinla.mjs",
     "gunluk": "node scripts/gunluk.mjs",
     "api-gun": "node scripts/api-gun.mjs",
+    "sonuc-cek": "node scripts/sonuc-cek.mjs",
     "uye-yayinla": "node scripts/uye-yayinla.mjs",
     "ornek-yayinla": "node scripts/ornek-yayinla.mjs"
   },
