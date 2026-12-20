@@ -1,12 +1,15 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { matchesRepo, resultsRepo } from '../services/data'
+import { matchesRepo, picksRepo, resultsRepo, settingsRepo } from '../services/data'
+import { listedMatchesOf } from '../services/stats/todayLeagues'
 import {
   ApiResultFileError,
   draftFor,
   FIELD_LABELS,
   firstHalfGoals,
+  isSavable,
   parseApiResultFile,
   planImport,
+  relevantMatchIds,
   type ApiResultRow,
   type ImportItem,
   type ImportPlan,
@@ -92,8 +95,15 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
     try {
       const parsed = parseApiResultFile(await file.text())
       const dayMatches = await matchesRepo.listByDate(parsed.tarih)
-      const saved = await resultsRepo.listByMatchIds(dayMatches.map((m) => m.id))
-      const next = planImport(parsed, dayMatches, Object.fromEntries(saved.map((r) => [r.matchId, r])))
+      const [saved, thresholds, marketConflictLimit, dayPicks] = await Promise.all([
+        resultsRepo.listByMatchIds(dayMatches.map((m) => m.id)),
+        settingsRepo.getThresholds(),
+        settingsRepo.getMarketConflictLimit(),
+        picksRepo.listByDate(parsed.tarih),
+      ])
+      // Analiz listeleri: İstatistik ve AppContext'teki kural (listedMatchesOf), o günün kayıtlı ayarlarıyla
+      const listed = relevantMatchIds(dayMatches, listedMatchesOf(dayMatches, thresholds, marketConflictLimit), dayPicks.map((p) => p.matchId))
+      const next = planImport(parsed, dayMatches, Object.fromEntries(saved.map((r) => [r.matchId, r])), listed)
       setPlan(next)
       setSelected(new Set(next.items.filter((i) => i.kind === 'new').map((i) => i.match.id)))
     } catch (err) {
@@ -112,7 +122,8 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
   const onConfirm = async () => {
     if (!plan) return
     setBusy(true)
-    const chosen = plan.items.filter((i) => i.kind !== 'same' && selected.has(i.match.id))
+    // Listede olmayan ve aynı olan satırlar hiçbir durumda yazılmaz
+    const chosen = plan.items.filter((i) => isSavable(i) && selected.has(i.match.id))
     const failed: string[] = []
     let ok = 0
     // Sırayla: her kayıt kendi gününün maçlarını ve dondurulmuş önerilerini okur
@@ -140,16 +151,18 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
   const fresh = plan?.items.filter((i) => i.kind === 'new') ?? []
   const conflicts = plan?.items.filter((i) => i.kind === 'conflict') ?? []
   const same = plan?.items.filter((i) => i.kind === 'same') ?? []
+  const unlisted = plan?.items.filter((i) => i.kind === 'unlisted') ?? []
   const nameDiffs = plan?.unmatched.filter((u) => u.candidate) ?? []
   const unmatched = plan?.unmatched.filter((u) => !u.candidate) ?? []
-  const chosenCount = plan ? plan.items.filter((i) => i.kind !== 'same' && selected.has(i.match.id)).length : 0
+  const chosenCount = plan ? plan.items.filter((i) => isSavable(i) && selected.has(i.match.id)).length : 0
 
   const itemRow = (item: ImportItem) => (
     <label key={item.match.id} className="flex items-start gap-2" data-testid="api-import-item" data-kind={item.kind}>
       <input
         type="checkbox"
         className="mt-1 h-4 w-4 shrink-0 accent-brand"
-        checked={selected.has(item.match.id)}
+        checked={isSavable(item) && selected.has(item.match.id)}
+        disabled={!isSavable(item)}
         onChange={() => toggle(item.match.id)}
       />
       <span className="min-w-0">
@@ -158,6 +171,11 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
           {item.match.home} – {item.match.away}
         </span>
         <span className="block text-xs text-muted">{scoreLine(item.api)}</span>
+        {item.kind === 'unlisted' && (
+          <span className="block text-xs font-semibold text-muted" data-testid="api-import-unlisted-tag">
+            Analiz listesinde yok: kaydedilmez
+          </span>
+        )}
         {item.diffs.map((d) => (
           <span key={d.field} className="block text-xs text-loss-text" data-testid="api-import-diff">
             {FIELD_LABELS[d.field]}: elle {valueText(d.manual)} → API {valueText(d.api)}
@@ -202,7 +220,8 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
       {plan && (
         <div data-testid="api-import-preview">
           <p className="mt-3 text-sm font-semibold">
-            {plan.date} · eşleşen {plan.items.length + plan.noHalfTime.length} · yeni {fresh.length} · elle sonuçla farklı{' '}
+            {plan.date} · eşleşen {plan.items.length + plan.noHalfTime.length} · yeni (listede) {fresh.length} · listede yok{' '}
+            {unlisted.length} · elle sonuçla farklı{' '}
             {conflicts.length} · aynı {same.length} · eşleşmeyen {plan.unmatched.length} · bitmeyen {plan.unfinished.length}
           </p>
           <p className="mt-1 text-xs text-muted">
@@ -210,7 +229,7 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
             yapılır (öneriler dondurulur, istatistik ve seri güncellenir) ve kaynağı "API" olarak işaretlenir.
           </p>
 
-          <Section title="Yeni: elle sonuç yok" count={fresh.length} testId="api-import-new">
+          <Section title="Yeni: analiz listelerinde, elle sonuç yok" count={fresh.length} testId="api-import-new">
             {fresh.map(itemRow)}
           </Section>
           <Section title="Elle girilmiş sonuçla farklı: seçerseniz API değeri yazılır" count={conflicts.length} testId="api-import-conflicts">
@@ -223,6 +242,14 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
                 <Flags api={i.api} keptManual={i.keptManual} manualHtMismatch={i.manualHtMismatch} />
               </p>
             ))}
+          </Section>
+          <Section
+            title="Analiz listesinde yok: kaydedilmez (öneri üretmez, skor istatistiklerine girmesin diye)"
+            count={unlisted.length}
+            testId="api-import-unlisted"
+            open={false}
+          >
+            {unlisted.map(itemRow)}
           </Section>
           <Section title="İlk yarı skoru olmayanlar: yazılamaz" count={plan.noHalfTime.length} testId="api-import-noht">
             {plan.noHalfTime.map(({ api }) => (

@@ -172,8 +172,9 @@ export interface ImportItem {
    * new: elle sonuç yok, kaydedilebilir (varsayılan seçili)
    * same: elle sonuç API ile aynı, yazılmaz
    * conflict: elle sonuç farklı; yalnızca kullanıcı seçerse yazılır (varsayılan seçili değil)
+   * unlisted: elle sonuç yok ve maç o günün analiz listelerinde yok; kaydedilemez (isSavable)
    */
-  kind: 'new' | 'same' | 'conflict'
+  kind: 'new' | 'same' | 'conflict' | 'unlisted'
   diffs: FieldDiff[]
   /** API'de boş olup elle girilmiş değeri olan alanlar: API yazılsa da elle değer korunur */
   keptManual: ScoreField[]
@@ -205,10 +206,15 @@ function candidateFor(row: { home: string; away: string }, dayMatches: Match[]):
 }
 
 /**
- * Önizleme planı. dayMatches: dosyanın günündeki admin maçları; results: o maçların kayıtlı sonuçları.
- * Hiçbir şey yazmaz.
+ * Önizleme planı. dayMatches: dosyanın günündeki admin maçları; results: o maçların kayıtlı sonuçları;
+ * listedIds: o günün analiz listelerindeki maçlar (relevantMatchIds). Hiçbir şey yazmaz.
  */
-export function planImport(file: ApiResultFile, dayMatches: Match[], results: Record<string, MatchResult | undefined>): ImportPlan {
+export function planImport(
+  file: ApiResultFile,
+  dayMatches: Match[],
+  results: Record<string, MatchResult | undefined>,
+  listedIds: ReadonlySet<string>,
+): ImportPlan {
   const byId = new Map(dayMatches.map((m) => [m.id, m]))
   const seen = new Set<string>()
   const plan: ImportPlan = { date: file.tarih, items: [], noHalfTime: [], unmatched: [], unfinished: [], adminWithoutApi: [] }
@@ -237,7 +243,8 @@ export function planImport(file: ApiResultFile, dayMatches: Match[], results: Re
       if (existing.status !== 'completed') diffs.push({ field: 'status', manual: existing.status, api: 'completed' })
     }
     const manualHtMismatch = !!existing && htMinuteMismatch(api, existing.htHome, existing.htAway)
-    plan.items.push({ match, api, existing, kind: !existing ? 'new' : diffs.length === 0 ? 'same' : 'conflict', diffs, keptManual, manualHtMismatch })
+    const kind: ImportItem['kind'] = existing ? (diffs.length === 0 ? 'same' : 'conflict') : listedIds.has(match.id) ? 'new' : 'unlisted'
+    plan.items.push({ match, api, existing, kind, diffs, keptManual, manualHtMismatch })
   }
   for (const api of file.bitmeyenler) {
     const match = byId.get(idOf(api))
@@ -247,6 +254,21 @@ export function planImport(file: ApiResultFile, dayMatches: Match[], results: Re
   plan.adminWithoutApi = dayMatches.filter((m) => !seen.has(m.id))
   return plan
 }
+
+/**
+ * İçe aktarmanın sonuç yazabileceği maçlar: o günün analiz listelerinde (herhangi bir kategori, yüzde sırasıyla
+ * ilk 15; listedMatchesOf ile aynı kural) yer alan maçlar, dondurulmuş önerisi olan maçlar ve widget uyarısı
+ * dondurulmuş maçlar. Listede olmayan maçın sonucu öneri üretmez ama skor tahmini istatistiklerine (ve maça
+ * yazılan skor modeli / takım golü anlık görüntülerine) girer; bu yüzden içe aktarmayla kaydedilmez.
+ */
+export function relevantMatchIds(dayMatches: Match[], listed: readonly Match[], frozenPickMatchIds: Iterable<string>): Set<string> {
+  const ids = new Set<string>([...listed.map((m) => m.id), ...frozenPickMatchIds])
+  for (const m of dayMatches) if (m.uyariAtFreeze) ids.add(m.id)
+  return ids
+}
+
+/** Kullanıcının seçebileceği ve kaydedilebilecek satır: yeni (listede) ya da elle sonuçtan farklı */
+export const isSavable = (item: ImportItem): boolean => item.kind === 'new' || item.kind === 'conflict'
 
 /**
  * Kaydedilecek form taslağı. API'nin boş bıraktığı alan elle girilmiş değeri korur (elle değer silinmez).

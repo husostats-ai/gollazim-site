@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { MatchResult } from '../../types'
 import { makeMatch } from '../analysis/testUtils'
 import { buildMatchId } from '../csv/importer'
-import { ApiResultFileError, draftFor, parseApiResultFile, planImport, type ApiResultRow } from './apiImport'
+import type { Match } from '../../types'
+import { ApiResultFileError, draftFor, isSavable, parseApiResultFile, planImport, relevantMatchIds, type ApiResultFile, type ApiResultRow } from './apiImport'
 import { parseScores } from './validation'
 
 const DAY = '2026-12-19'
@@ -30,6 +31,10 @@ const row = (home: string, away: string, values: Partial<ApiResultRow> = {}): Ap
   golDakikalari: null,
   ...values,
 })
+
+/** Bütün maçlar listede: önceki davranış */
+const planAll = (file: ApiResultFile, matches: Match[], results: Record<string, MatchResult | undefined>) =>
+  planImport(file, matches, results, new Set(matches.map((m) => m.id)))
 
 const fileText = (sonuclar: ApiResultRow[], bitmeyenler: unknown[] = []) =>
   JSON.stringify({ tur: 'gollazim-api-sonuc', surum: 1, tarih: DAY, uretildi: '2026-12-20T08:00:00Z', sonuclar, bitmeyenler })
@@ -97,14 +102,14 @@ describe('doğrulama kuralları', () => {
   it('elle girilmiş İY skoru gol dakikalarıyla uyuşmuyorsa işaretler (Amed – Göztepe örneği)', () => {
     const m = matchOf('Amed', 'Göztepe')
     const api = row('Amed', 'Göztepe', { htHome: 3, htAway: 0, ftHome: 3, ftAway: 0, golDakikalari: { home: ['4', '10', '14'], away: [] } })
-    const plan = planImport(parseApiResultFile(fileText([api])), [m], { [m.id]: manual(m.id, { htHome: 2, ftHome: 3 }) })
+    const plan = planAll(parseApiResultFile(fileText([api])), [m], { [m.id]: manual(m.id, { htHome: 2, ftHome: 3 }) })
     expect(plan.items[0]).toMatchObject({ kind: 'conflict', manualHtMismatch: true })
     expect(plan.items[0].api.uyari).toEqual([])
   })
 
   it('kartı doğrulanamayan satırda elle girilen kart korunur ve fark sayılmaz', () => {
     const m = matchOf('A', 'B')
-    const plan = planImport(parseApiResultFile(fileText([row('A', 'B', { cardsHome: 0, cardsAway: 0 })])), [m], {
+    const plan = planAll(parseApiResultFile(fileText([row('A', 'B', { cardsHome: 0, cardsAway: 0 })])), [m], {
       [m.id]: manual(m.id, { cardsHome: 4, cardsAway: 3 }),
     })
     expect(plan.items[0].kind).toBe('same')
@@ -122,7 +127,7 @@ describe('planImport', () => {
     const file = parseApiResultFile(
       fileText([row('FC Barcelona', 'Real Sociedad'), row('Manchester City', 'Hull City'), row('Atalanta', 'Napoli', { ftAway: 1 })]),
     )
-    const plan = planImport(file, [barca, city, other], {
+    const plan = planAll(file, [barca, city, other], {
       [city.id]: manual(city.id, {}),
       [other.id]: manual(other.id, { cornersHome: null, cornersAway: null }),
     })
@@ -139,7 +144,7 @@ describe('planImport', () => {
   })
 
   it('elle girilen "Tamamlanmadı" durumunu fark olarak gösterir', () => {
-    const plan = planImport(parseApiResultFile(fileText([row('FC Barcelona', 'Real Sociedad')])), [barca], {
+    const plan = planAll(parseApiResultFile(fileText([row('FC Barcelona', 'Real Sociedad')])), [barca], {
       [barca.id]: manual(barca.id, { status: 'pending' }),
     })
     expect(plan.items[0].kind).toBe('conflict')
@@ -148,7 +153,7 @@ describe('planImport', () => {
 
   it("API'de boş alan elle girilen değeri silmez ve fark sayılmaz", () => {
     const api = row('FC Barcelona', 'Real Sociedad', { cardsHome: null, cardsAway: null })
-    const plan = planImport(parseApiResultFile(fileText([api])), [barca], { [barca.id]: manual(barca.id, { cardsHome: 1, cardsAway: 3 }) })
+    const plan = planAll(parseApiResultFile(fileText([api])), [barca], { [barca.id]: manual(barca.id, { cardsHome: 1, cardsAway: 3 }) })
     expect(plan.items[0].kind).toBe('same')
     expect(plan.items[0].keptManual).toEqual(['cardsHome', 'cardsAway'])
     const { draft } = draftFor(plan.items[0])
@@ -162,7 +167,7 @@ describe('planImport', () => {
         [{ apiId: 9, date: DAY, time: '18:00', league: 'X', home: 'Atalanta', away: 'Napoli', durum: 'ertelendi', apiDurum: 'suspended' }],
       ),
     )
-    const plan = planImport(file, [barca, city, other], {})
+    const plan = planAll(file, [barca, city, other], {})
     expect(plan.items).toEqual([])
     expect(plan.unmatched.map((u) => [u.api.home, u.candidate?.home])).toEqual([
       ['Barcelona', 'FC Barcelona'],
@@ -174,12 +179,33 @@ describe('planImport', () => {
   })
 
   it('üretilen taslak elle giriş doğrulamasından geçer', () => {
-    const plan = planImport(parseApiResultFile(fileText([row('FC Barcelona', 'Real Sociedad', { cornersHome: null, cornersAway: null })])), [barca], {})
+    const plan = planAll(parseApiResultFile(fileText([row('FC Barcelona', 'Real Sociedad', { cornersHome: null, cornersAway: null })])), [barca], {})
     const { draft, status } = draftFor(plan.items[0])
     const parsed = parseScores(draft, status)
     expect(parsed).toEqual({
       ok: true,
       scores: { htHome: 1, htAway: 0, ftHome: 3, ftAway: 0, cornersHome: null, cornersAway: null, cardsHome: 2, cardsAway: 3 },
     })
+  })
+
+  it('listede olmayan ve elle sonucu olmayan maç ayrı gruba düşer ve kaydedilemez', () => {
+    const file = parseApiResultFile(fileText([row('FC Barcelona', 'Real Sociedad'), row('Manchester City', 'Hull City'), row('Atalanta', 'Napoli', { ftAway: 1 })]))
+    // Yalnız Barcelona listede; Atalanta listede değil ama elle sonucu var (farklı), City listede değil ve sonucu yok
+    const plan = planImport(file, [barca, city, other], { [other.id]: manual(other.id, {}) }, new Set([barca.id]))
+    expect(plan.items.map((i) => [i.match.home, i.kind, isSavable(i)])).toEqual([
+      ['FC Barcelona', 'new', true],
+      ['Manchester City', 'unlisted', false],
+      ['Atalanta', 'conflict', true],
+    ])
+  })
+})
+
+describe('relevantMatchIds', () => {
+  it('listedeki maçlar, dondurulmuş önerisi olanlar ve widget uyarısı dondurulmuş maçlar', () => {
+    const a = matchOf('A', 'B')
+    const b = matchOf('C', 'D')
+    const c = { ...matchOf('E', 'F'), uyariAtFreeze: { day: DAY } as Match['uyariAtFreeze'] }
+    const d = matchOf('G', 'H')
+    expect([...relevantMatchIds([a, b, c, d], [a], [b.id])].sort()).toEqual([a.id, b.id, c.id].sort())
   })
 })
