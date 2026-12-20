@@ -1,0 +1,293 @@
+#!/usr/bin/env node
+// FootyStats API'den bir günün maçlarını matches_expanded CSV biçiminde üretir (yerel araç, yayına bağlı değil).
+//
+//   npm run api-gun -- [--tarih YYYY-AA-GG] [--karsilastir <csv yolu>]
+//
+// Anahtar yalnızca FOOTYSTATS_KEY ortam değişkeninden okunur ve hiçbir yere yazılmaz.
+// Lig ayarı: ~/.gollazim/ligler.json  ([{ adminAdi, apiAdi, acik }], sezon kimliği her çalışmada API'den çözülür)
+// Çıktı:     ~/gollazim-analiz/api-csv/  (matches_api-<gün>.csv, matches_api-<gün>-ek.json, rapor-<gün>.md, ham/<gün>/)
+// Siteye, analiz motoruna, eşiklere ya da kurallara dokunmaz; motor yalnızca karşılaştırma için okunur.
+
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import {
+  ApiError, PRE_MATCH_COLUMNS, PPG_COLUMNS, ODDS_COLUMNS, FIELD_OF, buildRow, classifyValue, compareRows, createClient, differingColumns,
+  istanbulDate, istanbulTime, maskWith, matchState, resolveLeagues, tableRowsOf, teamStatsOf, toCsv, todayIstanbul, utcDaysCovering,
+} from './lib/api-gun.mjs'
+import { analyzeCsv, loadEngine, percentOf } from './lib/api-gun-motor.mjs'
+
+const HELP = `Kullanım: npm run api-gun -- [--tarih YYYY-AA-GG] [--karsilastir <csv yolu>]
+  --tarih        Hedef gün (İstanbul). Verilmezse bugün.
+  --karsilastir  Aynı günün matches_expanded CSV'si: kolon ve motor listesi karşılaştırması yapılır.
+Gerekli: FOOTYSTATS_KEY ortam değişkeni, ~/.gollazim/ligler.json`
+
+const OUT = join(homedir(), 'gollazim-analiz', 'api-csv')
+const LEAGUES_FILE = join(homedir(), '.gollazim', 'ligler.json')
+
+async function main() {
+  const { values } = parseArgs({ options: { tarih: { type: 'string' }, karsilastir: { type: 'string' }, yardim: { type: 'boolean', short: 'h' } } })
+  if (values.yardim) return console.log(HELP)
+  const key = process.env.FOOTYSTATS_KEY
+  if (!key) throw new ApiError('FOOTYSTATS_KEY ortam değişkeni tanımlı değil; çıkılıyor.')
+  const date = values.tarih ?? todayIstanbul()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ApiError(`--tarih YYYY-AA-GG olmalı: ${date}`)
+  if (!existsSync(LEAGUES_FILE)) throw new ApiError(`Lig ayarı yok: ${LEAGUES_FILE}`)
+  if (values.karsilastir && !existsSync(values.karsilastir)) throw new ApiError(`Karşılaştırma CSV'si yok: ${values.karsilastir}`)
+  const config = JSON.parse(readFileSync(LEAGUES_FILE, 'utf8'))
+
+  mkdirSync(OUT, { recursive: true })
+  const client = createClient({ key, rawDir: join(OUT, 'ham', date) })
+  const nowUnix = Math.floor(Date.now() / 1000)
+
+  // 1) Ligler: yalnız seçili ligler, sezon kimlikleri her çalışmada çözülür
+  const chosen = await client.getAll('league-list', { chosen_leagues_only: 'true' }, 'league-list-secili')
+  const lg = resolveLeagues(config, chosen)
+  const bySeason = new Map(lg.active.map((l) => [l.seasonId, l]))
+
+  // 2) Günün maçları: İstanbul günü iki UTC gününe yayılır
+  const seen = new Map()
+  let closedLeagueMatches = 0
+  for (const day of utcDaysCovering(date)) {
+    for (const m of await client.getAll('todays-matches', { date: day }, `todays-matches-${day}`)) {
+      if (istanbulDate(m.date_unix) !== date) continue
+      if (!bySeason.has(m.competition_id)) {
+        closedLeagueMatches++
+        continue
+      }
+      seen.set(m.id, m)
+    }
+  }
+  const matches = [...seen.values()].sort((a, b) => a.date_unix - b.date_unix || a.id - b.id)
+
+  // 3) Lig başına takım istatistiği ve tablo: başlamamış maçlar için güncel, başlamışlar için max_time = date_unix − 1
+  const snapshots = new Map() // `${seasonId}|${maxTime|guncel}` -> { teams: Map, tables }
+  const snapKey = (m) => {
+    const started = m.date_unix <= nowUnix || matchState(m, nowUnix) === 'bitti'
+    return `${m.competition_id}|${started ? m.date_unix - 1 : 'guncel'}`
+  }
+  for (const k of new Set(matches.map(snapKey))) {
+    const [seasonId, mt] = k.split('|')
+    const p = mt === 'guncel' ? { season_id: seasonId } : { season_id: seasonId, max_time: mt }
+    const teams = await client.getAll('league-teams', { ...p, include: 'stats' }, `league-teams-${seasonId}-${mt}`)
+    let tables = null
+    try {
+      tables = (await client.get('league-tables', p, `league-tables-${seasonId}-${mt}`)).data
+    } catch (e) {
+      tables = { hata: String(e.message) }
+    }
+    snapshots.set(k, { teams: new Map(teams.map((t) => [t.id, t])), tables })
+  }
+
+  // 4) Satırlar
+  const rows = []
+  const extra = []
+  const nameDiffs = []
+  const emptyCount = {}
+  for (const m of matches) {
+    const league = bySeason.get(m.competition_id)
+    const [country, leagueName] = league.adminAdi.split(' · ')
+    const snap = snapshots.get(snapKey(m))
+    const ht = snap.teams.get(m.homeID)
+    const at = snap.teams.get(m.awayID)
+    const home = ht?.cleanName ?? m.home_name
+    const away = at?.cleanName ?? m.away_name
+    for (const [side, team, apiName, out] of [['ev', ht, m.home_name, home], ['dep', at, m.away_name, away]]) {
+      if (!team) nameDiffs.push({ mac: m.id, taraf: side, durum: 'takım league-teams yanıtında yok, maç adı kullanıldı', ad: apiName })
+      else if (out !== apiName) nameDiffs.push({ mac: m.id, taraf: side, durum: 'cleanName maçtaki addan farklı', cleanName: out, macAdi: apiName })
+    }
+    const { row, empty } = buildRow(m, { country, league: leagueName, home, away })
+    empty.forEach((h) => (emptyCount[h] = (emptyCount[h] ?? 0) + 1))
+    const preFlags = PRE_MATCH_COLUMNS.map((h) => [h, classifyValue(FIELD_OF[h], m[FIELD_OF[h]])]).filter(([, c]) => c)
+    const state = matchState(m, nowUnix)
+    rows.push(row)
+    extra.push({
+      id: m.id, saat: istanbulTime(m.date_unix), lig: league.adminAdi, seasonId: m.competition_id, durum: state, apiStatus: m.status,
+      mac: `${home} - ${away}`,
+      zaman: snapKey(m).endsWith('guncel') ? 'güncel (maç başlamadı)' : `max_time ${m.date_unix - 1}`,
+      eksikKolonlar: empty,
+      veriYok: preFlags.filter(([, c]) => c === 'veri yok').map(([h]) => h),
+      oranYok: preFlags.filter(([, c]) => c === 'oran yok').map(([h]) => h),
+      ev: { ...teamStatsOf(ht), tablo: tableRowsOf(snap.tables, m.homeID) },
+      dep: { ...teamStatsOf(at), tablo: tableRowsOf(snap.tables, m.awayID) },
+    })
+  }
+
+  const csvPath = join(OUT, `matches_api-${date}.csv`)
+  const csvText = toCsv(rows)
+  writeFileSync(csvPath, csvText)
+  writeFileSync(join(OUT, `matches_api-${date}-ek.json`), JSON.stringify(extra, null, 2))
+
+  // 5) Admin ayrıştırıcısı ve motor
+  const eng = await loadEngine()
+  try {
+    const apiRes = analyzeCsv(eng, csvText, date, 'api')
+    let cmp = null
+    if (values.karsilastir) cmp = compareWith(eng, values.karsilastir, csvText, apiRes, date)
+    const report = renderReport({ date, lg, matches, extra, nameDiffs, emptyCount, closedLeagueMatches, apiRes, cmp, client, csvPath, nowUnix, karsilastir: values.karsilastir })
+    const reportPath = join(OUT, `rapor-${date}.md`)
+    writeFileSync(reportPath, report)
+    printSummary({ date, lg, extra, apiRes, cmp, client, csvPath, reportPath })
+  } finally {
+    await eng.close()
+  }
+}
+
+// ---------------------------------------------------------------- karşılaştırma
+
+function compareWith(eng, csvFile, apiText, apiRes, date) {
+  const userText = readFileSync(csvFile, 'utf8')
+  const apiRows = eng.parser.parseCsv(apiText).rows
+  const userRows = eng.parser.parseCsv(userText).rows
+  const inDay = (r) => Number(r.date_unix) > 0 && istanbulDate(Number(r.date_unix)) === date
+  const cols = compareRows(apiRows, userRows, inDay)
+  const userRes = analyzeCsv(eng, userText, date, 'csv')
+
+  const idOf = (r) => eng.importer.buildMatchId(date, r['Home Team'].trim(), r['Away Team'].trim())
+  const pairById = new Map(cols.pairs.map(([a, c]) => [idOf(c), [a, c]]))
+  const common = new Set(pairById.keys())
+  const apiCommon = analyzeOn(eng, apiRes.dayMatches.filter((m) => common.has(m.id)), apiRes.thresholds)
+  const userCommon = analyzeOn(eng, userRes.dayMatches.filter((m) => common.has(m.id)), apiRes.thresholds)
+
+  return {
+    cols, userRes,
+    motorTum: listDiff(eng, apiRes, userRes, pairById, apiRes.thresholds),
+    motorOrtak: listDiff(eng, apiCommon, userCommon, pairById, apiRes.thresholds),
+  }
+}
+
+function analyzeOn(eng, dayMatches, thresholds) {
+  const analysis = eng.engine.analyzeDay(dayMatches, thresholds, 'percent')
+  return { dayMatches, analysis, listed: eng.engine.listedCategoriesByMatch(analysis) }
+}
+
+/** Kategori bazında listeye giren maç farkları ve olası nedenleri */
+function listDiff(eng, apiRes, userRes, pairById, thresholds) {
+  const byIdApi = new Map(apiRes.dayMatches.map((m) => [m.id, m]))
+  const byIdUser = new Map(userRes.dayMatches.map((m) => [m.id, m]))
+  return eng.categories.CATEGORIES.map((cat) => {
+    const a = new Set(apiRes.analysis[cat.id].predictions.map((p) => p.match.id))
+    const u = new Set(userRes.analysis[cat.id].predictions.map((p) => p.match.id))
+    const explain = (id) => {
+      const ma = byIdApi.get(id)
+      const mu = byIdUser.get(id)
+      if (!mu) return { mac: label(ma), neden: "maç yalnızca API'de (CSV'de yok)", api: percentOf(eng, ma, cat.id) }
+      if (!ma) return { mac: label(mu), neden: "maç yalnızca CSV'de (API'de yok)", csv: percentOf(eng, mu, cat.id) }
+      const pa = percentOf(eng, ma, cat.id)
+      const pu = percentOf(eng, mu, cat.id)
+      const [ra, rc] = pairById.get(id) ?? []
+      const diffCols = ra ? differingColumns(ra, rc) : []
+      const t = thresholds[cat.id]
+      let neden
+      if (pa.percent === undefined || pu.percent === undefined) neden = 'bir tarafta veri eksik'
+      else if (pa.percent === pu.percent) neden = `yüzde aynı (%${pa.percent}); fark ilk ${eng.categories.MAX_MATCHES_PER_CATEGORY} sıralamasından (diğer maçların yüzdesi değişti ya da fazladan maç var)`
+      else if ((pa.percent >= t) !== (pu.percent >= t)) neden = `eşik %${t}: API %${pa.percent}, CSV %${pu.percent}`
+      else neden = `ikisi de eşik üstü (API %${pa.percent}, CSV %${pu.percent}); fark ilk ${eng.categories.MAX_MATCHES_PER_CATEGORY} sıralamasından`
+      return { mac: label(ma), neden, api: pa, csv: pu, farkliKolonlar: diffCols.filter((h) => !ODDS_COLUMNS.includes(h) && !/Current/.test(h)), farkliOranKolonu: diffCols.filter((h) => ODDS_COLUMNS.includes(h)).length }
+    }
+    return {
+      id: cat.id, ad: cat.label, esik: thresholds[cat.id], apiSayi: a.size, csvSayi: u.size,
+      yalnizApi: [...a].filter((x) => !u.has(x)).map(explain),
+      yalnizCsv: [...u].filter((x) => !a.has(x)).map(explain),
+    }
+  })
+}
+const label = (m) => `${m.time ?? ''} ${m.league ?? ''}: ${m.home} - ${m.away}`.trim()
+
+// ---------------------------------------------------------------- rapor
+
+function renderReport({ date, lg, matches, extra, nameDiffs, emptyCount, closedLeagueMatches, apiRes, cmp, client, csvPath, karsilastir }) {
+  const L = []
+  const states = extra.reduce((m, e) => ((m[e.durum] = (m[e.durum] ?? 0) + 1), m), {})
+  const meta = client.meta()
+  L.push(`# api-gun: ${date} (İstanbul)`, '')
+  L.push(`- Seçili lig (API): **${lg.chosenCount}**; ayarda açık ve seçili: **${lg.active.length}**`)
+  if (lg.notChosen.length) L.push(`- Ayarda açık ama API'de seçili değil: ${lg.notChosen.map((c) => c.apiAdi).join(', ')}`)
+  if (lg.chosenButClosed.length) L.push(`- API'de seçili ama ayarda kapalı: ${lg.chosenButClosed.map((c) => c.apiAdi).join(', ')}`)
+  if (lg.unconfigured.length) L.push(`- API'de seçili, ayarda hiç yok: ${lg.unconfigured.join(', ')}`)
+  L.push(`- Maç: **${matches.length}** (${Object.entries(states).map(([k, v]) => `${k} ${v}`).join(', ')}); kapalı liglerden atlanan ${closedLeagueMatches}`)
+  L.push(`- İstek: **${client.count()}**; kalan saatlik limit ${meta?.remaining ?? '?'} / ${meta?.limit ?? '?'}`)
+  L.push(`- Çıktı: \`${csvPath}\``, '')
+
+  L.push('## Lig bazında maç', '', '| Lig | Maç |', '|---|---|')
+  const perLeague = extra.reduce((m, e) => ((m[e.lig] = (m[e.lig] ?? 0) + 1), m), {})
+  Object.entries(perLeague).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => L.push(`| ${k} | ${v} |`))
+
+  L.push('', '## İşaretli maçlar', '', '| Saat | Lig | Maç | Durum | Takım/tablo zamanı | Boş kolon | Veri yok (maç öncesi) | Oran yok |', '|---|---|---|---|---|---|---|---|')
+  for (const e of extra.filter((x) => x.durum !== 'baslamadi' || x.eksikKolonlar.length || x.veriYok.length)) {
+    L.push(`| ${e.saat} | ${e.lig} | ${e.mac} | ${e.durum} | ${e.zaman} | ${e.eksikKolonlar.join(', ') || '—'} | ${e.veriYok.join(', ') || '—'} | ${e.oranYok.length} |`)
+  }
+  const oranYok = extra.reduce((m, e) => (e.oranYok.forEach((h) => (m[h] = (m[h] ?? 0) + 1)), m), {})
+  L.push('', '## Oran yok (API değeri 0 → CSV\'de N/A)', '', '| Kolon | Maç |', '|---|---|')
+  Object.entries(oranYok).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => L.push(`| ${k} | ${v}/${extra.length} |`))
+  L.push('', `Boş kalan kolon (API alanı hiç gelmedi): ${Object.keys(emptyCount).length ? Object.entries(emptyCount).map(([k, v]) => `${k} (${v})`).join(', ') : 'yok'}`)
+  L.push('', `Takım adı notları: ${nameDiffs.length ? '' : 'yok (bütün adlar league-teams cleanName ile maçtaki adla aynı)'}`)
+  nameDiffs.forEach((d) => L.push(`- ${JSON.stringify(d)}`))
+
+  L.push('', '## Admin ayrıştırıcısı (importCsv, değiştirilmeden)', '')
+  L.push(`- Okunan satır ${apiRes.parsed.totalRows}, maç ${apiRes.parsed.matches.length}, hedef gün ${apiRes.dayMatches.length}`)
+  L.push(`- Uyarı: ${apiRes.parsed.warnings.length ? apiRes.parsed.warnings.join(' / ') : 'yok'}`)
+  L.push(`- Bulunamayan alan: ${apiRes.parsed.missingFields.join(', ') || 'yok'}`)
+
+  if (cmp) {
+    const c = cmp.cols
+    L.push('', `## Karşılaştırma: \`${karsilastir}\``, '')
+    L.push(`- Ortak maç: **${c.ortak}**`)
+    L.push(`- Yalnızca API'de: ${Object.values(c.yalnizApi).reduce((s, v) => s + v, 0)} — ${Object.entries(c.yalnizApi).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '—'}`)
+    L.push(`- Yalnızca CSV'de: ${Object.values(c.yalnizCsv).reduce((s, v) => s + v, 0)} — ${c.yalnizCsvMaclar.join('; ') || '—'}`)
+    L.push(`- Takım adı farkı (ortak maçlarda): ${c.adFarki.length ? c.adFarki.map((d) => `${d.api} ↔ ${d.csv}`).join('; ') : 'yok'}`)
+    const section = (title, filter) => {
+      const list = c.kolonlar.filter((k) => filter(k.kolon))
+      const eq = list.filter((k) => k.farkli === 0)
+      L.push('', `### ${title}`, '', `${list.length} kolonun ${eq.length}'i bütün ortak maçlarda eşit.`, '')
+      const dif = list.filter((k) => k.farkli > 0)
+      if (dif.length) {
+        L.push('| Kolon | Eşit | Farklı | Örnek (API / CSV) |', '|---|---|---|---|')
+        dif.forEach((k) => L.push(`| ${k.kolon} | ${k.esit} | ${k.farkli} | ${k.ornek.map((o) => `${o.mac}: ${o.api} / ${o.csv}`).join('; ')} |`))
+      }
+    }
+    section('Maç öncesi istatistik ve diğer kolonlar (oran ve PPG hariç)', (h) => !ODDS_COLUMNS.includes(h) && !PPG_COLUMNS.includes(h))
+    section('PPG kolonları', (h) => PPG_COLUMNS.includes(h))
+    section('Oran kolonları', (h) => ODDS_COLUMNS.includes(h))
+
+    for (const [title, diff] of [['Motor listeleri: ortak maçlar (kolon etkisi)', cmp.motorOrtak], ['Motor listeleri: bütün maçlar (fazladan maç etkisi dahil)', cmp.motorTum]]) {
+      L.push('', `## ${title}`, '', 'analyzeDay, sıralama "percent", varsayılan eşikler, varsayılan piyasa çelişkisi sınırı (AppContext liste kuralı).', '')
+      L.push('| Kategori | Eşik | API listesi | CSV listesi | Yalnız API | Yalnız CSV |', '|---|---|---|---|---|---|')
+      diff.forEach((d) => L.push(`| ${d.ad} | ${d.esik} | ${d.apiSayi} | ${d.csvSayi} | ${d.yalnizApi.length} | ${d.yalnizCsv.length} |`))
+      for (const d of diff.filter((x) => x.yalnizApi.length || x.yalnizCsv.length)) {
+        L.push('', `**${d.ad}**`)
+        for (const [side, list] of [['yalnız API listesinde', d.yalnizApi], ['yalnız CSV listesinde', d.yalnizCsv]]) {
+          list.forEach((x) => L.push(`- ${side}: ${x.mac} — ${x.neden}${x.farkliKolonlar?.length ? `; farklı kolonlar: ${x.farkliKolonlar.join(', ')}` : x.farkliKolonlar ? '; oran ve PPG dışında kolon farkı yok' : ''}${x.farkliOranKolonu ? ` (+${x.farkliOranKolonu} oran kolonu)` : ''}`))
+        }
+      }
+    }
+  }
+
+  L.push('', '## İstekler', '', '| # | İstek (key=***) | HTTP | Kalan |', '|---|---|---|---|')
+  client.log.forEach((r, i) => L.push(`| ${i + 1} | \`${r.istek}\` | ${r.http} | ${r.kalan ?? ''} |`))
+  return L.join('\n') + '\n'
+}
+
+function printSummary({ date, lg, extra, apiRes, cmp, client, csvPath, reportPath }) {
+  const meta = client.meta()
+  const states = extra.reduce((m, e) => ((m[e.durum] = (m[e.durum] ?? 0) + 1), m), {})
+  console.log(`api-gun ${date}: ${extra.length} maç (${Object.entries(states).map(([k, v]) => `${k} ${v}`).join(', ')}), ${lg.active.length} açık lig (API'de seçili ${lg.chosenCount})`)
+  if (lg.chosenButClosed.length) console.log(`  API'de seçili ama ayarda kapalı: ${lg.chosenButClosed.map((c) => c.apiAdi).join(', ')}`)
+  if (lg.notChosen.length) console.log(`  Ayarda açık ama seçili değil: ${lg.notChosen.map((c) => c.apiAdi).join(', ')}`)
+  console.log(`  Ayrıştırıcı: ${apiRes.parsed.matches.length} maç, uyarı ${apiRes.parsed.warnings.length}`)
+  if (cmp) {
+    const dif = cmp.cols.kolonlar.filter((k) => k.farkli > 0)
+    console.log(`  Karşılaştırma: ortak ${cmp.cols.ortak}, farklı kolon ${dif.length} (oran ${dif.filter((k) => ODDS_COLUMNS.includes(k.kolon)).length}, PPG ${dif.filter((k) => PPG_COLUMNS.includes(k.kolon)).length})`)
+    const n = (d) => d.reduce((s, x) => s + x.yalnizApi.length + x.yalnizCsv.length, 0)
+    console.log(`  Motor liste farkı: ortak maçlarda ${n(cmp.motorOrtak)}, bütün maçlarda ${n(cmp.motorTum)}`)
+  }
+  console.log(`  İstek: ${client.count()} (kalan ${meta?.remaining ?? '?'} / ${meta?.limit ?? '?'})`)
+  console.log(`  CSV: ${csvPath}\n  Rapor: ${reportPath}`)
+}
+
+main().catch((e) => {
+  const mask = maskWith(process.env.FOOTYSTATS_KEY ?? '')
+  console.error(`api-gun: ${mask(e instanceof ApiError ? e.message : e?.stack ?? e)}`)
+  process.exit(e instanceof ApiError ? 2 : 1)
+})

@@ -20,6 +20,7 @@
     "gun-secici:e2e": "node scripts/gun-secici-e2e.mjs",
     "yayinla": "node scripts/yayinla.mjs",
     "gunluk": "node scripts/gunluk.mjs",
+    "api-gun": "node scripts/api-gun.mjs",
     "uye-yayinla": "node scripts/uye-yayinla.mjs",
     "ornek-yayinla": "node scripts/ornek-yayinla.mjs"
   },
