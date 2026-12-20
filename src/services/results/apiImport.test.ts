@@ -3,7 +3,7 @@ import type { MatchResult } from '../../types'
 import { makeMatch } from '../analysis/testUtils'
 import { buildMatchId } from '../csv/importer'
 import type { Match } from '../../types'
-import { ApiResultFileError, draftFor, isSavable, parseApiResultFile, planImport, relevantMatchIds, type ApiResultFile, type ApiResultRow } from './apiImport'
+import { ApiResultFileError, draftFor, isSavable, parseApiResultFile, planImport, relevantMatchIds, suspectZeroCards, type ApiResultFile, type ApiResultRow } from './apiImport'
 import { parseScores } from './validation'
 
 const DAY = '2026-12-19'
@@ -207,5 +207,20 @@ describe('relevantMatchIds', () => {
     const c = { ...matchOf('E', 'F'), uyariAtFreeze: { day: DAY } as Match['uyariAtFreeze'] }
     const d = matchOf('G', 'H')
     expect([...relevantMatchIds([a, b, c, d], [a], [b.id])].sort()).toEqual([a.id, b.id, c.id].sort())
+  })
+})
+
+describe('API şüpheli (0 kart)', () => {
+  it('API 0, elle ≥ 2: taraf işaretlenir; elle 1 ya da API 0 değilse işaretlenmez', () => {
+    expect(suspectZeroCards({ cardsHome: 0, cardsAway: 3 }, { cardsHome: 2, cardsAway: 3 })).toEqual(['home'])
+    expect(suspectZeroCards({ cardsHome: 0, cardsAway: 0 }, { cardsHome: 1, cardsAway: 4 })).toEqual(['away'])
+    expect(suspectZeroCards({ cardsHome: 1, cardsAway: 0 }, { cardsHome: 2, cardsAway: 1 })).toEqual([])
+    expect(suspectZeroCards({ cardsHome: 0, cardsAway: 0 }, undefined)).toEqual([])
+  })
+
+  it('plan satırında yer alır; elle sonuçla farklı olduğu için varsayılan seçili değildir', () => {
+    const m = matchOf('Kart', 'Sıfır')
+    const plan = planAll(parseApiResultFile(fileText([row('Kart', 'Sıfır', { cardsHome: 0 })])), [m], { [m.id]: manual(m.id, { cardsHome: 3, cardsAway: 3 }) })
+    expect(plan.items[0]).toMatchObject({ kind: 'conflict', suspectZeroCards: ['home'] })
   })
 })

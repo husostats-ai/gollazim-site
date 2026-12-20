@@ -180,6 +180,20 @@ export interface ImportItem {
   keptManual: ScoreField[]
   /** Elle girilmiş İY skoru API'nin gol dakikalarıyla uyuşmuyor (yalnızca uyarı) */
   manualHtMismatch: boolean
+  /** API bir takıma 0 kart veriyor, elle girilen ≥ 2: satır varsayılan seçili gelmez, "API şüpheli (0 kart)" etiketi */
+  suspectZeroCards: ('home' | 'away')[]
+}
+
+/** Elle girilen kart bu sayıdan azsa API'nin 0'ı şüpheli sayılmaz */
+export const SUSPECT_ZERO_CARDS_MANUAL_MIN = 2
+
+/** API 0 kart, elle ≥ 2 olan taraflar */
+export function suspectZeroCards(api: Pick<ApiResultRow, 'cardsHome' | 'cardsAway'>, existing: Pick<MatchResult, 'cardsHome' | 'cardsAway'> | undefined): ('home' | 'away')[] {
+  if (!existing) return []
+  const sides: ('home' | 'away')[] = []
+  if (api.cardsHome === 0 && (existing.cardsHome ?? -1) >= SUSPECT_ZERO_CARDS_MANUAL_MIN) sides.push('home')
+  if (api.cardsAway === 0 && (existing.cardsAway ?? -1) >= SUSPECT_ZERO_CARDS_MANUAL_MIN) sides.push('away')
+  return sides
 }
 
 export interface ImportPlan {
@@ -244,7 +258,7 @@ export function planImport(
     }
     const manualHtMismatch = !!existing && htMinuteMismatch(api, existing.htHome, existing.htAway)
     const kind: ImportItem['kind'] = existing ? (diffs.length === 0 ? 'same' : 'conflict') : listedIds.has(match.id) ? 'new' : 'unlisted'
-    plan.items.push({ match, api, existing, kind, diffs, keptManual, manualHtMismatch })
+    plan.items.push({ match, api, existing, kind, diffs, keptManual, manualHtMismatch, suspectZeroCards: suspectZeroCards(api, existing) })
   }
   for (const api of file.bitmeyenler) {
     const match = byId.get(idOf(api))

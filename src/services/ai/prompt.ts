@@ -1,7 +1,7 @@
 import { AI_CHUNK_SIZE, AI_DECISIONS, AI_PROVIDERS, type AiProvider } from '../../config/ai'
 import { getCategory } from '../../config/categories'
 import { formatNumber } from '../../utils/format'
-import { RELIABILITY_LABELS, SAMPLE_HINT, sampleText } from '../analysis/reliability'
+import { RELIABILITY_LABELS, SAMPLE_HINT, SAMPLE_HINT_EXACT, sampleText } from '../analysis/reliability'
 import { goalModelPercent, MODEL_CONFLICT_LIMIT } from '../analysis/goalModel'
 import { MARKET_CATEGORY_IDS, MARKET_CONFLICT_LABEL, marketPercent } from '../analysis/market'
 import { stat } from '../analysis/stat'
@@ -33,7 +33,7 @@ const pair = (home: number | null, away: number | null): string =>
 
 function predictionText(p: Prediction): string {
   const details: string[] = [`güvenilirlik: ${RELIABILITY_LABELS[p.reliability.level]}`]
-  if (p.reliability.sampleSize !== null) details.push(sampleText(p.reliability.sampleSize))
+  if (p.reliability.sampleSize !== null) details.push(sampleText(p.reliability.sampleSize, p.reliability.exact))
   // Cümle içinde: "Model" -> "model", "xG modeli" olduğu gibi
   const secondLabel = p.secondLabel.charAt(0).toLocaleLowerCase('tr') + p.secondLabel.slice(1)
   if (p.secondPercent != null) details.push(`${secondLabel} %${p.secondPercent}`)
@@ -146,6 +146,7 @@ function chunkText(args: {
     `- "Gol modeli" satırı, maç öncesi xG değerlerinden (yoksa gol ortalamasından) Poisson ile hesaplanan ikinci bir tahmindir. Önerideki hazır yüzde ile model arasında ${MODEL_CONFLICT_LIMIT} puandan fazla fark varsa "Model çelişkisi" yazar; bunu kararında dikkate al.`,
     '- "Piyasa" satırı, bahis oranlarından marj arındırılarak çıkarılan olasılıktır; yalnızca oranı olan kategoriler yazılır. Öneride "Piyasa çelişkisi" yazıyorsa hazır yüzde ile piyasa arasındaki fark büyüktür; bunu kararında dikkate al.',
     `- Önerilerdeki "en az N saha maçı (tahmini)" ifadesi örneklem büyüklüğüdür: ${SAMPLE_HINT}`,
+    ...(blocks.some((b) => b.includes('saha maçı (API)')) ? [`- "N saha maçı (API)" ifadesi aynı örneklemin kesin sayısıdır: ${SAMPLE_HINT_EXACT}`] : []),
     `- "${TABLE_LABEL}" satırı sitenin kendi doğrulanmış lig tablosundan, maçtan önceki son görüntüden gelir; tablo yoksa ya da güncel olduğu doğrulanamadıysa sayı yazılmaz. Form son maçların sonucudur, soldan sağa eskiden yeniye: G galibiyet, B beraberlik, M mağlubiyet. Bu bilgi aradığın başka bir kaynakla çelişirse kaynağını gerekçede yaz.`,
     '',
     'GÖREV',

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TeamAlias } from '../../types'
 import { makeMatch } from '../analysis/testUtils'
 import { aliasId } from '../league/matching'
-import { isTeamListLeague, listCutoff, listFor, matchListing, rowMatches, TEAM_LIST_LEAGUES } from './matching'
+import { API_TEAM_LIST_SOURCE, isTeamListLeague, listCutoff, listFor, matchListing, rowMatches, TEAM_LIST_LEAGUES } from './matching'
 import { teamListId, type RateRow, type ShotsRow, type TeamList } from './types'
 
 const PL = 'England · Premier League'
@@ -30,6 +30,15 @@ describe('kapsam: yalnızca beş büyük lig', () => {
   it('beş lig dışındaki maçta, liste aynı adla kaydedilmiş olsa bile eşleşme yok', () => {
     const wales = makeMatch({}, { date: DAY, league: 'Wales · Premier League', home: 'Arsenal', away: 'Chelsea' })
     expect(matchListing(wales, [wales], [list('cleanSheet', [rate('Arsenal FC')], undefined, 'Wales · Premier League')], [])).toEqual({ lists: [], listed: [] })
+  })
+
+  it('API listesi (kaynak "API") beş lig dışında da kullanılır', () => {
+    const W = 'Wales · Premier League'
+    const wales = makeMatch({}, { date: DAY, time: '17:00', league: W, home: 'Arsenal', away: 'Chelsea' })
+    const api = { ...list('cleanSheet', [rate('Arsenal')], undefined, W), source: API_TEAM_LIST_SOURCE }
+    const listing = matchListing(wales, [wales], [api], [], listCutoff(wales)!)
+    expect(listing.lists).toEqual([api])
+    expect(listing.listed.map((l) => [l.side, l.csvTeam])).toEqual([['home', 'Arsenal']])
   })
 })
 

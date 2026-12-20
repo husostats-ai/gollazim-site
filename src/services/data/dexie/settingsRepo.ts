@@ -8,6 +8,8 @@ import { db } from './db'
 const THRESHOLDS_KEY = 'thresholds'
 const STORY_TEXTS_KEY = 'storyTexts'
 const MARKET_CONFLICT_LIMIT_KEY = 'marketConflictLimit'
+/** Lig tablosu kaynağının API'ye geçtiği an (yedeğe girer) */
+const TABLE_API_SINCE_KEY = 'tableApiSince'
 /** Yedek dosyasına girmeyen, yalnızca bu tarayıcıya ait kayıt */
 export const LAST_BACKUP_KEY = 'lastBackupAt'
 
@@ -32,6 +34,15 @@ export const settingsRepo: SettingsRepo = {
 
   async getMarketConflictLimit() {
     return normalizeMarketConflictLimit((await db.settings.get(MARKET_CONFLICT_LIMIT_KEY))?.value)
+  },
+
+  async getTableApiSince() {
+    const value = (await db.settings.get(TABLE_API_SINCE_KEY))?.value
+    return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null
+  },
+
+  async setTableApiSince(at) {
+    await db.settings.put({ key: TABLE_API_SINCE_KEY, value: at })
   },
 
   async getLastBackupAt() {

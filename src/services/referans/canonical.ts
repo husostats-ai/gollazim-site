@@ -30,6 +30,7 @@ export const PICK_FIELDS: (keyof Pick)[] = [
   'teamListsAtFreeze',
   'teamNotesAtFreeze',
   'teamNoteConflict',
+  'tableSourceAtFreeze',
 ]
 
 /** Anahtarları sıralı, girintili JSON. Olmayan alan yazılmaz; null ve 'none' olduğu gibi kalır. */

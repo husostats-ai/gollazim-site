@@ -1,4 +1,4 @@
-import { isTeamListLeague } from './matching'
+import { API_TEAM_LIST_SOURCE, isTeamListLeague } from './matching'
 import { isRateType, teamListId, TEAM_LIST_TYPES, type RateRow, type ShotsRow, type SkippedLine, type TeamList, type TeamListType } from './types'
 
 // Yedekten okunan takım listeleri: biçimi bozuk kayıt ya da satır atlanır, eksik alan uydurulmaz.
@@ -39,7 +39,9 @@ export function normalizeTeamLists(raw: unknown): TeamList[] {
     if (typeof entry !== 'object' || entry === null) continue
     const r = entry as Record<string, unknown>
     const type = r.type as TeamListType
-    if (!TEAM_LIST_TYPES.includes(type) || !isTeamListLeague(r.league as string | undefined)) continue
+    // Elle yapıştırılan listeler yalnızca beş büyük ligde; API listeleri (source 'API', şut hariç) açık bütün liglerde.
+    const apiList = r.source === API_TEAM_LIST_SOURCE && type !== 'shots' && typeof r.league === 'string' && r.league !== ''
+    if (!TEAM_LIST_TYPES.includes(type) || (!apiList && !isTeamListLeague(r.league as string | undefined))) continue
     if (typeof r.pastedAt !== 'string' || Number.isNaN(Date.parse(r.pastedAt)) || !Array.isArray(r.rows)) continue
     const league = r.league as string
     const base = { id: teamListId(type, league, r.pastedAt), league, source: typeof r.source === 'string' ? r.source : '', pastedAt: r.pastedAt, skipped: skippedLines(r.skipped) }

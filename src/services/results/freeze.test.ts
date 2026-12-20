@@ -106,7 +106,7 @@ describe('dondurmada ölçüm kaydı (davranışı değiştirmez)', () => {
   const top = makeMatch({ over25Pct: 97 })
   const base = { match: m, dayMatches: [top, m], thresholds: defaultThresholds(), now: NOW, result: win, existing: [] }
   const record = { appCommit: 'abc1234', statsUploadedAt: '2026-10-05T04:15:00.000Z' }
-  const RECORD_KEYS = ['sampleAtFreeze', 'rankAtFreeze', 'appCommit', 'statsUploadedAt'] as const
+  const RECORD_KEYS = ['sampleAtFreeze', 'rankAtFreeze', 'appCommit', 'statsUploadedAt', 'tableSourceAtFreeze'] as const
 
   it('örneklem, kategori içi sıra, admin commit\'i ve CSV yükleme anı yazılır', () => {
     const picks = buildPicksForResult({ ...base, record })

@@ -48,7 +48,7 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
   const summary = statSummary(match, categoryId)
   const { pickFor, results, marketConflictLimit, matches, leagueTables, leagueSnapshots, teamAliases, teamLists, teamListAliases, teamGoal } = useApp()
   // Lig tablosu yalnızca gösterilir; tablo yoksa kartta hiçbir şey değişmez.
-  const standings = matchStandings(match, matches, leagueTables, teamAliases, new Date())
+  const standings = matchStandings(match, matches, leagueTables, teamAliases, new Date(), leagueSnapshots)
   const forms = matchForms(match, matches, leagueSnapshots, teamAliases)
   const gameWeek = (standings.home ?? standings.away)?.detail?.gameWeek
   // Takım listeleri yalnızca bilgi notudur (beş büyük lig, dört kategori); liste yoksa kartta hiçbir şey değişmez.

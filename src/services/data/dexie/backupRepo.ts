@@ -16,7 +16,7 @@ import { normalizeMemberships } from '../../membership/membership'
 
 export const backupRepo: BackupRepo = {
   async exportAll() {
-    const [uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships] =
+    const [uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships, tableApiSince] =
       await Promise.all([
       db.uploads.toArray(),
       db.matches.toArray(),
@@ -39,8 +39,9 @@ export const backupRepo: BackupRepo = {
       db.teamLists.toArray(),
       db.teamListAliases.toArray(),
       db.memberships.toArray(),
+      settingsRepo.getTableApiSince(),
     ])
-    return assembleBackup({ uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships }, new Date())
+    return assembleBackup({ uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships, tableApiSince: tableApiSince ?? undefined }, new Date())
   },
 
   async importAll(backup) {
@@ -77,6 +78,7 @@ export const backupRepo: BackupRepo = {
       // Eski yedeklerde görsel metinleri yoktur; o zaman varsayılanlara dönülür.
       if (backup.storyTexts) await settingsRepo.setStoryTexts(backup.storyTexts)
       if (backup.marketConflictLimit !== undefined) await settingsRepo.setMarketConflictLimit(backup.marketConflictLimit)
+      if (backup.tableApiSince && !Number.isNaN(Date.parse(backup.tableApiSince))) await settingsRepo.setTableApiSince(backup.tableApiSince)
       // Yapay zekâ kayıtları olmayan eski yedekler de geçerlidir.
       await db.aiVerdicts.bulkPut(backup.aiVerdicts ?? [])
       await db.aiPrompts.bulkPut(backup.aiPrompts ?? [])

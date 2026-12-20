@@ -43,6 +43,27 @@ export interface Match {
    * listeye, üye paketine, görsellere ve AI prompt'una girmez. Bu özellikten önceki maçlarda yoktur.
    */
   uyariAtFreeze?: UyariFreeze
+  /**
+   * Maçın lig tablosu / takım verisinin kaynağı: API takım verisi dosyası yüklendiğinde yazılır (yoksa "elle").
+   * sample: ev sahibinin iç saha + deplasmanın dış saha oynadığı maç (API tablosundan, kesin sayı); güvenilirlik
+   * seviyesi ve "N saha maçı" bu sayıdan hesaplanır. CSV yeniden yüklense de korunur.
+   */
+  tableSource?: MatchTableSource
+}
+
+/** API takım verisinden maça yazılan kaynak bilgisi */
+export interface MatchTableSource {
+  source: 'api'
+  /** Verinin anı (ISO): maç başlamamışsa üretim anı, başlamışsa başlama − 1 sn */
+  at: string
+  /** Dosyanın yüklendiği an (ISO) */
+  appliedAt: string
+  /** Ev sahibinin iç saha maçı; tabloda yoksa null */
+  homeHome: number | null
+  /** Deplasmanın dış saha maçı; tabloda yoksa null */
+  awayAway: number | null
+  /** homeHome + awayAway; biri yoksa null */
+  sample: number | null
 }
 
 /** Uyarı anındaki bilgi: İY listesinde miydi, hangi lig oranı satırlarıyla (o anki hit / n) */
@@ -206,6 +227,8 @@ export interface Pick {
   teamListsAtFreeze?: FrozenTeamListsFields['teamListsAtFreeze']
   teamNotesAtFreeze?: FrozenTeamListsFields['teamNotesAtFreeze']
   teamNoteConflict?: boolean
+  /** Dondurma anında maçın tablo kaynağı: 'api' (API takım verisi) ya da 'elle'. Bu özellikten önce dondurulanlarda yoktur. */
+  tableSourceAtFreeze?: 'api' | 'elle'
 }
 
 /**
@@ -435,6 +458,8 @@ export interface LeagueTable {
   /** Yapıştırma anı (ISO) */
   pastedAt: string
   rows: LeagueTableRow[]
+  /** API takım verisinden geldiyse 'api' (pastedAt verinin anıdır); elle yapıştırılanda yoktur */
+  source?: 'api'
 }
 
 /**
@@ -450,6 +475,8 @@ export interface LeagueTableSnapshot {
   /** Aynı içerik yeniden yapıştırıldıysa son yapıştırma anı (ISO) */
   lastSeenAt?: string
   rows: LeagueTableRow[]
+  /** API takım verisinden geldiyse 'api'; elle yapıştırılanda yoktur */
+  source?: 'api'
 }
 
 /** Kullanıcının "bu takım hangisi?" seçimi: CSV'deki ad -> tablodaki ad ('' = tabloda yok) */
@@ -504,6 +531,8 @@ export interface BackupFile {
   storyTexts?: StoryTexts
   /** Piyasa çelişkisi sınırı (puan); eski yedeklerde bulunmaz */
   marketConflictLimit?: number
+  /** Lig tablosu kaynağının API'ye geçtiği an (ilk API takım verisi yüklemesi, ISO); eski yedeklerde yoktur */
+  tableApiSince?: string
   /** Story görseli maç seçimleri; eski yedeklerde bulunmaz */
   storySelections?: StorySelection[]
   /** Paylaşılan öneriler kaydı (çıkarılmış olanlar dahil); eski yedeklerde bulunmaz */

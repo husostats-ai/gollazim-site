@@ -19,8 +19,10 @@ export interface StandingInfo {
   played: number
   /** Tablonun yapıştırılmasından bu yana geçen takvim günü */
   ageDays: number
-  /** Tablo LEAGUE_TABLE_STALE_DAYS günden eski */
+  /** Tablo LEAGUE_TABLE_STALE_DAYS günden eski (API tablosunda hiçbir zaman) */
   stale: boolean
+  /** Tablo API takım verisinden (maç öncesi görüntü) */
+  api?: true
   /** Yalnızca admin kartındaki "tablo eski olabilir" / "CSV turu tabloyla uyuşmuyor" işareti ve lig turu; matchStandings doldurur */
   detail?: StandingDetail
 }
@@ -67,9 +69,13 @@ export function ppgBlock(tablePpg: number | null, played: number, csvPpg: number
 
 export const tableAgeText = (days: number): string => (days <= 0 ? 'tablo bugün' : `tablo ${days} gün önce`)
 
+/** API takım verisinden gelen tablonun kaynak yazısı ("tablo X gün önce" yerine) */
+export const API_TABLE_TEXT = 'Kaynak: API, maç öncesi'
+
 export function standingInfo(standing: Standing, now: Date): StandingInfo {
   const ageDays = Math.max(0, daysBetween(new Date(standing.table.pastedAt), now))
   const { rank, played } = standing.row
+  if (standing.table.source === 'api') return { text: `Ligde ${rank}. sıra · ${played} maç · ${API_TABLE_TEXT}`, rank, played, ageDays, stale: false, api: true }
   return { text: `Ligde ${rank}. sıra · ${played} maç · ${tableAgeText(ageDays)}`, rank, played, ageDays, stale: ageDays > LEAGUE_TABLE_STALE_DAYS }
 }
 
@@ -78,9 +84,17 @@ export interface MatchStandings {
   away: StandingInfo | null
 }
 
-/** Maçın iki takımının tablo bilgisi; lig tablosu ya da güvenli eşleşme yoksa ilgili taraf null */
-export function matchStandings(match: Match, dayMatches: Match[], tables: LeagueTable[], aliases: TeamAlias[], now: Date): MatchStandings {
-  if (tables.length === 0 || !match.league) return { home: null, away: null }
+/**
+ * Maçın iki takımının tablo bilgisi; lig tablosu ya da güvenli eşleşme yoksa ilgili taraf null.
+ * snapshots verilirse ve maçtan önceki son görüntü API takım verisindense o görüntü kullanılır
+ * (maç öncesi değerler); değilse güncel (elle yapıştırılmış) tablo, eskisi gibi.
+ */
+export function matchStandings(match: Match, dayMatches: Match[], tables: LeagueTable[], aliases: TeamAlias[], now: Date, snapshots?: LeagueTableSnapshot[]): MatchStandings {
+  if (!match.league) return { home: null, away: null }
+  const kickoffAt = kickoffOf(match)
+  const pre = snapshots && kickoffAt ? snapshotAt(snapshots, match.league, kickoffAt) : null
+  if (pre?.source === 'api') tables = [{ id: pre.league, league: pre.league, pastedAt: pre.pastedAt, rows: pre.rows, source: 'api' }]
+  if (tables.length === 0) return { home: null, away: null }
   // Aynı ligin o gün bilinen takımları: normalize eşleşmenin tek anlamlı olup olmadığına bakılır.
   const leagueTeams = [...new Set(dayMatches.filter((m) => m.league === match.league).flatMap((m) => [m.home, m.away]))]
   // "Tablo eski olabilir" yalnızca henüz başlamamış maçta anlamlıdır: maç oynandıktan sonra
@@ -104,7 +118,8 @@ export function matchStandings(match: Match, dayMatches: Match[], tables: League
 export function playedHint({ home, away }: MatchStandings): string | null {
   if (!home && !away) return null
   const parts = [home && `ev sahibi ${home.played}`, away && `deplasman ${away.played}`].filter(Boolean).join(', ')
-  const age = tableAgeText((home ?? away)!.ageDays)
+  const info = (home ?? away)!
+  const age = info.api ? API_TABLE_TEXT : tableAgeText(info.ageDays)
   return `Lig tablosuna göre oynanan maç: ${parts} (${age}).`
 }
 

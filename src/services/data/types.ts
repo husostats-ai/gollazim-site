@@ -92,6 +92,11 @@ export interface LeagueRepo {
    * geçmişe eklenir (içerik son görüntüyle aynıysa yeni kayıt açılmaz).
    */
   saveTable(table: LeagueTable): Promise<void>
+  /**
+   * API takım verisi: görüntüleri olduğu gibi geçmişe yazar (kimlik lig + veri anı; aynı dosya yeniden
+   * gelirse üzerine yazılır). Güncel tablo yalnızca ligin kayıtlı tablosundan yeni ise değişir.
+   */
+  saveApiTables(tables: LeagueTable[], snapshots: LeagueTableSnapshot[]): Promise<void>
   /** Tüm liglerin yapıştırma geçmişi */
   listSnapshots(): Promise<LeagueTableSnapshot[]>
   listAliases(): Promise<TeamAlias[]>
@@ -170,6 +175,9 @@ export interface SettingsRepo {
   getMarketConflictLimit(): Promise<number>
   setMarketConflictLimit(limit: number): Promise<void>
   /** Bu tarayıcıda son JSON yedeğinin alındığı an (ISO); hiç alınmadıysa null. Yedek dosyasına girmez. */
+  /** Lig tablosu kaynağının API'ye geçtiği an (ISO); hiç API takım verisi yüklenmediyse null */
+  getTableApiSince(): Promise<string | null>
+  setTableApiSince(at: string): Promise<void>
   getLastBackupAt(): Promise<string | null>
   setLastBackupAt(at: string): Promise<void>
 }

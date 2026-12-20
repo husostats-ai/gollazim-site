@@ -66,6 +66,8 @@ export interface Reliability {
   level: ReliabilityLevel
   /** Yüzdelerin dayandığı tahmini en az maç sayısı (ev + deplasman); çıkarılamadıysa null */
   sampleSize: number | null
+  /** sampleSize API tablosundan kesin sayı (tahmin değil); tablo tabanı uygulanmaz */
+  exact?: true
 }
 
 export interface Prediction {

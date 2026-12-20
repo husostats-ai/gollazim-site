@@ -20,8 +20,8 @@ const byTime = (a: LeagueTableSnapshot, b: LeagueTableSnapshot): number => Date.
  */
 export function nextSnapshot(history: LeagueTableSnapshot[], table: LeagueTable): LeagueTableSnapshot {
   const last = history.filter((s) => s.league === table.league).sort(byTime).at(-1)
-  if (last && sameRows(last.rows, table.rows)) return { ...last, lastSeenAt: table.pastedAt }
-  return { id: snapshotId(table.league, table.pastedAt), league: table.league, pastedAt: table.pastedAt, rows: table.rows }
+  if (last && last.source === table.source && sameRows(last.rows, table.rows)) return { ...last, lastSeenAt: table.pastedAt }
+  return { id: snapshotId(table.league, table.pastedAt), league: table.league, pastedAt: table.pastedAt, rows: table.rows, ...(table.source === 'api' && { source: table.source }) }
 }
 
 /** Geçmişi olmayan tablolar için ilk görüntüler (şema yükseltmesi ve geçmişsiz eski yedekler) */
@@ -45,7 +45,7 @@ export function normalizeSnapshots(value: unknown): LeagueTableSnapshot[] {
   const byId = new Map<string, LeagueTableSnapshot>()
   for (const snapshot of value as Partial<LeagueTableSnapshot>[]) {
     if (typeof snapshot !== 'object' || snapshot === null) continue
-    const { league, pastedAt, lastSeenAt, rows } = snapshot
+    const { league, pastedAt, lastSeenAt, rows, source } = snapshot
     if (typeof league !== 'string' || typeof pastedAt !== 'string' || Number.isNaN(Date.parse(pastedAt)) || !Array.isArray(rows)) continue
     const id = snapshotId(league, pastedAt)
     byId.set(id, {
@@ -54,6 +54,7 @@ export function normalizeSnapshots(value: unknown): LeagueTableSnapshot[] {
       pastedAt,
       ...(typeof lastSeenAt === 'string' && { lastSeenAt }),
       rows: rows.map(canonicalRow).filter((r): r is LeagueTableRow => r !== null),
+      ...(source === 'api' && { source }),
     })
   }
   return [...byId.values()]

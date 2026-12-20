@@ -16,6 +16,7 @@ import {
   ApiError, PRE_MATCH_COLUMNS, PPG_COLUMNS, ODDS_COLUMNS, FIELD_OF, buildRow, classifyValue, compareRows, createClient, differingColumns,
   istanbulDate, istanbulTime, maskWith, matchState, resolveLeagues, tableRowsOf, teamStatsOf, toCsv, todayIstanbul, utcDaysCovering,
 } from './lib/api-gun.mjs'
+import { entryChecks, tableTeamIds, teamEntry, TEAM_DATA_FILE_TYPE, TEAM_DATA_FILE_VERSION } from './lib/takim.mjs'
 import { analyzeCsv, analyzeMatches, loadEngine, percentOf, settingsFrom } from './lib/api-gun-motor.mjs'
 
 const HELP = `Kullanım: npm run api-gun -- [--tarih YYYY-AA-GG] [--karsilastir <csv yolu>] [--yedek <admin yedeği>]
@@ -96,6 +97,12 @@ async function main() {
     snapshots.set(k, { teams: new Map(teams.map((t) => [t.id, t])), tables })
   }
 
+  // 3b) Fikstür (son 5, 2.5 ÜST x/y): lig başına bir kez; veri anından önceki tamamlanmış lig maçları kullanılır
+  const fixtures = new Map()
+  for (const seasonId of new Set(matches.map((m) => m.competition_id))) {
+    fixtures.set(seasonId, await client.getAll('league-matches', { season_id: seasonId, max_per_page: 1000 }, `league-matches-${seasonId}`))
+  }
+
   // 4) Satırlar
   const rows = []
   const extra = []
@@ -131,6 +138,11 @@ async function main() {
     })
   }
 
+  // 4b) Takım verisi (admin "lig tablosu ve takım notları" girdisi): her görüntü (lig + veri anı) ayrı blok
+  const teamData = buildTeamData({ date, matches, snapshots, fixtures, bySeason, snapKey, nowUnix })
+  const teamDataPath = join(OUT, `takim-verisi-${date}.json`)
+  writeFileSync(teamDataPath, JSON.stringify(teamData, null, 1) + '\n')
+
   const csvPath = join(OUT, `matches_api-${date}.csv`)
   const csvText = toCsv(rows)
   writeFileSync(csvPath, csvText)
@@ -148,8 +160,59 @@ async function main() {
     const reportPath = join(OUT, `rapor-${date}.md`)
     writeFileSync(reportPath, report)
     printSummary({ settings, date, lg, extra, apiRes, cmp, client, csvPath, reportPath })
+    const checks = teamData.ligler.flatMap((l) => l.kontrol)
+    console.log(`  Takım verisi: ${teamData.ligler.length} görüntü, ${teamData.ligler.reduce((n, l) => n + l.takimlar.length, 0)} takım satırı, tutarlılık uyarısı ${checks.length}`)
+    console.log(`  Takım verisi dosyası: ${teamDataPath}`)
   } finally {
     await eng.close()
+  }
+}
+
+// ---------------------------------------------------------------- takım verisi
+
+/**
+ * Admin'in "API takım verisi" dosyası. Takım adı, takımın league-teams cleanName'i (CSV'deki yazım);
+ * maçlar listesi maçtaki takım kimliklerini ve CSV'deki adları verir. Ham API yanıtı yoktur.
+ */
+function buildTeamData({ date, matches, snapshots, fixtures, bySeason, snapKey, nowUnix }) {
+  const ligler = []
+  for (const [key, snap] of snapshots) {
+    const [seasonIdText, mt] = key.split('|')
+    const seasonId = Number(seasonIdText)
+    const beforeUnix = mt === 'guncel' ? nowUnix : Number(mt) + 1
+    const ids = tableTeamIds(snap.tables)
+    const teamIds = ids.length > 0 ? ids : [...snap.teams.keys()]
+    const takimlar = teamIds.map((id) => teamEntry(id, snap.tables, snap.teams.get(id), fixtures.get(seasonId) ?? [], beforeUnix))
+    ligler.push({
+      anahtar: key,
+      lig: bySeason.get(seasonId).adminAdi,
+      seasonId,
+      veriAni: new Date((mt === 'guncel' ? nowUnix : Number(mt)) * 1000).toISOString(),
+      maxTime: mt === 'guncel' ? null : Number(mt),
+      takimlar,
+      kontrol: takimlar.flatMap((t) => entryChecks(t).map((c) => `${t.ad}: ${c}`)),
+    })
+  }
+  const nameOf = (snap, id, fallback) => snap.teams.get(id)?.cleanName ?? fallback
+  return {
+    tur: TEAM_DATA_FILE_TYPE,
+    surum: TEAM_DATA_FILE_VERSION,
+    kaynak: 'FootyStats API',
+    tarih: date,
+    uretildi: new Date(nowUnix * 1000).toISOString(),
+    not: 'Maç öncesi takım verisi. Tablo league-tables, son 5 ve 2.5 ÜST fikstürden (tamamlanmış lig maçları, veri anından önce), gol yemediği maç seasonCS_overall. Başlamış maçta veri anı başlama − 1 sn (max_time).',
+    ligler,
+    maclar: matches.map((m) => {
+      const snap = snapshots.get(snapKey(m))
+      return {
+        id: m.id,
+        date_unix: m.date_unix,
+        lig: bySeason.get(m.competition_id).adminAdi,
+        veri: snapKey(m),
+        ev: { id: m.homeID, ad: nameOf(snap, m.homeID, m.home_name) },
+        dep: { id: m.awayID, ad: nameOf(snap, m.awayID, m.away_name) },
+      }
+    }),
   }
 }
 

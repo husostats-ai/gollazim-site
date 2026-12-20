@@ -1,7 +1,7 @@
 import { CATEGORIES } from '../../config/categories'
 import type { Match, MatchResult, Pick, Thresholds } from '../../types'
 import { analyzeDay, withSampleFloors } from '../analysis/engine'
-import { estimateSampleSize, withSampleFloor } from '../analysis/reliability'
+import { sampleForFreeze } from '../analysis/reliability'
 import type { MarketInfo } from '../analysis/market'
 import type { FrozenTeamListsFields } from '../teamLists/types'
 import { evaluatePick } from './evaluator'
@@ -67,7 +67,7 @@ export function buildPicksForResult({
   // Yeni dondurma: tablo tabanı varsa seviye de yeni sayıdan (kartla aynı); var olan kayıtlar yukarıda aynen döner.
   const sampleFloor = record?.sampleFloor ?? null
   const analysis = withSampleFloors(analyzeDay(dayMatches, thresholds, 'percent', marketConflictLimit), (m) => (m.id === match.id ? sampleFloor : null))
-  const sampleAtFreeze = record ? withSampleFloor(estimateSampleSize(match), sampleFloor) : null
+  const sampleAtFreeze = record ? sampleForFreeze(match, sampleFloor) : null
   const picks: Pick[] = []
   for (const category of CATEGORIES) {
     const { predictions, threshold } = analysis[category.id]
@@ -92,6 +92,7 @@ export function buildPicksForResult({
       // Ölçüm kaydı: liste yüzdeye göre sıralı olduğu için sıra, listedeki yeridir.
       ...(record && {
         sampleAtFreeze,
+        tableSourceAtFreeze: match.tableSource?.source === 'api' ? 'api' : 'elle',
         rankAtFreeze: predictions.indexOf(prediction) + 1,
         appCommit: record.appCommit,
         ...(record.statsUploadedAt !== null && { statsUploadedAt: record.statsUploadedAt }),

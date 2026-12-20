@@ -3,6 +3,7 @@ import { CATEGORIES } from '../config/categories'
 import { CALCULATORS } from '../services/analysis/calculators'
 import { uploadCsvFile, type UploadSummary } from '../services/csv/uploadService'
 import { uploadsRepo } from '../services/data'
+import { applyTeamDataFile, type TeamDataSummary } from '../services/teamData/applyTeamData'
 import { useApp } from '../state/AppContext'
 import type { Upload } from '../types'
 import { formatLongDate } from '../utils/format'
@@ -26,6 +27,7 @@ export default function UploadPanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [summary, setSummary] = useState<UploadSummary | null>(null)
+  const [teamData, setTeamData] = useState<TeamDataSummary | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
 
@@ -35,21 +37,27 @@ export default function UploadPanel() {
     void loadUploads()
   }, [dataVersion])
 
+  // Günlük CSV ile API takım verisi (takim-verisi-YYYY-MM-DD.json) birlikte seçilebilir: önce CSV, sonra takım verisi.
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const files = [...(e.target.files ?? [])]
     e.target.value = ''
-    if (!file) return
+    if (files.length === 0) return
+    const isJson = (f: File) => f.name.toLowerCase().endsWith('.json')
+    const csvFiles = files.filter((f) => !isJson(f))
+    const jsonFiles = files.filter(isJson)
     setBusy(true)
     setError(null)
     setSummary(null)
+    setTeamData(null)
     try {
-      const result = await uploadCsvFile(file)
-      setSummary(result)
+      if (csvFiles.length > 1 || jsonFiles.length > 1) throw new Error('En fazla bir CSV ve bir takım verisi (.json) dosyası seçin.')
+      if (csvFiles[0]) setSummary(await uploadCsvFile(csvFiles[0]))
+      if (jsonFiles[0]) setTeamData(await applyTeamDataFile(jsonFiles[0]))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Dosya yüklenirken beklenmeyen bir hata oluştu.')
+    } finally {
       await loadUploads()
       await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'CSV yüklenirken beklenmeyen bir hata oluştu.')
-    } finally {
       setBusy(false)
     }
   }
@@ -74,7 +82,8 @@ export default function UploadPanel() {
       <h2 className="font-extrabold tracking-wide">CSV YÜKLE</h2>
       <p className="mt-1 text-sm text-muted">
         Günlük FootyStats CSV dosyasını seçin; maçlar okunur ve kategorilere otomatik yerleştirilir. Aynı maç
-        tekrar yüklenirse kopya oluşmaz, kayıt güncellenir.
+        tekrar yüklenirse kopya oluşmaz, kayıt güncellenir. API takım verisini (takim-verisi-….json) CSV ile birlikte
+        seçin: lig tablosu, form ve takım notları ondan dolar.
       </p>
       <button
         type="button"
@@ -82,9 +91,9 @@ export default function UploadPanel() {
         disabled={busy}
         className="mt-4 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-navy-950 hover:bg-brand-dark disabled:opacity-50"
       >
-        {busy ? 'İşleniyor…' : 'CSV dosyası seç'}
+        {busy ? 'İşleniyor…' : 'CSV (+ takım verisi) seç'}
       </button>
-      <input ref={fileInput} type="file" accept=".csv,text/csv" hidden onChange={onFile} data-testid="csv-input" />
+      <input ref={fileInput} type="file" accept=".csv,text/csv,.json,application/json" multiple hidden onChange={onFile} data-testid="csv-input" />
 
       {error && (
         <p className="mt-3 rounded-xl border border-loss-line bg-loss-soft px-3 py-2 text-sm text-loss-text">{error}</p>
@@ -122,6 +131,8 @@ export default function UploadPanel() {
           )}
         </div>
       )}
+
+      {teamData && <TeamDataResult summary={teamData} />}
 
       <h3 className="mt-6 text-sm font-extrabold tracking-wide">YÜKLENEN DOSYALAR</h3>
       {uploads.length === 0 ? (
@@ -181,5 +192,39 @@ export default function UploadPanel() {
         </button>
       )}
     </section>
+  )
+}
+
+/** Takım verisi yüklemesinin özeti; eşleşmeyen maçlar uyarı olarak listelenir */
+function TeamDataResult({ summary }: { summary: TeamDataSummary }) {
+  const warnings: [string, string[]][] = [
+    ['Admin’de eşleşmeyen API maçları (takım adı farklı ya da maç CSV’de yok)', summary.unmatched],
+    ['Takım verisi gelmeyen maçlar (elle tablo / tahmini sayı kalır)', summary.adminWithout],
+    ['Kesin saha maçı sayısı çıkmayan maçlar (iç/dış saha tablosu eksik)', summary.noSample],
+  ]
+  return (
+    <div className="mt-3 rounded-xl border border-win-line bg-win-soft px-3 py-2 text-sm" data-testid="team-data-summary">
+      <p className="font-bold wrap-anywhere text-win">
+        {summary.fileName}: {summary.matched} maç, {summary.leagues} lig, {summary.teams} takım satırı. Tablo kaynağı: API, maç öncesi.
+      </p>
+      {summary.renamed.length > 0 && (
+        <p className="mt-1 text-muted">Adı farklı yazılıp eşlenen: {summary.renamed.join('; ')}</p>
+      )}
+      {warnings
+        .filter(([, items]) => items.length > 0)
+        .map(([title, items]) => (
+          <div key={title} className="mt-1 text-warn">
+            <p className="font-semibold">
+              ⚠ {title}: {items.length}
+            </p>
+            <ul className="list-disc pl-5">
+              {items.slice(0, 15).map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+              {items.length > 15 && <li>… ve {items.length - 15} maç daha</li>}
+            </ul>
+          </div>
+        ))}
+    </div>
   )
 }

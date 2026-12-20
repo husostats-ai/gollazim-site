@@ -13,6 +13,16 @@ export const leagueRepo: LeagueRepo = {
     })
   },
 
+  async saveApiTables(tables, snapshots) {
+    await db.transaction('rw', db.leagueTables, db.leagueTableSnapshots, async () => {
+      await db.leagueTableSnapshots.bulkPut(snapshots)
+      for (const table of tables) {
+        const current = await db.leagueTables.get(table.league)
+        if (!current || Date.parse(current.pastedAt) <= Date.parse(table.pastedAt)) await db.leagueTables.put(table)
+      }
+    })
+  },
+
   listSnapshots: () => db.leagueTableSnapshots.toArray(),
 
   listAliases: () => db.teamAliases.toArray(),

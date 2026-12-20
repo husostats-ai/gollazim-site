@@ -19,6 +19,13 @@ export const TEAM_LIST_LEAGUES: readonly string[] = LEAGUE_GROUPS.find((g) => g.
 
 export const isTeamListLeague = (league: string | undefined): league is string => league !== undefined && TEAM_LIST_LEAGUES.includes(league)
 
+/** API takım verisinden üretilen listelerin kaynağı: 2.5 ÜST ve kalesini kapatma, açık bütün liglerde (şut yok) */
+export const API_TEAM_LIST_SOURCE = 'API'
+
+/** Maç için liste aranır mı: beş büyük lig ya da ligde API listesi var */
+const hasListScope = (league: string | undefined, lists: readonly TeamList[]): league is string =>
+  isTeamListLeague(league) || (league !== undefined && lists.some((l) => l.league === league && l.source === API_TEAM_LIST_SOURCE))
+
 /**
  * Bir tür ve lig için kullanılacak liste. before verilirse ondan ÖNCE yapıştırılmış son liste
  * (maçtan sonra yapıştırılan liste kullanılmaz), verilmezse en son yapıştırılan liste.
@@ -139,11 +146,11 @@ export function resolveRows<R extends { team: string; altTeam?: string }>(league
 }
 
 /**
- * Maçın iki takımının listelerdeki satırları (lig + takım adı). Beş büyük lig dışında boş.
+ * Maçın iki takımının listelerdeki satırları (lig + takım adı). Beş büyük lig dışında yalnızca API listeleri vardır.
  * before: yalnızca bu andan önce yapıştırılmış listeler (maçın başlama anı).
  */
 export function matchListing(match: Match, dayMatches: readonly Match[], lists: readonly TeamList[], aliases: readonly TeamAlias[], before?: Date): MatchListing {
-  if (!isTeamListLeague(match.league) || lists.length === 0) return EMPTY
+  if (lists.length === 0 || !hasListScope(match.league, lists)) return EMPTY
   const league = match.league
   const available = TEAM_LIST_TYPES.map((type) => listFor(lists, type, league, before)).filter((l): l is TeamList => l !== null)
   if (available.length === 0) return EMPTY

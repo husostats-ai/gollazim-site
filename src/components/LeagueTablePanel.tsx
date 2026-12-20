@@ -6,7 +6,7 @@ import { teamCountCheck, teamCountWarning } from '../services/league/expectedTea
 import { LEAGUE_MISMATCH_CONFIRM, leagueFit } from '../services/league/leagueFit'
 import { aliasId, canonicalRow, matchTeams, NOT_IN_TABLE, type TeamMatch } from '../services/league/matching'
 import { parseLeagueTable, type TableParseResult } from '../services/league/parser'
-import { tableAgeText } from '../services/league/standing'
+import { API_TABLE_TEXT, tableAgeText } from '../services/league/standing'
 import { useApp } from '../state/AppContext'
 import type { LeagueTableRow, TeamAlias } from '../types'
 import LeagueMismatchWarning from './LeagueMismatchWarning'
@@ -134,7 +134,9 @@ export default function LeagueTablePanel() {
 
           <p className="mt-2 text-xs text-muted" data-testid="league-stored">
             {stored
-              ? `Kayıtlı tablo: ${stored.rows.length} takım, ${tableAgeText(storedAge!)}${storedAge! > LEAGUE_TABLE_STALE_DAYS ? ' (güncel değil)' : ''}. Geçmişte ${snapshotCounts[selected] ?? 0} görüntü.`
+              ? stored.source === 'api'
+                ? `Kayıtlı tablo: ${stored.rows.length} takım, ${API_TABLE_TEXT} (${tableAgeText(storedAge!)} yüklendi). Geçmişte ${snapshotCounts[selected] ?? 0} görüntü. Elle yapıştırılan tablo daha yeniyse o kullanılır.`
+                : `Kayıtlı tablo: ${stored.rows.length} takım, ${tableAgeText(storedAge!)}${storedAge! > LEAGUE_TABLE_STALE_DAYS ? ' (güncel değil)' : ''}. Geçmişte ${snapshotCounts[selected] ?? 0} görüntü.`
               : 'Bu lig için kayıtlı tablo yok.'}
           </p>
 

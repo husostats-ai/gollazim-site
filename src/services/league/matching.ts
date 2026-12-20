@@ -157,7 +157,7 @@ export function normalizeLeagueTables(value: unknown): LeagueTable[] {
   const byLeague = new Map<string, LeagueTable>()
   for (const table of value as Partial<LeagueTable>[]) {
     if (typeof table !== 'object' || table === null || typeof table.league !== 'string' || typeof table.pastedAt !== 'string' || !Array.isArray(table.rows)) continue
-    byLeague.set(table.league, { id: table.league, league: table.league, pastedAt: table.pastedAt, rows: canonicalRows(table.rows) })
+    byLeague.set(table.league, { id: table.league, league: table.league, pastedAt: table.pastedAt, rows: canonicalRows(table.rows), ...(table.source === 'api' && { source: 'api' as const }) })
   }
   return [...byLeague.values()]
 }

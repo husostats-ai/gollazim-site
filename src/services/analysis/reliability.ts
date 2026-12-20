@@ -34,8 +34,11 @@ const MIN_PERCENT_VALUES = 4
 export const SAMPLE_HINT =
   'Ev sahibinin iç saha + deplasmanın dış saha maçları, CSV yüzdelerinden çıkarılan tahmini alt sınır. Lig tablosundaki toplam oynanan maç sayısı değildir.'
 
-/** Kartta ve prompt'ta örneklem sayısının yazımı */
-export const sampleText = (sampleSize: number): string => `en az ${sampleSize} saha maçı (tahmini)`
+/** API tablosundan gelen kesin sayının açıklaması (kart ipucu, prompt) */
+export const SAMPLE_HINT_EXACT = 'Ev sahibinin iç saha + deplasmanın dış saha oynadığı maç sayısı, maç öncesi API lig tablosundan (kesin sayı).'
+
+/** Kartta ve prompt'ta örneklem sayısının yazımı; exact: API tablosundan kesin sayı */
+export const sampleText = (sampleSize: number, exact?: boolean): string => (exact ? `${sampleSize} saha maçı (API)` : `en az ${sampleSize} saha maçı (tahmini)`)
 
 export const RELIABILITY_LIMITS = { medium: 8, high: 16 } as const
 
@@ -116,12 +119,25 @@ export const withSampleFloor = (estimate: number | null, floor: number | null): 
  * Yalnızca örneklemden gelen seviyeler (Az/Orta/Çok) değişir; sayı değişmezse ya da taban null ise aynı nesne döner.
  */
 export const withReliabilityFloor = (reliability: Reliability, floor: number | null): Reliability => {
+  // API tablosundan kesin sayı: tahmine göre konan taban uygulanmaz.
+  if (reliability.exact) return reliability
   if (reliability.level !== 'low' && reliability.level !== 'medium' && reliability.level !== 'high') return reliability
   const sampleSize = withSampleFloor(reliability.sampleSize, floor)
   return sampleSize === reliability.sampleSize ? reliability : { level: levelForSample(sampleSize), sampleSize }
 }
 
+/** API takım verisinden kesin örneklem (ev iç saha + deplasman dış saha maçı); yoksa null */
+export const exactSampleSize = (match: Match): number | null => {
+  const sample = match.tableSource?.source === 'api' ? match.tableSource.sample : null
+  return Number.isInteger(sample) && sample! >= 0 ? sample : null
+}
+
+/** Dondurmaya yazılan örneklem: kesin sayı varsa o, yoksa tahmin (tablo tabanıyla) */
+export const sampleForFreeze = (match: Match, floor: number | null): number | null => exactSampleSize(match) ?? withSampleFloor(estimateSampleSize(match), floor)
+
 export const assessReliability = (match: Match): Reliability => {
+  const exact = exactSampleSize(match)
+  if (exact !== null) return { level: levelForSample(exact), sampleSize: exact, exact: true }
   const sampleSize = estimateSampleSize(match)
   return { level: levelForSample(sampleSize), sampleSize }
 }

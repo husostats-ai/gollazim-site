@@ -105,7 +105,7 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
       const listed = relevantMatchIds(dayMatches, listedMatchesOf(dayMatches, thresholds, marketConflictLimit), dayPicks.map((p) => p.matchId))
       const next = planImport(parsed, dayMatches, Object.fromEntries(saved.map((r) => [r.matchId, r])), listed)
       setPlan(next)
-      setSelected(new Set(next.items.filter((i) => i.kind === 'new').map((i) => i.match.id)))
+      setSelected(new Set(next.items.filter((i) => i.kind === 'new' && i.suspectZeroCards.length === 0).map((i) => i.match.id)))
     } catch (err) {
       setStatus({ kind: 'error', text: err instanceof ApiResultFileError ? err.message : 'Dosya okunamadı.' })
     }
@@ -174,6 +174,11 @@ export default function ApiResultImport({ onImported }: { onImported: () => void
         {item.kind === 'unlisted' && (
           <span className="block text-xs font-semibold text-muted" data-testid="api-import-unlisted-tag">
             Analiz listesinde yok: kaydedilmez
+          </span>
+        )}
+        {item.suspectZeroCards.length > 0 && (
+          <span className="block text-xs font-bold text-warn" data-testid="api-import-suspect-cards">
+            API şüpheli (0 kart): {item.suspectZeroCards.map((s) => (s === 'home' ? `ev elle ${item.existing?.cardsHome}` : `deplasman elle ${item.existing?.cardsAway}`)).join(', ')} → API 0; seçili gelmez
           </span>
         )}
         {item.diffs.map((d) => (
