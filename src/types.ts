@@ -74,6 +74,71 @@ export interface TeamExtra {
   absences?: PlayerNote[]
   /** Sezon golünün ilk 30 dakikaya düşen payı; gol dakikası kaydı eksikse ya da sezon golü 10'dan azsa yok */
   first30?: { scored?: First30Share; conceded?: First30Share }
+  /**
+   * Takım verisi sürüm 2 ek alanları (Aşama 1): yalnızca saklanır (yedekte de durur). Kart, AI prompt'u,
+   * hesaplar, yıldız ve eşikler bunu KULLANMAZ; üye paketine girmez. Sürüm 1 dosyalarında yok.
+   */
+  stats?: TeamApiStats
+}
+
+export type StatSide = 'overall' | 'home' | 'away'
+
+/** Atılan / yenen gol ve maç (evde ya da dışarıda) */
+export interface GoalRecord {
+  played: number
+  scored: number
+  conceded: number
+  /** 'table': lig tablosunun iç saha / deplasman satırı; 'stats': league-teams istatistiği (tablo yoksa) */
+  source: 'table' | 'stats'
+}
+
+/** İlk yarı: yüzdeler maç oranı (0–100); scoredPct = 100 − failedToScorePct, concededPct = 100 − cleanSheetPct */
+export interface FirstHalfStats {
+  failedToScorePct: number | null
+  cleanSheetPct: number | null
+  scoredPct: number | null
+  concededPct: number | null
+  scoredAvg: number | null
+  concededAvg: number | null
+  scored: number | null
+  conceded: number | null
+}
+
+/** 15 dakikalık dilimlerde gol; dizi sırası TeamApiStats.minutes15.buckets */
+export interface Minutes15Stats {
+  /** Gol dakikası kaydı olan maç */
+  recorded: number | null
+  scored: (number | null)[]
+  conceded: (number | null)[]
+}
+
+export interface CountRate {
+  count: number | null
+  percent: number | null
+}
+
+export interface SeasonRates {
+  played: number | null
+  over25: CountRate
+  btts: CountRate
+  cleanSheet: CountRate
+}
+
+export interface SideForm {
+  /** W/D/L, eskiden yeniye */
+  form: string
+  played: number
+}
+
+export interface TeamApiStats {
+  homeAway: { home: GoalRecord | null; away: GoalRecord | null }
+  firstHalf: Record<StatSide, FirstHalfStats>
+  minutes15: { buckets: string[] } & Record<StatSide, Minutes15Stats>
+  rates: Record<StatSide, SeasonRates>
+  /** Yalnızca evde oynanan son 5 lig maçı */
+  homeForm: SideForm | null
+  /** Yalnızca dışarıda oynanan son 5 lig maçı */
+  awayForm: SideForm | null
 }
 
 export interface First30Share {

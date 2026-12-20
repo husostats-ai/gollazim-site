@@ -3,7 +3,7 @@ import { snapshotId } from '../league/history'
 import { normalizeTeam } from '../league/matching'
 import { API_TEAM_LIST_SOURCE } from '../teamLists/matching'
 import { teamListId, type RateRow, type TeamList } from '../teamLists/types'
-import type { First30Share, H2hSummary, LeagueTable, LeagueTableRow, LeagueTableSnapshot, Match, MatchTableSource, MatchTeamExtras, PlayerNote, TeamExtra } from '../../types'
+import type { CountRate, FirstHalfStats, GoalRecord, Minutes15Stats, SeasonRates, SideForm, StatSide, TeamApiStats, First30Share, H2hSummary, LeagueTable, LeagueTableRow, LeagueTableSnapshot, Match, MatchTableSource, MatchTeamExtras, PlayerNote, TeamExtra } from '../../types'
 
 // API takım verisi dosyası (npm run api-gun: ~/gollazim-analiz/api-csv/takim-verisi-YYYY-MM-DD.json).
 // Elle yapıştırılan lig tablosunun ve takım listelerinin (2.5 ÜST, kalesini kapatma) yerine geçer; kayıtlar
@@ -11,7 +11,9 @@ import type { First30Share, H2hSummary, LeagueTable, LeagueTableRow, LeagueTable
 // Maç başı şut listesi elle kalır (API'nin şut tanımı farklı). Ham API yanıtı dosyada yoktur.
 
 export const TEAM_DATA_FILE_TYPE = 'gollazim-takim-verisi'
-export const TEAM_DATA_FILE_VERSION = 1
+/** Yazılan sürüm; okunanlar TEAM_DATA_FILE_VERSIONS (1: eski dosyalar, ek alanlar yok) */
+export const TEAM_DATA_FILE_VERSION = 2
+export const TEAM_DATA_FILE_VERSIONS: readonly number[] = [1, 2]
 
 export interface ApiTableLine {
   sira: number | null
@@ -40,6 +42,50 @@ export interface ApiTeamEntry {
   /** league-players'tan; kupa ya da başlamış maç görüntüsünde null, eski dosyalarda yok */
   ilk30?: { mac: number; kayitli: number; atilan: ApiFirst30Part; yenilen: ApiFirst30Part } | null
   oyuncular?: { esik: string | null; golculer: ApiPlayer[]; atlanan: ApiPlayer[]; eksikler: ApiPlayer[] } | null
+  // Sürüm 2 ek alanları; sürüm 1 dosyalarında yok. Yalnızca saklanır (TeamExtra.stats).
+  evdeDisarida?: { ev: ApiGoalRecord | null; dis: ApiGoalRecord | null }
+  ilkYari?: Record<ApiSide, ApiFirstHalf>
+  dakika15?: { dilimler: string[] } & Record<ApiSide, ApiMinutes15>
+  sezonOranlari?: Record<ApiSide, ApiSeasonRates>
+  son5Ev?: ApiSideForm | null
+  son5Dis?: ApiSideForm | null
+}
+
+export type ApiSide = 'genel' | 'ev' | 'dis'
+export interface ApiGoalRecord {
+  mac: number
+  atilan: number
+  yenilen: number
+  kaynak: 'tablo' | 'istatistik'
+}
+export interface ApiFirstHalf {
+  golAtamadigiYuzde: number | null
+  golYemedigiYuzde: number | null
+  golAttigiYuzde: number | null
+  golYedigiYuzde: number | null
+  atilanOrt: number | null
+  yenilenOrt: number | null
+  atilan: number | null
+  yenilen: number | null
+}
+export interface ApiMinutes15 {
+  kayitliMac: number | null
+  atilan: (number | null)[]
+  yenilen: (number | null)[]
+}
+export interface ApiCountRate {
+  sayi: number | null
+  yuzde: number | null
+}
+export interface ApiSeasonRates {
+  mac: number | null
+  ust25: ApiCountRate
+  kgVar: ApiCountRate
+  golYemedigi: ApiCountRate
+}
+export interface ApiSideForm {
+  form: string
+  mac: number
 }
 
 export interface ApiPlayer {
@@ -106,7 +152,7 @@ export function parseTeamDataFile(text: string): TeamDataFile {
     throw new Error('Takım verisi dosyası okunamadı (JSON değil).')
   }
   if (!isObj(data) || data.tur !== TEAM_DATA_FILE_TYPE) throw new Error('Bu dosya API takım verisi değil (takim-verisi-YYYY-MM-DD.json bekleniyor).')
-  if (data.surum !== TEAM_DATA_FILE_VERSION) throw new Error(`Takım verisi dosyasının sürümü desteklenmiyor (${String(data.surum)}).`)
+  if (typeof data.surum !== 'number' || !TEAM_DATA_FILE_VERSIONS.includes(data.surum)) throw new Error(`Takım verisi dosyasının sürümü desteklenmiyor (${String(data.surum)}).`)
   if (typeof data.tarih !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.tarih) || !isIso(data.uretildi) || !Array.isArray(data.ligler) || !Array.isArray(data.maclar))
     throw new Error('Takım verisi dosyası eksik ya da bozuk.')
   const ligler = data.ligler.filter((l): l is ApiLeagueView => isObj(l) && typeof l.anahtar === 'string' && typeof l.lig === 'string' && isIso(l.veriAni) && Array.isArray(l.takimlar))
@@ -185,6 +231,72 @@ export function h2hOf(h: ApiH2h | null | undefined, matchDay?: string): H2hSumma
   return { matches: h.mac, homeWins: h.evGalibiyet, draws: h.berabere, awayWins: h.depGalibiyet, goals: h.gol, over25: h.ust25, btts: h.kgVar, first: h.ilk, last: h.son }
 }
 
+// ---------------------------------------------------------------- sürüm 2 ek alanları (yalnızca saklanır)
+
+const SIDE_MAP: [ApiSide, StatSide][] = [['genel', 'overall'], ['ev', 'home'], ['dis', 'away']]
+const MIN15_BUCKETS = ['0-15', '16-30', '31-45', '46-60', '61-75', '76-90']
+const countOrNull = (v: unknown): number | null => (isCount(v) ? v : null)
+const pctOrNull = (v: unknown): number | null => (isCount(v) && v <= 100 ? v : null)
+const decOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
+const sides = <T, U>(src: Record<ApiSide, T> | undefined, f: (x: T | undefined) => U): Record<StatSide, U> =>
+  Object.fromEntries(SIDE_MAP.map(([tr, en]) => [en, f(isObj(src) ? src[tr] : undefined)])) as Record<StatSide, U>
+
+const goalRecord = (r: ApiGoalRecord | null | undefined): GoalRecord | null =>
+  isObj(r) && isCount(r.mac) && isCount(r.atilan) && isCount(r.yenilen)
+    ? { played: r.mac, scored: r.atilan, conceded: r.yenilen, source: r.kaynak === 'istatistik' ? 'stats' : 'table' }
+    : null
+
+function firstHalf(h: ApiFirstHalf | undefined): FirstHalfStats {
+  const o: Partial<ApiFirstHalf> = isObj(h) ? h : {}
+  const fts = pctOrNull(o.golAtamadigiYuzde)
+  const cs = pctOrNull(o.golYemedigiYuzde)
+  return {
+    failedToScorePct: fts,
+    cleanSheetPct: cs,
+    // Türetilmiş: dosyadaki değer yerine her zaman 100 − kaynak (tutarlılık)
+    scoredPct: fts === null ? null : 100 - fts,
+    concededPct: cs === null ? null : 100 - cs,
+    scoredAvg: decOrNull(o.atilanOrt),
+    concededAvg: decOrNull(o.yenilenOrt),
+    scored: countOrNull(o.atilan),
+    conceded: countOrNull(o.yenilen),
+  }
+}
+
+const bucketList = (v: unknown): (number | null)[] => MIN15_BUCKETS.map((_, i) => (Array.isArray(v) ? countOrNull(v[i]) : null))
+const minutes15 = (m: ApiMinutes15 | undefined): Minutes15Stats => ({
+  recorded: countOrNull(isObj(m) ? m.kayitliMac : null),
+  scored: bucketList(isObj(m) ? m.atilan : null),
+  conceded: bucketList(isObj(m) ? m.yenilen : null),
+})
+
+const countRate = (r: ApiCountRate | undefined): CountRate => ({ count: countOrNull(isObj(r) ? r.sayi : null), percent: pctOrNull(isObj(r) ? r.yuzde : null) })
+const seasonRates = (r: ApiSeasonRates | undefined): SeasonRates => {
+  const o: Partial<ApiSeasonRates> = isObj(r) ? r : {}
+  return { played: countOrNull(o.mac), over25: countRate(o.ust25), btts: countRate(o.kgVar), cleanSheet: countRate(o.golYemedigi) }
+}
+
+const sideForm = (f: ApiSideForm | null | undefined): SideForm | null =>
+  isObj(f) && typeof f.form === 'string' && /^[WDL]{0,5}$/.test(f.form) && isCount(f.mac) && f.mac === f.form.length ? { form: f.form, played: f.mac } : null
+
+/**
+ * Sürüm 2 ek alanları (admin biçimi). Dosyada bu alanların hiçbiri yoksa (sürüm 1) null; eksik ya da bozuk
+ * tek değerler null olur, hata vermez. Kart, prompt ve hesaplar kullanmaz; yalnızca maç kaydında saklanır.
+ */
+export function teamStatsOf(entry: ApiTeamEntry): TeamApiStats | null {
+  const keys = ['evdeDisarida', 'ilkYari', 'dakika15', 'sezonOranlari', 'son5Ev', 'son5Dis'] as const
+  if (!keys.some((k) => entry[k] !== undefined)) return null
+  const ha = isObj(entry.evdeDisarida) ? entry.evdeDisarida : undefined
+  return {
+    homeAway: { home: goalRecord(ha?.ev), away: goalRecord(ha?.dis) },
+    firstHalf: sides(entry.ilkYari, firstHalf),
+    minutes15: { buckets: [...MIN15_BUCKETS], ...sides(entry.dakika15, minutes15) },
+    rates: sides(entry.sezonOranlari, seasonRates),
+    homeForm: sideForm(entry.son5Ev),
+    awayForm: sideForm(entry.son5Dis),
+  }
+}
+
 /** Takımın kart ekleri (logo, golcüler, olası eksikler); veri olmayan alan yazılmaz */
 export function teamExtraOf(entry: ApiTeamEntry | null): TeamExtra {
   const out: TeamExtra = {}
@@ -203,6 +315,8 @@ export function teamExtraOf(entry: ApiTeamEntry | null): TeamExtra {
     const absences = (Array.isArray(o.eksikler) ? o.eksikler : []).map(playerNote).filter((p): p is PlayerNote => p !== null)
     if (absences.length > 0) out.absences = absences
   }
+  const stats = teamStatsOf(entry)
+  if (stats) out.stats = stats
   return out
 }
 

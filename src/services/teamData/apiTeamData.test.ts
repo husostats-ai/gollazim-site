@@ -59,7 +59,7 @@ describe('parseTeamDataFile', () => {
     expect(parseTeamDataFile(fileText()).ligler).toHaveLength(1)
     expect(() => parseTeamDataFile('{')).toThrow('JSON')
     expect(() => parseTeamDataFile(JSON.stringify({ tur: 'gollazim-api-sonuc' }))).toThrow('takım verisi değil')
-    expect(() => parseTeamDataFile(fileText({ surum: 2 }))).toThrow('sürümü')
+    expect(() => parseTeamDataFile(fileText({ surum: 3 }))).toThrow('sürümü')
   })
 })
 

@@ -4,10 +4,13 @@
  * - tablo: league-tables (league_table; kupa biçiminde all_matches_table_overall), iç saha / deplasman tabloları;
  * - son 5 ve 2.5 ÜST x/y: fikstürden (league-matches), yalnızca tamamlanmış LİG maçları, veri anından önce;
  * - gol yemediği maç: league-teams seasonCS_overall / seasonMatchesPlayed_overall (yüzde API'nin tam sayısı).
+ * Sürüm 2 ek alanları (evdeDisarida, ilkYari, dakika15, sezonOranlari, son5Ev, son5Dis) yalnızca toplanır;
+ * aynı league-teams ve fikstür yanıtlarından okunur, ek istek yoktur.
  */
 
 export const TEAM_DATA_FILE_TYPE = 'gollazim-takim-verisi'
-export const TEAM_DATA_FILE_VERSION = 1
+/** 2: ek takım alanları (evdeDisarida, ilkYari, dakika15, sezonOranlari, son5Ev, son5Dis); 1'in alanları aynen durur */
+export const TEAM_DATA_FILE_VERSION = 2
 
 /** Kayıt alanı: sıfır veya pozitif tam sayı; -1/-2 "veri yok" */
 const count = (v) => (Number.isInteger(v) && v >= 0 ? v : null)
@@ -111,7 +114,115 @@ export function teamEntry(teamId, tables, team, fixtures, beforeUnix, { players 
     logo: logoOf(team, logoPath),
     ilk30: first30Of(team),
     oyuncular: players ? playerLists(players, teamId, played) : null,
+    // Sürüm 2 ek alanları (Aşama 1: yalnızca toplanır; kart, prompt ve hesaplar kullanmaz)
+    evdeDisarida: homeAwayOf(tablo, s),
+    ilkYari: firstHalfOf(s),
+    dakika15: minutes15Of(s),
+    sezonOranlari: seasonRatesOf(s),
+    son5Ev: sideForm(played, teamId, 'ev'),
+    son5Dis: sideForm(played, teamId, 'dis'),
   }
+}
+
+// ---------------------------------------------------------------- sürüm 2 ek alanları (league-teams stats ve fikstür)
+
+/** Ondalıklı sayı (ortalama): sonlu ve ≥ 0; -1/-2 "veri yok" */
+const decimal = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
+/** Yüzde: 0–100 tam sayı */
+const percent = (v) => (Number.isInteger(v) && v >= 0 && v <= 100 ? v : null)
+const SIDES = [['genel', 'overall'], ['ev', 'home'], ['dis', 'away']]
+const bySide = (f) => Object.fromEntries(SIDES.map(([tr, api]) => [tr, f(api)]))
+
+/**
+ * Evde ve dışarıda atılan/yenen gol ve maç. Önce lig tablosunun iç saha / deplasman satırı (tablo.ic / tablo.dis
+ * ile aynı değer), satır yoksa (kupa biçimi) league-teams seasonMatchesPlayed_home / seasonScoredNum_home ... .
+ */
+export function homeAwayOf(tablo, s) {
+  const side = (line, api) => {
+    if (line && line.O !== null && line.A !== null && line.Y !== null) return { mac: line.O, atilan: line.A, yenilen: line.Y, kaynak: 'tablo' }
+    const mac = count(s[`seasonMatchesPlayed_${api}`])
+    const atilan = count(s[`seasonScoredNum_${api}`])
+    const yenilen = count(s[`seasonConcededNum_${api}`])
+    return mac !== null && atilan !== null && yenilen !== null ? { mac, atilan, yenilen, kaynak: 'istatistik' } : null
+  }
+  return { ev: side(tablo.ic, 'home'), dis: side(tablo.dis, 'away') }
+}
+
+/**
+ * İlk yarı (genel, ev, dış). golAtamadigiYuzde = seasonFTSPercentageHT_*, golYemedigiYuzde = seasonCSPercentageHT_*;
+ * golAttigiYuzde = 100 − FTS, golYedigiYuzde = 100 − CS (türetilmiş). atilanOrt / yenilenOrt = scoredAVGHT_* /
+ * concededAVGHT_*, atilan / yenilen = scoredGoalsHT_* / concededGoalsHT_*.
+ */
+export function firstHalfOf(s) {
+  return bySide((api) => {
+    const fts = percent(s[`seasonFTSPercentageHT_${api}`])
+    const cs = percent(s[`seasonCSPercentageHT_${api}`])
+    return {
+      golAtamadigiYuzde: fts,
+      golYemedigiYuzde: cs,
+      golAttigiYuzde: fts === null ? null : 100 - fts,
+      golYedigiYuzde: cs === null ? null : 100 - cs,
+      atilanOrt: decimal(s[`scoredAVGHT_${api}`]),
+      yenilenOrt: decimal(s[`concededAVGHT_${api}`]),
+      atilan: count(s[`scoredGoalsHT_${api}`]),
+      yenilen: count(s[`concededGoalsHT_${api}`]),
+    }
+  })
+}
+
+/** 15 dakikalık dilimler (API adındaki sırayla) */
+export const MIN15_BUCKETS = ['0_to_15', '16_to_30', '31_to_45', '46_to_60', '61_to_75', '76_to_90']
+
+/**
+ * 15 dakikalık dilimlerde atılan ve yenen gol (genel, ev, dış). API adları: genel goals_scored_min_0_to_15
+ * (son eksiz), ev / dış goals_scored_min_0_to_15_home / _away; yenen için goals_conceded_*. kayitliMac:
+ * seasonMatchesPlayedGoalTimingRecorded_* (gol dakikası kaydı olan maç). Dizi sırası MIN15_BUCKETS.
+ */
+export function minutes15Of(s) {
+  const field = (kind, b, api) => s[`goals_${kind}_min_${b}${api === 'overall' ? '' : `_${api}`}`]
+  return {
+    dilimler: MIN15_BUCKETS.map((b) => b.replace('_to_', '-')),
+    ...bySide((api) => ({
+      kayitliMac: count(s[`seasonMatchesPlayedGoalTimingRecorded_${api}`]),
+      atilan: MIN15_BUCKETS.map((b) => count(field('scored', b, api))),
+      yenilen: MIN15_BUCKETS.map((b) => count(field('conceded', b, api))),
+    })),
+  }
+}
+
+/**
+ * Sezon oranları (genel, ev, dış): mac = seasonMatchesPlayed_*, ust25 = seasonOver25Num_* / seasonOver25Percentage_*,
+ * kgVar = seasonBTTS_* / seasonBTTSPercentage_*, golYemedigi = seasonCS_* / seasonCSPercentage_*.
+ */
+export function seasonRatesOf(s) {
+  const pair = (num, pct, api) => ({ sayi: count(s[`${num}_${api}`]), yuzde: percent(s[`${pct}_${api}`]) })
+  return bySide((api) => ({
+    mac: count(s[`seasonMatchesPlayed_${api}`]),
+    ust25: pair('seasonOver25Num', 'seasonOver25Percentage', api),
+    kgVar: pair('seasonBTTS', 'seasonBTTSPercentage', api),
+    golYemedigi: pair('seasonCS', 'seasonCSPercentage', api),
+  }))
+}
+
+/**
+ * Evde (side 'ev') ya da dışarıda ('dis') oynanan son 5 lig maçının formu; played zaten veri anından önceki
+ * (max_time = başlama − 1) tamamlanmış maçlardır. { form: 'WDL..', mac }
+ */
+export function sideForm(played, teamId, side) {
+  const own = played.filter((m) => (side === 'ev' ? m.homeID : m.awayID) === teamId)
+  return { form: lastFive(own, teamId), mac: Math.min(5, own.length) }
+}
+
+/** Sürüm 2 alanlarında boş (null) kalan yollar; doğrulama raporu için */
+export function v2Gaps(e) {
+  const gaps = []
+  const walk = (v, path) => {
+    if (v === null || v === undefined) gaps.push(path)
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${i}]`))
+    else if (typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`)
+  }
+  for (const k of ['evdeDisarida', 'ilkYari', 'dakika15', 'sezonOranlari', 'son5Ev', 'son5Dis']) walk(e[k], k)
+  return gaps
 }
 
 /** Tutarlılık işaretleri: fikstür sayısı tablo O'su ve API istatistiğiyle tutuyor mu */

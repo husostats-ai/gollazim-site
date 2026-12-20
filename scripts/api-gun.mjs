@@ -16,7 +16,7 @@ import {
   ApiError, PRE_MATCH_COLUMNS, PPG_COLUMNS, ODDS_COLUMNS, FIELD_OF, buildRow, classifyValue, compareRows, createClient, differingColumns,
   istanbulDate, istanbulTime, maskWith, matchState, resolveLeagues, tableRowsOf, teamStatsOf, toCsv, todayIstanbul, utcDaysCovering,
 } from './lib/api-gun.mjs'
-import { entryChecks, h2hSummary, tableTeamIds, teamEntry, TEAM_DATA_FILE_TYPE, TEAM_DATA_FILE_VERSION } from './lib/takim.mjs'
+import { entryChecks, h2hSummary, tableTeamIds, teamEntry, v2Gaps, TEAM_DATA_FILE_TYPE, TEAM_DATA_FILE_VERSION } from './lib/takim.mjs'
 import { analyzeCsv, analyzeMatches, loadEngine, percentOf, settingsFrom } from './lib/api-gun-motor.mjs'
 
 const HELP = `Kullanım: npm run api-gun -- [--tarih YYYY-AA-GG] [--karsilastir <csv yolu>] [--yedek <admin yedeği>]
@@ -186,6 +186,9 @@ async function main() {
     printSummary({ settings, date, lg, extra, apiRes, cmp, client, csvPath, reportPath })
     const checks = teamData.ligler.flatMap((l) => l.kontrol)
     console.log(`  Takım verisi: ${teamData.ligler.length} görüntü, ${teamData.ligler.reduce((n, l) => n + l.takimlar.length, 0)} takım satırı, tutarlılık uyarısı ${checks.length}`)
+    const entries = teamData.ligler.flatMap((l) => l.takimlar)
+    const gappy = entries.filter((t) => v2Gaps(t).length > 0)
+    console.log(`  Sürüm ${TEAM_DATA_FILE_VERSION} ek alanları: ${entries.length - gappy.length}/${entries.length} takım satırında tam; eksikli: ${gappy.map((t) => `${t.ad} (${v2Gaps(t).length})`).join(', ') || 'yok'}`)
     console.log(`  Takım verisi dosyası: ${teamDataPath}`)
   } finally {
     await eng.close()
@@ -235,7 +238,7 @@ function buildTeamData({ date, matches, snapshots, fixtures, players, h2h, bySea
     kaynak: 'FootyStats API',
     tarih: date,
     uretildi: new Date(nowUnix * 1000).toISOString(),
-    not: 'Maç öncesi takım verisi. Tablo league-tables, son 5 ve 2.5 ÜST fikstürden (tamamlanmış lig maçları, veri anından önce), gol yemediği maç seasonCS_overall. Başlamış maçta veri anı başlama − 1 sn (max_time).',
+    not: 'Maç öncesi takım verisi. Tablo league-tables, son 5 ve 2.5 ÜST fikstürden (tamamlanmış lig maçları, veri anından önce), gol yemediği maç seasonCS_overall. Başlamış maçta veri anı başlama − 1 sn (max_time). Sürüm 2 ek alanları (evdeDisarida, ilkYari, dakika15, sezonOranlari: league-teams stats; son5Ev / son5Dis: fikstür) yalnızca toplanır.',
     ligler,
     maclar: matches.map((m) => {
       const snap = snapshots.get(snapKey(m))
