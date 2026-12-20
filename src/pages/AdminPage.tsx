@@ -22,6 +22,7 @@ import SamplePanel from '../components/sample/SamplePanel'
 import StoryPanel from '../components/StoryPanel'
 import StoryTextsPanel from '../components/StoryTextsPanel'
 import ThresholdPanel from '../components/ThresholdPanel'
+import TeamLogoSetting from '../components/TeamLogoSetting'
 import UploadPanel from '../components/UploadPanel'
 import { ADMIN_TAB_PARAM, ADMIN_TABS, adminTabBadges, DEFAULT_ADMIN_TAB, parseAdminTab, sectionsOfTab, type AdminSectionId, type AdminTabId } from '../config/adminTabs'
 import { keyBackupStatus } from '../services/memberAdmin/reminder'
@@ -83,7 +84,12 @@ export default function AdminPage() {
     backup: <BackupPanel />,
     matchEdit: <MatchEditPanel />,
     thresholds: <ThresholdPanel />,
-    marketLimit: <MarketLimitPanel />,
+    marketLimit: (
+      <>
+        <MarketLimitPanel />
+        <TeamLogoSetting />
+      </>
+    ),
     storyTexts: <StoryTextsPanel />,
   }
 

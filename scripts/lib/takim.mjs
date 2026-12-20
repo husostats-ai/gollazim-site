@@ -87,8 +87,9 @@ export const over25Count = (played) => played.filter((m) => m.homeGoalCount + m.
 /**
  * Bir takımın veri anındaki kaydı. tables: league-tables yanıtı; stats: league-teams (include=stats) takımı;
  * fixtures: sezonun lig maçları; beforeUnix: veri anı (başlamamış maçlarda çalışma anı, başlamışta başlama anı).
+ * players: ligin league-players listesi (yalnızca maç öncesi görüntüde; yoksa null); logoPath: maçtaki göreli görsel yolu.
  */
-export function teamEntry(teamId, tables, team, fixtures, beforeUnix) {
+export function teamEntry(teamId, tables, team, fixtures, beforeUnix, { players = null, logoPath = null } = {}) {
   const tablo = tableLines(tables, teamId)
   const played = playedBefore(fixtures, teamId, beforeUnix)
   const s = team?.stats ?? {}
@@ -107,6 +108,8 @@ export function teamEntry(teamId, tables, team, fixtures, beforeUnix) {
     golYemedigi: mp !== null && cs !== null ? { sayi: cs, mac: mp, yuzde: csPct } : null,
     ust25: { sayi: over25Count(played), mac: played.length, apiSayi: count(s.seasonOver25Num_overall) },
     fiksturMac: played.length,
+    logo: logoOf(team, logoPath),
+    oyuncular: players ? playerLists(players, teamId, played) : null,
   }
 }
 
@@ -118,4 +121,61 @@ export function entryChecks(e) {
   if (e.ust25.apiSayi !== null && e.ust25.apiSayi !== e.ust25.sayi) out.push(`2.5 ÜST fikstür ${e.ust25.sayi}, API ${e.ust25.apiSayi}`)
   if (e.golYemedigi && o !== null && o !== undefined && e.golYemedigi.mac !== o) out.push(`istatistik ${e.golYemedigi.mac} maç, tablo O ${o}`)
   return out
+}
+
+// ---------------------------------------------------------------- oyuncular (league-players)
+
+/** Bir takımın en çok gol atanlarından karta giden en fazla bu kadar oyuncu */
+export const TOP_SCORERS = 2
+/** "Olası eksikler" adayları: en çok gol atan ve en çok dakika alan bu kadar oyuncu */
+export const ABSENCE_SCORERS = 3
+export const ABSENCE_MINUTES = 5
+/** Takımın son kaç lig maçına bakılır */
+export const RECENT_MATCHES = 3
+
+const playerName = (p) => (typeof p.known_as === 'string' && p.known_as.trim() !== '' ? p.known_as : p.full_name)
+const isoOf = (unix) => (Number.isInteger(unix) && unix > 0 ? new Date(unix * 1000).toISOString() : null)
+
+/**
+ * Takımın son RECENT_MATCHES lig maçının en eskisinin anı (unix). Oyuncunun API'deki son maç anı bundan eski
+ * değilse son maçlardan en az birinde oynamış sayılır. Takımın hiç tamamlanmış lig maçı yoksa null.
+ */
+export function recentCutoff(played) {
+  if (played.length === 0) return null
+  return played.slice(-RECENT_MATCHES)[0].date_unix
+}
+
+/**
+ * Takımın oyuncu listeleri. golculer: sezon golü en yüksek (eşitlikte API'nin kulüp içi golcü sırası),
+ * son RECENT_MATCHES lig maçından en az birinde oynamış ilk TOP_SCORERS oyuncu; oynamamış olan atlanır.
+ * eksikler: en çok gol atan ABSENCE_SCORERS ve en çok dakika alan ABSENCE_MINUTES oyuncudan son maçların
+ * hiçbirinde oynamayanlar. Yalnızca API'nin oyuncu verisi; sakatlık / ceza bilgisi değildir.
+ */
+export function playerLists(players, teamId, played) {
+  const cutoff = recentCutoff(played)
+  if (cutoff === null) return null
+  const own = players.filter((p) => p.club_team_id === teamId)
+  if (own.length === 0) return null
+  const recent = (p) => Number.isInteger(p.last_match_timestamp) && p.last_match_timestamp >= cutoff
+  const view = (p) => ({ id: p.id, ad: playerName(p), gol: p.goals_overall, mac: p.appearances_overall, dk: p.minutes_played_overall, sonMac: isoOf(p.last_match_timestamp) })
+  const rank = (p) => (Number.isInteger(p.rank_in_club_top_scorer) && p.rank_in_club_top_scorer > 0 ? p.rank_in_club_top_scorer : 1e9)
+  const scorers = own.filter((p) => Number.isInteger(p.goals_overall) && p.goals_overall > 0).sort((a, b) => b.goals_overall - a.goals_overall || rank(a) - rank(b) || a.id - b.id)
+  const byMinutes = own.filter((p) => Number.isInteger(p.minutes_played_overall) && p.minutes_played_overall > 0).sort((a, b) => b.minutes_played_overall - a.minutes_played_overall || a.id - b.id)
+  // Sıradan gidilir: son maçlarda oynamayan atlanır (atlanan), sıradaki adaya geçilir.
+  const golculer = []
+  const atlanan = []
+  for (const p of scorers) {
+    if (golculer.length >= TOP_SCORERS) break
+    ;(recent(p) ? golculer : atlanan).push(view(p))
+  }
+  const candidates = [...new Map([...scorers.slice(0, ABSENCE_SCORERS), ...byMinutes.slice(0, ABSENCE_MINUTES)].map((p) => [p.id, p])).values()]
+  const eksikler = candidates.filter((p) => !recent(p)).map(view)
+  return { esik: isoOf(cutoff), golculer, atlanan, eksikler }
+}
+
+/** Takımın logo adresi: league-teams image (tam adres) ya da maçtaki göreli yol */
+export function logoOf(team, relative) {
+  if (typeof team?.image === 'string' && /^https:\/\//.test(team.image)) return team.image
+  if (typeof relative === 'string' && relative.trim() !== '') return /^https:\/\//.test(relative) ? relative : `https://cdn.footystats.org/img/${relative.replace(/^\/+/, '')}`
+  return null
 }

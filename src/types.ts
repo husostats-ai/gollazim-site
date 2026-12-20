@@ -49,6 +49,36 @@ export interface Match {
    * seviyesi ve "N saha maçı" bu sayıdan hesaplanır. CSV yeniden yüklense de korunur.
    */
   tableSource?: MatchTableSource
+  /**
+   * API takım verisinden: takım logoları, en çok gol atanlar ve "son maçlarda yok" oyuncuları (yalnızca admin
+   * kartı ve AI prompt'u; analize, yıldıza, dondurmaya ve üye paketine girmez). CSV yeniden yüklense de korunur.
+   */
+  teamExtras?: MatchTeamExtras
+}
+
+/** API oyuncu verisinden bir oyuncu (sezon toplamı) */
+export interface PlayerNote {
+  name: string
+  goals: number
+  apps: number
+  /** API'deki son maç anı (ISO); yoksa null */
+  lastMatch: string | null
+}
+
+export interface TeamExtra {
+  /** API'nin verdiği takım görseli adresi (indirilmez, kopyalanmaz) */
+  logo?: string
+  /** En çok gol atanlar (son 3 lig maçından en az birinde oynamış, en fazla 2); lig oyuncu verisi yoksa yok */
+  scorers?: PlayerNote[]
+  /** Golcüler ve en çok dakika alanlardan son 3 lig maçının hiçbirinde oynamayanlar; doğrulanmış sakatlık / ceza değildir */
+  absences?: PlayerNote[]
+}
+
+export interface MatchTeamExtras {
+  /** Takım verisi dosyasındaki veri anı (ISO) */
+  at: string
+  home: TeamExtra
+  away: TeamExtra
 }
 
 /**

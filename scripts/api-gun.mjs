@@ -138,8 +138,21 @@ async function main() {
     })
   }
 
+  // 3c) Oyuncular (en çok gol atanlar, olası eksikler): yalnızca lig biçimli yarışmalar ve maç öncesi (güncel)
+  // görüntüler; league-players o anki sezon toplamını verir, başlamış maçın verisi maç öncesi olmaz.
+  const players = new Map()
+  for (const k of [...snapshots.keys()].filter((k) => k.endsWith('|guncel'))) {
+    const seasonId = Number(k.split('|')[0])
+    if (!isLeagueFormat(bySeason.get(seasonId).adminAdi, snapshots.get(k).tables)) continue
+    try {
+      players.set(seasonId, await client.getAll('league-players', { season_id: seasonId, include: 'stats' }, `league-players-${seasonId}`))
+    } catch (e) {
+      console.log(`  league-players ${seasonId}: ${e.message}`)
+    }
+  }
+
   // 4b) Takım verisi (admin "lig tablosu ve takım notları" girdisi): her görüntü (lig + veri anı) ayrı blok
-  const teamData = buildTeamData({ date, matches, snapshots, fixtures, bySeason, snapKey, nowUnix })
+  const teamData = buildTeamData({ date, matches, snapshots, fixtures, players, bySeason, snapKey, nowUnix })
   const teamDataPath = join(OUT, `takim-verisi-${date}.json`)
   writeFileSync(teamDataPath, JSON.stringify(teamData, null, 1) + '\n')
 
@@ -170,25 +183,36 @@ async function main() {
 
 // ---------------------------------------------------------------- takım verisi
 
+/** Kupa / Avrupa yarışmaları: lig tablosu yoksa ya da adı kupa / Avrupa ise oyuncu listesi alınmaz (takımın lig verisi değil) */
+const CUP_NAME = /\b(Cup|Pokal|Shield|UEFA|AFC|Kupa|Copa|Coupe|Coppa)\b/i
+function isLeagueFormat(name, tables) {
+  // İskoçya gibi bölünmüş liglerde league_table null gelir; tüm maçlar tablosu varsa yine lig sayılır.
+  const rows = (k) => Array.isArray(tables?.[k]) && tables[k].length > 0
+  return !CUP_NAME.test(name) && (rows('league_table') || rows('all_matches_table_overall'))
+}
+
 /**
  * Admin'in "API takım verisi" dosyası. Takım adı, takımın league-teams cleanName'i (CSV'deki yazım);
  * maçlar listesi maçtaki takım kimliklerini ve CSV'deki adları verir. Ham API yanıtı yoktur.
  */
-function buildTeamData({ date, matches, snapshots, fixtures, bySeason, snapKey, nowUnix }) {
+function buildTeamData({ date, matches, snapshots, fixtures, players, bySeason, snapKey, nowUnix }) {
   const ligler = []
+  const logoPath = new Map(matches.flatMap((m) => [[m.homeID, m.home_image], [m.awayID, m.away_image]]))
   for (const [key, snap] of snapshots) {
     const [seasonIdText, mt] = key.split('|')
     const seasonId = Number(seasonIdText)
     const beforeUnix = mt === 'guncel' ? nowUnix : Number(mt) + 1
     const ids = tableTeamIds(snap.tables)
     const teamIds = ids.length > 0 ? ids : [...snap.teams.keys()]
-    const takimlar = teamIds.map((id) => teamEntry(id, snap.tables, snap.teams.get(id), fixtures.get(seasonId) ?? [], beforeUnix))
+    const list = mt === 'guncel' ? (players.get(seasonId) ?? null) : null
+    const takimlar = teamIds.map((id) => teamEntry(id, snap.tables, snap.teams.get(id), fixtures.get(seasonId) ?? [], beforeUnix, { players: list, logoPath: logoPath.get(id) }))
     ligler.push({
       anahtar: key,
       lig: bySeason.get(seasonId).adminAdi,
       seasonId,
       veriAni: new Date((mt === 'guncel' ? nowUnix : Number(mt)) * 1000).toISOString(),
       maxTime: mt === 'guncel' ? null : Number(mt),
+      oyuncuVerisi: list !== null,
       takimlar,
       kontrol: takimlar.flatMap((t) => entryChecks(t).map((c) => `${t.ad}: ${c}`)),
     })

@@ -9,6 +9,7 @@ import { usableAvgCards, usableAvgCorners, usableAvgGoals, usableXg } from '../a
 import type { Prediction } from '../analysis/types'
 import type { VerifiedTableRow } from '../league/standing'
 import type { AiMatchItem } from './collect'
+import { PROMPT_ABSENCES_RULE, promptAbsencesLine } from '../teamData/extras'
 
 export interface PromptChunk {
   /** 1'den başlar */
@@ -108,6 +109,7 @@ export function matchBlock(item: AiMatchItem, number: number): string {
     return `${label} ${result ? `%${result.percent}` : MISSING}`
   })
   const market = marketLine(item)
+  const absences = promptAbsencesLine(match)
   return [
     `#${number} | ${match.time ?? 'saat yok'} | ${match.league ?? 'lig yok'} | ${match.home} - ${match.away}`,
     `Öneriler: ${item.predictions.map(predictionText).join(' ; ')}`,
@@ -115,6 +117,7 @@ export function matchBlock(item: AiMatchItem, number: number): string {
     `Gol modeli: ${model.join(' ; ')}`,
     ...(market ? [market] : []),
     tableLine(item),
+    ...(absences ? [absences] : []),
     `${EVALUATE_LABEL}: ${item.evaluate.map((id) => getCategory(id).label).join(' ; ')}`,
   ].join('\n')
 }
@@ -147,6 +150,7 @@ function chunkText(args: {
     '- "Piyasa" satırı, bahis oranlarından marj arındırılarak çıkarılan olasılıktır; yalnızca oranı olan kategoriler yazılır. Öneride "Piyasa çelişkisi" yazıyorsa hazır yüzde ile piyasa arasındaki fark büyüktür; bunu kararında dikkate al.',
     `- Önerilerdeki "en az N saha maçı (tahmini)" ifadesi örneklem büyüklüğüdür: ${SAMPLE_HINT}`,
     ...(blocks.some((b) => b.includes('saha maçı (API)')) ? [`- "N saha maçı (API)" ifadesi aynı örneklemin kesin sayısıdır: ${SAMPLE_HINT_EXACT}`] : []),
+    `- ${PROMPT_ABSENCES_RULE}`,
     `- "${TABLE_LABEL}" satırı sitenin kendi doğrulanmış lig tablosundan, maçtan önceki son görüntüden gelir; tablo yoksa ya da güncel olduğu doğrulanamadıysa sayı yazılmaz. Form son maçların sonucudur, soldan sağa eskiden yeniye: G galibiyet, B beraberlik, M mağlubiyet. Bu bilgi aradığın başka bir kaynakla çelişirse kaynağını gerekçede yaz.`,
     '',
     'GÖREV',

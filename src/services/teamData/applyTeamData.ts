@@ -42,6 +42,7 @@ export async function applyTeamDataFile(file: File, now = new Date()): Promise<T
       return matchesRepo.update(id, { tableSource: manualAt ? { ...tableSource, source: 'elle', manualAt } : tableSource })
     }),
   )
+  await Promise.all([...plan.extras].map(([id, teamExtras]) => matchesRepo.update(id, { teamExtras })))
   if (plan.matched.length > 0 && !(await settingsRepo.getTableApiSince())) await settingsRepo.setTableApiSince(appliedAt)
   return {
     fileName: file.name,

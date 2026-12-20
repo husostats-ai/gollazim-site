@@ -3,7 +3,7 @@ import { snapshotId } from '../league/history'
 import { normalizeTeam } from '../league/matching'
 import { API_TEAM_LIST_SOURCE } from '../teamLists/matching'
 import { teamListId, type RateRow, type TeamList } from '../teamLists/types'
-import type { LeagueTable, LeagueTableRow, LeagueTableSnapshot, Match, MatchTableSource } from '../../types'
+import type { LeagueTable, LeagueTableRow, LeagueTableSnapshot, Match, MatchTableSource, MatchTeamExtras, PlayerNote, TeamExtra } from '../../types'
 
 // API takım verisi dosyası (npm run api-gun: ~/gollazim-analiz/api-csv/takim-verisi-YYYY-MM-DD.json).
 // Elle yapıştırılan lig tablosunun ve takım listelerinin (2.5 ÜST, kalesini kapatma) yerine geçer; kayıtlar
@@ -35,6 +35,19 @@ export interface ApiTeamEntry {
   sezonGol: { atilan: number; yenilen: number; mac: number | null } | null
   golYemedigi: { sayi: number; mac: number; yuzde: number | null } | null
   ust25: { sayi: number; mac: number; apiSayi: number | null }
+  /** Takım görseli adresi; eski dosyalarda yok */
+  logo?: string | null
+  /** league-players'tan; kupa ya da başlamış maç görüntüsünde null, eski dosyalarda yok */
+  oyuncular?: { esik: string | null; golculer: ApiPlayer[]; atlanan: ApiPlayer[]; eksikler: ApiPlayer[] } | null
+}
+
+export interface ApiPlayer {
+  id: number
+  ad: string
+  gol: number
+  mac: number
+  dk: number
+  sonMac: string | null
 }
 
 export interface ApiLeagueView {
@@ -114,6 +127,28 @@ export function rateRowsOf(entry: ApiTeamEntry, team: string): { cleanSheet: Rat
   }
 }
 
+const LOGO_URL = /^https:\/\/[^\s"'<>]+\.(png|jpe?g|webp|svg)$/i
+
+const playerNote = (p: ApiPlayer): PlayerNote | null =>
+  typeof p?.ad === 'string' && p.ad.trim() !== '' && isCount(p.gol) && isCount(p.mac)
+    ? { name: p.ad, goals: p.gol, apps: p.mac, lastMatch: isIso(p.sonMac) ? p.sonMac : null }
+    : null
+
+/** Takımın kart ekleri (logo, golcüler, olası eksikler); veri olmayan alan yazılmaz */
+export function teamExtraOf(entry: ApiTeamEntry | null): TeamExtra {
+  const out: TeamExtra = {}
+  if (!entry) return out
+  if (typeof entry.logo === 'string' && LOGO_URL.test(entry.logo)) out.logo = entry.logo
+  const o = entry.oyuncular
+  if (o && Array.isArray(o.golculer)) {
+    const scorers = o.golculer.map(playerNote).filter((p): p is PlayerNote => p !== null).slice(0, 2)
+    if (scorers.length > 0) out.scorers = scorers
+    const absences = (Array.isArray(o.eksikler) ? o.eksikler : []).map(playerNote).filter((p): p is PlayerNote => p !== null)
+    if (absences.length > 0) out.absences = absences
+  }
+  return out
+}
+
 export interface TeamDataPlan {
   date: string
   /** Dosyadaki maç -> admin maçı */
@@ -127,6 +162,8 @@ export interface TeamDataPlan {
   lists: TeamList[]
   /** Maç kimliği -> tablo kaynağı */
   sources: Map<string, MatchTableSource>
+  /** Maç kimliği -> logolar, golcüler, olası eksikler */
+  extras: Map<string, MatchTeamExtras>
   /** Dosyadaki görüntülerin takım satırı sayısı (yazılanlar) */
   teamCount: number
 }
@@ -218,5 +255,13 @@ export function planTeamData(file: TeamDataFile, dayMatches: readonly Match[], a
     const aa = isCount(awayAway) ? awayAway : null
     sources.set(match.id, { source: 'api', at: new Date(view.veriAni).toISOString(), appliedAt, homeHome: hh, awayAway: aa, sample: hh !== null && aa !== null ? hh + aa : null })
   }
-  return { date: file.tarih, matched, unmatched, adminWithout, tables, snapshots, lists, sources, teamCount }
+  const extras = new Map<string, MatchTeamExtras>()
+  for (const { file: fm, match } of matched) {
+    const view = views.get(fm.veri)
+    if (!view) continue
+    const home = teamExtraOf(entryOf(fm.veri, fm.ev.id))
+    const away = teamExtraOf(entryOf(fm.veri, fm.dep.id))
+    if (Object.keys(home).length > 0 || Object.keys(away).length > 0) extras.set(match.id, { at: new Date(view.veriAni).toISOString(), home, away })
+  }
+  return { date: file.tarih, matched, unmatched, adminWithout, tables, snapshots, lists, sources, extras, teamCount }
 }

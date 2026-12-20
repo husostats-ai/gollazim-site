@@ -22,6 +22,8 @@ import ScoreOdds from './ScoreOdds'
 import SharedBadge from './SharedBadge'
 import TeamForm, { type TeamFormValue } from './TeamForm'
 import TeamNotes from './TeamNotes'
+import TeamLogo from './TeamLogo'
+import TeamPlayers from './TeamPlayers'
 import TeamGoalInfoBlock from './TeamGoalInfo'
 import { teamGoalInfoFor } from '../services/teamGoal/load'
 import Stars from './Stars'
@@ -93,7 +95,9 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base leading-snug font-extrabold break-words sm:text-lg">
-            {match.home} <span className="text-muted">–</span> {match.away}
+            <TeamLogo src={match.teamExtras?.home?.logo} />
+            {match.home} <span className="text-muted">–</span> <TeamLogo src={match.teamExtras?.away?.logo} />
+            {match.away}
           </h3>
           <p className="mt-1 text-xs font-bold tracking-wide text-brand">
             {category.label}
@@ -159,6 +163,9 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
       <TeamGoalInfoBlock info={goalInfo} />
 
       <TeamNotes notes={teamNotes} />
+
+      {/* Yalnızca gösterim: API oyuncu verisinden en çok gol atanlar ve son maçlarda oynamayanlar. */}
+      <TeamPlayers match={match} />
 
       <div className="flex flex-wrap items-center gap-1.5">
         <HighlightButton prediction={prediction} />

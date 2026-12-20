@@ -1,3 +1,4 @@
+import { PROMPT_ABSENCES_RULE } from '../teamData/extras'
 import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { AI_CATEGORY_IDS, AI_CHUNK_SIZE, AI_PROVIDERS, type AiDecision } from '../../config/ai'
@@ -158,8 +159,11 @@ describe('prompt üretimi', () => {
     const rules = chunk.text.slice(chunk.text.indexOf('KURALLAR'), chunk.text.indexOf('GÖREV'))
     const tableRule = rules.split('\n').filter((l) => l.startsWith('- "Lig tablosu" satırı'))
     expect(tableRule).toHaveLength(1)
-    // Lig tablosu maddesi çıkarılınca kurallar csv-v1 ile birebir aynıdır.
-    const v1Rules = rules.split('\n').filter((l) => l !== tableRule[0]).join('\n')
+    // Sakatlık / ceza denetimi maddesi (olası eksikler) her istemde bir kez.
+    const absenceRule = rules.split('\n').filter((l) => l === `- ${PROMPT_ABSENCES_RULE}`)
+    expect(absenceRule).toHaveLength(1)
+    // Lig tablosu ve sakatlık / ceza maddeleri çıkarılınca kurallar csv-v1 ile birebir aynıdır.
+    const v1Rules = rules.split('\n').filter((l) => l !== tableRule[0] && l !== absenceRule[0]).join('\n')
     expect(createHash('sha256').update(v1Rules).digest('hex')).toBe('2b14f61fa56f846aa54e00561c9bd124221a44760546033d60ad2de2664bd4e6')
     expect(chunk.text).not.toContain('#numara | KARAR | gerekçe | risk')
     expect(chunk.text).not.toContain('tek bir KARAR ver')
