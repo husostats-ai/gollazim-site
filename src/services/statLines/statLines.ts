@@ -150,6 +150,15 @@ function cleanSheetLines({ match, summary }: StatLineInput): string[] {
   return out
 }
 
+/**
+ * Takım verisi ilk yarı için yalnız yüzde verir: pay = yüzde × n / 100 (yuvarlanmış). Pay geri hesaplanınca aynı
+ * yüzdeyi vermiyorsa (yüzde farklı bir paydadan gelmiş) pay uydurulmaz, "(n maç)" yazılır.
+ */
+export function fractionOf(percent: number, n: number): string {
+  const hits = Math.round((percent * n) / 100)
+  return n > 0 && hits <= n && Math.round((100 * hits) / n) === percent ? `${hits}/${n}` : `${n} maç`
+}
+
 /** 4) İlk yarıda gol attığı / yediği maç (ev sahibi evinde / deplasman dışarıda) */
 function firstHalfLines({ match, summary }: StatLineInput): string[] {
   const out: string[] = []
@@ -165,7 +174,7 @@ function firstHalfLines({ match, summary }: StatLineInput): string[] {
       if (!isCount(share) || share > 100) continue
       const s = summary?.metrics[`${side}_${key}` as LeagueMetric]
       if (!standsOut(share, s)) continue
-      out.push(`${sidePlace(match, side)}: ilk yarıda gol ${label} maç %${share} (${n} maç) · ${avgText(s!)}`)
+      out.push(`${sidePlace(match, side)}: ilk yarıda gol ${label} maç %${share} (${fractionOf(share, n)}) · ${avgText(s!)}`)
     }
   }
   return out

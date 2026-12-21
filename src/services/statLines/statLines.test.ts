@@ -6,6 +6,7 @@ import { isLeagueSummary, LEAGUE_METRICS, parseLeagueSummary, type LeagueSummary
 import {
   byKickoff,
   dayStatLines,
+  fractionOf,
   h2hTexts,
   last5Text,
   lineCopyText,
@@ -152,8 +153,10 @@ describe('tek tek türler: eşik altı / üstü ve n', () => {
   })
 
   it('4) ilk yarıda gol attığı / yediği maç', () => {
-    expect(texts(input({ fhScored: 80 }))).toEqual(['Ev A evinde: ilk yarıda gol attığı maç %80 (10 maç) · lig ort. %50'])
-    expect(texts(input({}, { fhConceded: 20, fhScored: 41 }))).toEqual(['Dep A deplasmanda: ilk yarıda gol yediği maç %20 (10 maç) · lig ort. %50'])
+    expect(texts(input({ fhScored: 80 }))).toEqual(['Ev A evinde: ilk yarıda gol attığı maç %80 (8/10) · lig ort. %50'])
+    expect(texts(input({}, { fhConceded: 20, fhScored: 41 }))).toEqual(['Dep A deplasmanda: ilk yarıda gol yediği maç %20 (2/10) · lig ort. %50'])
+    // pay yüzde × n / 100; 8 maçta %25 → 2/8, %38 → 3/8; geri hesapta aynı yüzdeyi vermeyen pay uydurulmaz
+    expect([fractionOf(25, 8), fractionOf(38, 8), fractionOf(63, 8), fractionOf(0, 9), fractionOf(100, 9), fractionOf(30, 8)]).toEqual(['2/8', '3/8', '5/8', '0/9', '9/9', '8 maç'])
     expect(texts(input({ fhScored: null }))).toEqual([])
     expect(texts(input({ n: 7, fhScored: 90 }))).toEqual([])
   })
