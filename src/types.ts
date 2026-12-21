@@ -75,8 +75,9 @@ export interface TeamExtra {
   /** Sezon golünün ilk 30 dakikaya düşen payı; gol dakikası kaydı eksikse ya da sezon golü 10'dan azsa yok */
   first30?: { scored?: First30Share; conceded?: First30Share }
   /**
-   * Takım verisi sürüm 2 ek alanları (Aşama 1): yalnızca saklanır (yedekte de durur). Kart, AI prompt'u,
-   * hesaplar, yıldız ve eşikler bunu KULLANMAZ; üye paketine girmez. Sürüm 1 dosyalarında yok.
+   * Takım verisi sürüm 2 ek alanları (yedekte de durur). Yalnızca kategoriye özel bilgi notu satırları okur
+   * (services/teamData/categoryNotes: admin kartı ve AI prompt'u); hesaplar, yıldız, eşikler, sıralama ve elemeler
+   * KULLANMAZ; üye paketine girmez. Sürüm 1 dosyalarında yok.
    */
   stats?: TeamApiStats
 }

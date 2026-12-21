@@ -11,6 +11,7 @@ import type { Prediction } from '../analysis/types'
 import type { VerifiedTableRow } from '../league/standing'
 import type { AiMatchItem } from './collect'
 import { first30Text, h2hLine, lastMatchText, PROMPT_ABSENCES_RULE, promptAbsencesLine, scorerShort } from '../teamData/extras'
+import { categoryNoteLinesFor } from '../teamData/categoryNotes'
 import type { RateRow } from '../teamLists/types'
 
 export interface PromptChunk {
@@ -198,6 +199,22 @@ export function teamDataLines(item: AiMatchItem): string[] {
   return lines
 }
 
+/** Kategoriye özel bilgi notu satırlarının etiketi (takım verisi v2: ev sahibi evinde, deplasman dışarıda); parantez satırda verinin günüyle kapanır */
+export const CATEGORY_NOTE_LABEL = 'Bilgi notu (ev/dış saha'
+
+/**
+ * Kartta gösterilen kategoriye özel bilgi notu satırları, yalnızca "Değerlendir" satırındaki kategoriler için (aynı
+ * satır bir kez; üç AI'a aynı). Parantezde verinin günü; satır yoksa hiç yazılmaz.
+ */
+export function categoryNotePromptLines(item: AiMatchItem): string[] {
+  const at = item.match.teamExtras?.at
+  const date = at && !Number.isNaN(Date.parse(at)) ? `, veri ${lastMatchText(at)}` : ''
+  return categoryNoteLinesFor(item.match, item.evaluate).map((line) => `${CATEGORY_NOTE_LABEL}${date}): ${line}`)
+}
+
+/** Veri bloğunda kategoriye özel bilgi notu varsa KURALLAR'a eklenen madde */
+export const CATEGORY_NOTE_RULE = `"${CATEGORY_NOTE_LABEL} …)" satırları sitenin takım verisinden gelen bilgi notlarıdır, tahmin değildir: bu sezon ev sahibinin kendi evindeki, deplasmanın dışarıdaki maçlarında gerçekleşme oranlarıdır (olasılık değildir); her değerin yanındaki maç sayısını dikkate al. "en yoğun gol dilimi", o maçlarda atılan ve yenen gollerin en çok düştüğü 15 dakikalık dilimdir. Satır yoksa o veri yoktur ya da maç sayısı azdır.`
+
 /**
  * Bir maçın veri bloğundaki satırlar. "Gol modeli" ve "Piyasa" yalnızca sorulan kategorilerin karşılığıyla
  * (karşılık yoksa satır yok); "Lig tablosu" satırı her zaman vardır; takım verisi satırları veri varsa.
@@ -229,6 +246,7 @@ export function matchBlock(item: AiMatchItem, number: number): string {
     ...(market ? [market] : []),
     tableLine(item),
     ...teamDataLines(item),
+    ...categoryNotePromptLines(item),
     ...(absences ? [absences] : []),
     `${EVALUATE_LABEL}: ${item.evaluate.map((id) => getCategory(id).label).join(' ; ')}`,
   ].join('\n')
@@ -276,6 +294,7 @@ function chunkText(args: {
     ...(blocks.some((b) => b.includes('saha maçı (API)')) ? [`- "N saha maçı (API)" ifadesi aynı örneklemin kesin sayısıdır: ${SAMPLE_HINT_EXACT}`] : []),
     `- ${PROMPT_ABSENCES_RULE}`,
     ...(blocks.some((b) => TEAM_DATA_LINE.test(b)) ? [`- ${TEAM_DATA_RULE}`] : []),
+    ...(blocks.some((b) => b.includes(`\n${CATEGORY_NOTE_LABEL}`)) ? [`- ${CATEGORY_NOTE_RULE}`] : []),
     `- "${TABLE_LABEL}" satırı sitenin kendi doğrulanmış lig tablosundan, maçtan önceki son görüntüden gelir; tablo yoksa ya da güncel olduğu doğrulanamadıysa sayı yazılmaz. Form son maçların sonucudur, soldan sağa eskiden yeniye: G galibiyet, B beraberlik, M mağlubiyet. Bu bilgi aradığın başka bir kaynakla çelişirse kaynağını gerekçede yaz.`,
     '',
     'GÖREV',

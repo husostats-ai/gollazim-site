@@ -23,6 +23,7 @@ import SharedBadge from './SharedBadge'
 import TeamLogo from './TeamLogo'
 import TeamTable from './TeamTable'
 import { ABSENCES_DISCLAIMER, ABSENCES_LABEL, absencesLine, h2hLine } from '../services/teamData/extras'
+import { CATEGORY_NOTE_DISCLAIMER, categoryNoteLines } from '../services/teamData/categoryNotes'
 import TeamGoalInfoBlock from './TeamGoalInfo'
 import { teamGoalInfoFor } from '../services/teamGoal/load'
 import Stars from './Stars'
@@ -86,6 +87,8 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
   const hasAi = aiVerdicts.some((v) => v.matchId === match.id)
   const h2h = h2hLine(match)
   const absences = absencesLine(match)
+  // Kategoriye özel bilgi notu (takım verisi v2, ev sahibi evinde / deplasman dışarıda): yalnızca gösterim.
+  const categoryNotes = categoryNoteLines(match, categoryId)
   // Tablo kaynağı ("Kaynak: API, maç öncesi" ya da "tablo 2 gün önce") ve CSV turu: tablonun altında tek satır.
   const tableSource = [...new Set([standings.home, standings.away].flatMap((i) => (i ? [i.text.split(' · ').slice(2).join(' · ')] : [])).filter(Boolean))].join(' / ')
   const tableFooter =
@@ -167,6 +170,17 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
 
       {/* Yalnızca gösterim: sıra, form, sezon golü, takım listeleri, ilk 30 dakika ve golcüler tek tabloda. */}
       <TeamTable match={match} standings={standings} forms={forms} teamNotes={teamNotes} footer={tableFooter} />
+
+      {categoryNotes.length > 0 && (
+        <section className="text-xs break-words text-muted" data-testid="category-notes" aria-label="Kategori bilgi notu">
+          {categoryNotes.map((line) => (
+            <p key={line} data-testid="category-note">
+              {line}
+            </p>
+          ))}
+          <p className="mt-1 text-[11px] opacity-80">{CATEGORY_NOTE_DISCLAIMER}</p>
+        </section>
+      )}
 
       {h2h && (
         <p className="text-xs break-words text-muted" data-testid="h2h-line">
