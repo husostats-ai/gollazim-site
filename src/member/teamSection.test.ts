@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest'
 import { ABSENCES_DISCLAIMER, ABSENCES_LABEL } from '../services/teamData/extras'
 import { DAY, memberInput } from '../services/member/__fixtures__/rawData'
 import { withoutTeam } from '../services/member/__fixtures__/oldStats'
-import { MEMBER_ABSENT_LABEL, MEMBER_ABSENT_NOTE, memberAbsentText, memberH2hText, MEMBER_TEAM_DISCLAIMER, memberTeamSourceText } from '../services/member/labels'
+import { MEMBER_ABSENT_LABEL, MEMBER_ABSENT_NOTE, memberAbsentText, memberH2hText, MEMBER_TEAM_DISCLAIMER, memberShortName } from '../services/member/labels'
 import { buildMemberPayload, type MemberPayload } from '../services/member/payload'
 import MemberAnalysis from './MemberAnalysis'
 import { MEMBER_TEAM_SIZES } from './MemberTeamSection'
 
 // Üye kartının takım bölümü (paket sürümü 17): başlıkta iki takım satırı ve logo sütunu, karşılaştırma tablosu, H2H,
-// kadroda olmayanlar ve veri günü. Eski paketlerde (takım bölümü yok) kart eskisi gibi çizilir (view.test.ts).
+// kadroda olmayanlar ve son satır (verinin günü paketde var ama gösterilmez). Eski paketlerde (takım bölümü yok) kart eskisi gibi çizilir (view.test.ts).
 
 const payload = buildMemberPayload(memberInput())
 const copy = (): MemberPayload => JSON.parse(JSON.stringify(payload)) as MemberPayload
@@ -58,7 +58,9 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
     expect(text).toContain('Kale kapattı Kalesini kapattığı maç 4/9 (%44) 1/9 (%11)')
     expect(text).toContain('İlk 30 dk attığı Sezon golünün ilk 30 dakikada attığı payı %33 (4/12 gol) %30 (3/10 gol)')
     expect(text).toContain('İlk 30 dk yediği Sezon golünün ilk 30 dakikada yediği payı %22 (2/9 gol) %36 (5/14 gol)')
-    expect(text).toContain('En çok gol atanlar Oyuncu Bir 7 gol (9 maç)')
+    // Golcü: görünen kısa ad ("O. Bir"), ekran okuyucuya tam ad ve maç sayısı
+    expect(text).toContain('En çok gol atanlar Oyuncu Bir 7 gol (9 maç) O. Bir 7 gol')
+    expect(text).toContain('Deplasman Golcüsü 5 gol (9 maç) D. Golcüsü 5 gol')
     // Etiket sütunu sabit genişlik, takım sütunları eşit (sabit tablo düzeni), yazı 12 px, satır en az 32 px
     expect(card).toContain('table-layout:fixed')
     expect(card).toContain(`<col style="width:${MEMBER_TEAM_SIZES.label}px"/>`)
@@ -68,17 +70,21 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
     expect(card).toContain('font-size:12px')
   })
 
-  it('H2H tek satır; kadroda olmayanlar "(son maçı GG.AA)" ile ve altında uyarı; veri günü ve son satır', () => {
+  it('H2H tek satır; kadroda olmayanlar tam adla, "(son maçı GG.AA)" ile ve altında uyarı; son satır yalnızca "bilgi notu"', () => {
     const text = textOf(kuzeyCard())
     expect(text).toContain('Aralarındaki maçlar: Son 5 maç, 2021–2025 · Kuzey Yıldızı 2 G · 1 B · Güney Spor 2 G')
     expect(text).toContain(`${MEMBER_ABSENT_LABEL}: Kuzey Yıldızı: Oyuncu Üç (son maçı 14.09) · Güney Spor: Tarihsiz Oyuncu ${MEMBER_ABSENT_NOTE}`)
-    expect(text).toContain('Veri: API, maç öncesi · 05.10.2026')
+    // Verinin günü satırı yok: kartta "API", "kaynak" ve verinin tarihi geçmez (paketteki asOf gösterilmez)
+    expect(kuzey(payload).team!.asOf).toBe('2026-10-05')
+    // ("Geçmiş veri" rozeti ve "(veriye göre)" etiketi bu satırla ilgisizdir; karttaki diğer metinler değişmedi)
+    expect(text).not.toMatch(/\bAPI\b|kaynak|Kaynak|Veri:|05\.10\.2026|maç öncesi/)
+    expect(kuzeyCard()).not.toContain('member-team-source')
+    expect(kuzeyCard().split('data-testid="member-team-footer"')[1]).toMatch(/^[^>]*><p data-testid="member-team-disclaimer">bilgi notu, tahmin değildir<\/p><\/div>/)
     expect(text.endsWith(MEMBER_TEAM_DISCLAIMER)).toBe(true)
     // Metinler admin kartıyla aynı
     expect(MEMBER_ABSENT_LABEL).toBe(ABSENCES_LABEL)
     expect(MEMBER_ABSENT_NOTE).toBe(ABSENCES_DISCLAIMER)
     expect(memberAbsentText({ name: 'A', last: '2026-12-02' })).toBe('A (son maçı 02.12)')
-    expect(memberTeamSourceText('2026-12-21')).toBe('Veri: API, maç öncesi · 21.12.2026')
     expect(memberH2hText({ n: 4, homeWins: 1, draws: 1, awayWins: 2, from: 2024, to: 2024 }, 'A', 'B')).toBe('Son 4 maç, 2024 · A 1 G · 1 B · B 2 G')
   })
 
@@ -100,7 +106,7 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
     expect(textOf(card)).not.toContain(MEMBER_ABSENT_NOTE)
   })
 
-  it('takım verisi olmayan maç: yalnızca tablodan gelen satırlar; veri günü satırı yok; logo sütunu boş', () => {
+  it('takım verisi olmayan maç: yalnızca tablodan gelen satırlar; logo sütunu boş', () => {
     const others = cards().filter((c) => !c.includes('Kuzey Yıldızı'))
     expect(others.length).toBeGreaterThan(0)
     for (const card of others) {
@@ -151,5 +157,37 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
     expect(css).toMatch(/max-width: 560px/)
     expect(css).toMatch(/@media \(max-width: 480px\)[\s\S]*margin-left: -4px/)
     expect(readFileSync('src/member/MemberShell.tsx', 'utf8')).toContain('<main className="mx-auto max-w-6xl px-4 py-6">')
+  })
+})
+
+describe('üye kartı: golcü adı "İlk harf. Soyad"', () => {
+  it.each([
+    ['Cole Palmer', 'C. Palmer'],
+    ['Morgan Rogers', 'M. Rogers'],
+    ['Nicolas Jackson', 'N. Jackson'],
+    ['Alysson Edward', 'A. Edward'],
+    ['Mohamed Salah', 'M. Salah'],
+    ['Ernest Muçi', 'E. Muçi'],
+    ['İbrahim Yılmaz', 'İ. Yılmaz'],
+    ['ibrahim Yılmaz', 'İ. Yılmaz'],
+    ['Çağlar Söyüncü', 'Ç. Söyüncü'],
+    ['Fabinho', 'Fabinho'],
+    ['Virgil van Dijk', 'V. van Dijk'],
+    ['Kevin De Bruyne', 'K. De Bruyne'],
+    ['Trent Alexander-Arnold', 'T. Alexander-Arnold'],
+    ['Jean-Philippe Mateta', 'J. Mateta'],
+    ['Joao Pedro Neves', 'J. Pedro Neves'],
+    ['Ángel Di María', 'Á. Di María'],
+    ['van Dijk', 'van Dijk'],
+    ['  Cole   Palmer ', 'C. Palmer'],
+  ])('%s → %s', (name, short) => {
+    expect(memberShortName(name)).toBe(short)
+  })
+
+  it('paketteki ad tam kalır; kadroda olmayanlar satırı tam adla yazılır', () => {
+    expect(kuzey(payload).team!.home!.scorers![0].name).toBe('Oyuncu Bir')
+    const text = textOf(kuzeyCard())
+    expect(text).toContain('Kuzey Yıldızı: Oyuncu Üç (son maçı 14.09)')
+    expect(text).toContain('Güney Spor: Tarihsiz Oyuncu')
   })
 })

@@ -100,7 +100,7 @@ export function memberTeamOf(match: Match, dayMatches: readonly Match[], lists: 
     const matchYear = Number(match.date.slice(0, 4))
     if (from !== null && to !== null && from <= to && matchYear - from <= MEMBER_H2H.years) team.h2h = { n: h.matches, homeWins: h.homeWins, draws: h.draws, awayWins: h.awayWins, from, to }
   }
-  // Verinin günü yalnızca API takım verisi varken ("Veri: API, maç öncesi · gün" satırı)
+  // Verinin günü yalnızca API takım verisi varken (şema denetimi için pakette; üye kartında 21 Aralık 2026'dan beri gösterilmez)
   const asOf = extras ? appDate(extras.at) : null
   if (asOf) team.asOf = asOf
   return team

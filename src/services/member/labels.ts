@@ -185,13 +185,9 @@ export const MEMBER_ABSENT_NOTE = 'Doğrulanmış sakatlık ya da ceza bilgisi d
 /** Takım bölümünün altındaki tek satır */
 export const MEMBER_TEAM_DISCLAIMER = 'bilgi notu, tahmin değildir'
 
-/** "2026-10-05" -> "05.10.2026" */
-export const memberDateText = (date: string): string => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`
 /** "2026-09-14" -> "14.09" */
 export const memberDayMonthText = (date: string): string => `${date.slice(8, 10)}.${date.slice(5, 7)}`
 
-/** Verinin günü satırı: "Veri: API, maç öncesi · 05.10.2026" */
-export const memberTeamSourceText = (asOf: string): string => `Veri: API, maç öncesi · ${memberDateText(asOf)}`
 
 /** "Oyuncu Üç (son maçı 14.09)": tarih oyuncunun SON OYNADIĞI maçın günüdür; yoksa yalnızca ad */
 export const memberAbsentText = (p: { name: string; last: string | null }): string => (p.last ? `${p.name} (son maçı ${memberDayMonthText(p.last)})` : p.name)
@@ -209,5 +205,18 @@ export const memberShareText = (s: { goals: number; total: number; percent: numb
 export const memberRateText = (r: { hits: number; played: number; percent: number }): string => `${r.hits}/${r.played} (%${r.percent})`
 /** 2.5 ÜST/ALT iki parça: "ÜST 6 · ALT 3" ve "/ 9 (%67)" (dar ekranda ikinci parça alt satıra iner) */
 export const memberOverUnderParts = (r: { hits: number; played: number; percent: number }): [string, string] => [`ÜST ${r.hits} · ALT ${r.played - r.hits}`, `/ ${r.played} (%${r.percent})`]
+/** Soyad önekleri: ad yalnızca bunlardan biriyle başlıyorsa (ör. "van Dijk") baş harfe indirilmez */
+const SURNAME_PREFIXES = new Set(['van', 'de', 'da', 'di', 'del', 'der', 'den', 'von', 'el', 'al', 'bin', 'ibn', 'dos', 'das', 'du', 'le', 'la'])
+/**
+ * Golcü hücresindeki kısa ad: "İlk harf. Soyad". İlk sözcük baş harfe iner (Türkçe büyük harf: "ibrahim" → "İ."),
+ * kalan bütün sözcükler soyaddır ("Virgil van Dijk" → "V. van Dijk", "Joao Pedro Neves" → "J. Pedro Neves");
+ * tireli soyad bütün kalır. Tek sözcüklü ad ve önekle başlayan ad aynen yazılır. Paketteki tam ad değişmez.
+ */
+export function memberShortName(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  if (words.length < 2 || SURNAME_PREFIXES.has(words[0].toLocaleLowerCase('tr'))) return words.join(' ')
+  const initial = Array.from(words[0])[0].toLocaleUpperCase('tr')
+  return `${initial}. ${words.slice(1).join(' ')}`
+}
 /** Golcünün tam metni (ekran okuyucu ve ipucu): "Oyuncu Bir 7 gol (9 maç)" */
 export const memberScorerText = (p: { name: string; goals: number; apps: number }): string => `${p.name} ${p.goals} gol (${p.apps} maç)`

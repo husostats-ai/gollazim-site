@@ -9,11 +9,11 @@ import {
   memberOverUnderParts,
   memberRateText,
   memberScorerText,
+  memberShortName,
   memberShareText,
   MEMBER_TEAM_DISCLAIMER,
   MEMBER_TEAM_ROWS,
   MEMBER_TEAM_TABLE_TITLE,
-  memberTeamSourceText,
   STALE_TABLE_LABEL,
 } from '../services/member/labels'
 import type { MemberMatch, MemberTeamSide } from '../services/member/payload'
@@ -21,6 +21,7 @@ import type { MemberMatch, MemberTeamSide } from '../services/member/payload'
 // Üye kartının takım bölümü (paket sürümü 17): admin kartıyla aynı görsel mantık; başlıkta iki takım satırı (sabit
 // logo sütunu) ve iki sütunlu karşılaştırma tablosu. MOBİL ÖNCELİKLİ: ölçüler satır içi stildir (Tailwind'e yeni sınıf
 // eklenmesin: üye ve admin CSS'i değişmesin). Yalnızca paketteki değerler gösterilir; değeri olmayan satır çizilmez.
+// Golcü adı kısa yazılır ("C. Palmer"); tam ad ekran okuyucuya. Verinin günü (team.asOf) gösterilmez.
 // Logo harici adresten gelir: referrer gönderilmez, yüklenemezse aynı boyutta boş sütun kalır.
 
 /** Ölçüler (px): kart başlığı ve tablo */
@@ -108,9 +109,9 @@ function Scorers({ list }: { list: NonNullable<MemberTeamSide['scorers']> }) {
         <span key={p.name} style={{ display: 'flex', minWidth: 0 }} data-testid="member-scorer">
           <span className="sr-only">{memberScorerText(p)}</span>
           <span aria-hidden="true" style={{ ...oneLine, minWidth: 0 }}>
-            {p.name}
+            {memberShortName(p.name)}
           </span>
-          <span aria-hidden="true" style={{ ...nowrap, flexShrink: 0, marginLeft: 4 }}>
+          <span aria-hidden="true" style={{ ...nowrap, flexShrink: 0, marginLeft: 'auto', paddingLeft: 4 }}>
             {p.goals} gol
           </span>
         </span>
@@ -170,7 +171,7 @@ const cellStyle: CSSProperties = { padding: '6px 4px', height: MEMBER_TEAM_SIZES
 /** Satır etiketi; "En çok gol atanlar" gibi uzun etiket tabloda kendi satırında (etiket sütununa tek satır sığmaz) */
 const WIDE_LABELS = new Set(['scorers'])
 
-/** Takım bölümü: tablo, H2H, kadroda olmayanlar ve veri günü; hiçbiri yoksa hiçbir şey çizilmez */
+/** Takım bölümü: tablo, H2H, kadroda olmayanlar ve son satır; hiçbiri yoksa hiçbir şey çizilmez */
 export default function MemberTeamSection({ match }: { match: MemberMatch }) {
   const team = match.team ?? {}
   const rows = memberTeamRows(match)
@@ -258,7 +259,6 @@ export default function MemberTeamSection({ match }: { match: MemberMatch }) {
         </div>
       )}
       <div style={{ fontSize: 11, lineHeight: '14px', marginTop: 8, opacity: 0.85 }} data-testid="member-team-footer">
-        {team.asOf && <p data-testid="member-team-source">{memberTeamSourceText(team.asOf)}</p>}
         <p data-testid="member-team-disclaimer">{MEMBER_TEAM_DISCLAIMER}</p>
       </div>
     </section>
