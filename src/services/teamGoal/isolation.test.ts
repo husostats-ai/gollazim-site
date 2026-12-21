@@ -59,6 +59,8 @@ const ISOLATED_FILES = [
 const TEAM_GOAL_USE = /teamGoal\/|teamGoalInfo|TeamGoal|loadTeamGoalData/
 /** Yalnızca dondurma kaydı: skor kaydında bir kez yazar; CSV yeniden yüklenince yazılmış alanı korur */
 const WRITERS = ['src/services/csv/uploadService.ts', 'src/services/results/resultService.ts']
+/** Test fikstürü: maça kanarya değerli takım golü bilgisi koyar ki üye paketine girmediği denetlensin (sürüm 17, 21 Aralık 2026) */
+const CANARY_FIXTURES = ['src/services/member/__fixtures__/rawData.ts']
 
 describe('takım golü bilgisi: hesaplara, dışa çıkan metinlere ve üyeye girmez (kaynak)', () => {
   const targets = [...ISOLATED_DIRS.flatMap(files), ...ISOLATED_FILES]
@@ -69,7 +71,10 @@ describe('takım golü bilgisi: hesaplara, dışa çıkan metinlere ve üyeye gi
   })
 
   it('takım golünü kullanan yalnızca dondurma kayıt noktaları', () => {
-    expect(targets.filter((file) => TEAM_GOAL_USE.test(readFileSync(file, 'utf8'))).sort()).toEqual(WRITERS)
+    expect(targets.filter((file) => TEAM_GOAL_USE.test(readFileSync(file, 'utf8'))).sort()).toEqual([...WRITERS, ...CANARY_FIXTURES].sort())
+    // Fikstür yalnızca kanaryayı yazar; değeri okuyan kod yok
+    expect(new Set(readFileSync(CANARY_FIXTURES[0], 'utf8').match(/teamGoalInfo\w*/g))).toEqual(new Set(['teamGoalInfoAtFreeze']))
+    expect(readFileSync(CANARY_FIXTURES[0], 'utf8')).not.toMatch(/teamGoal\/|loadTeamGoalData/)
   })
 
   it('skor kaydında takım golü, öneriler dondurulduktan SONRA ve yalnızca maç kaydına yazılır', () => {

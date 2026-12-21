@@ -10,6 +10,10 @@ import { factsFrom } from '../../streak/streakFacts'
 import { buildPicksForResult } from '../../results/freeze'
 import { recordShare } from '../../story/shared'
 import type { MemberPayloadInput, MemberStreakInput } from '../payload'
+import { memberTeamInputs } from '../../teamData/memberTeam'
+import { API_TEAM_LIST_SOURCE } from '../../teamLists/matching'
+import type { TeamList } from '../../teamLists/types'
+import type { MatchTeamExtras } from '../../../types'
 
 // Sızıntı testlerinin verisi. Kolon adları gerçek FootyStats dışa aktarımındakiyle
 // aynıdır (107 kolon); takımlar ve tüm sayılar uydurmadır. Ham alanların her hücresi
@@ -259,8 +263,64 @@ export const RAW_CANARIES: string[] = [
 /** Maç kaydında saklanan ham istatistik anahtarları (kimlik alanları dışında) */
 export const RAW_STAT_KEYS: string[] = (Object.keys(COLUMN_ALIASES) as FieldKey[]).filter((k) => !TEXT_FIELDS.includes(k) && k !== 'dateUnix')
 
+// ---------------------------------------------------------------- takım verisi (paket sürümü 17)
+
+/** Pakete girmesi serbest tek dış adres biçimi: takım görseli (yalnızca logo alanında) */
+export const TEAM_LOGO = { home: 'https://cdn.footystats.org/img/teams/testland-kuzey-yildizi.png', away: 'https://cdn.footystats.org/img/teams/testland-guney-spor.png' } as const
+/** Takım verisinde bulunup pakete GİRMEMESİ gereken ayırt edici değerler (v2 alanları, H2H gol sayıları, şut listesi, takım golü bilgisi) */
+export const TEAM_CANARIES = { v2Scored: 9137, v2Minutes: 8123, h2hGoals: 917, h2hOver25: 4, shots: 7319, shotsGoals: 6131, goalInfoRate: 0.8713, playerMinutes: 5917 } as const
+/** Takım verisi dosyasının veri anı (Türkiye saatiyle 5 Ekim 2026) */
+export const TEAM_DATA_AT = '2026-10-05T04:30:00.000Z'
+
+const v2Stats = {
+  homeAway: { home: { played: 4, scored: TEAM_CANARIES.v2Scored, conceded: 3, source: 'table' as const }, away: null },
+  firstHalf: { overall: { failedToScorePct: 31, cleanSheetPct: 41, scoredPct: 69, concededPct: 59, scoredAvg: 0.913, concededAvg: 0.713, scored: 7, conceded: 5 }, home: { failedToScorePct: null, cleanSheetPct: null, scoredPct: null, concededPct: null, scoredAvg: null, concededAvg: null, scored: null, conceded: null }, away: { failedToScorePct: null, cleanSheetPct: null, scoredPct: null, concededPct: null, scoredAvg: null, concededAvg: null, scored: null, conceded: null } },
+  minutes15: { buckets: ['0-15'], overall: { recorded: TEAM_CANARIES.v2Minutes, scored: [1], conceded: [2] }, home: { recorded: null, scored: [], conceded: [] }, away: { recorded: null, scored: [], conceded: [] } },
+  rates: { overall: { played: 9, over25: { count: 6, percent: 67 }, btts: { count: 5, percent: 56 }, cleanSheet: { count: 2, percent: 22 } }, home: { played: null, over25: { count: null, percent: null }, btts: { count: null, percent: null }, cleanSheet: { count: null, percent: null } }, away: { played: null, over25: { count: null, percent: null }, btts: { count: null, percent: null }, cleanSheet: { count: null, percent: null } } },
+  homeForm: { form: 'WWLDW', played: 5 },
+  awayForm: null,
+}
+
+/** API takım verisi (admin kartındaki değerler): Kuzey Yıldızı – Güney Spor maçında, iki tarafta her alan dolu */
+export const TEAM_EXTRAS: MatchTeamExtras = {
+  at: TEAM_DATA_AT,
+  home: {
+    logo: TEAM_LOGO.home,
+    scorers: [
+      { name: 'Oyuncu Bir', goals: 7, apps: 9, lastMatch: '2026-09-28T15:00:00.000Z' },
+      { name: 'Oyuncu İki', goals: 4, apps: 8, lastMatch: '2026-09-28T15:00:00.000Z' },
+    ],
+    absences: [{ name: 'Oyuncu Üç', goals: 3, apps: 5, lastMatch: '2026-09-14T15:00:00.000Z' }],
+    first30: { scored: { goals: 4, total: 12, percent: 33 }, conceded: { goals: 2, total: 9, percent: 22 } },
+    stats: v2Stats,
+  },
+  away: {
+    logo: TEAM_LOGO.away,
+    scorers: [{ name: 'Deplasman Golcüsü', goals: 5, apps: 9, lastMatch: '2026-09-27T15:00:00.000Z' }],
+    absences: [{ name: 'Tarihsiz Oyuncu', goals: 1, apps: 2, lastMatch: null }],
+    first30: { scored: { goals: 3, total: 10, percent: 30 }, conceded: { goals: 5, total: 14, percent: 36 } },
+  },
+  h2h: { matches: 5, homeWins: 2, draws: 1, awayWins: 2, goals: TEAM_CANARIES.h2hGoals, over25: TEAM_CANARIES.h2hOver25, btts: 3, first: '2021-03-01T17:00:00.000Z', last: '2025-04-12T17:00:00.000Z' },
+}
+
+/** API takım listeleri (maçtan önce): 2.5 ÜST ve kalesini kapatma pakete girer, şut listesi girmez */
+export const TEAM_LISTS: TeamList[] = [
+  { id: 'over25|t', type: 'over25', league: LEAGUE, source: API_TEAM_LIST_SOURCE, pastedAt: '2026-10-05T04:00:00.000Z', skipped: [], rows: [{ team: 'Kuzey Yıldızı', played: 9, hits: 6, percent: 67 }, { team: 'Güney Spor', played: 9, hits: 3, percent: 33 }] },
+  { id: 'cleanSheet|t', type: 'cleanSheet', league: LEAGUE, source: API_TEAM_LIST_SOURCE, pastedAt: '2026-10-05T04:00:00.000Z', skipped: [], rows: [{ team: 'Kuzey Yıldızı', played: 9, hits: 4, percent: 44 }, { team: 'Güney Spor', played: 9, hits: 1, percent: 11 }] },
+  { id: 'shots|t', type: 'shots', league: LEAGUE, source: API_TEAM_LIST_SOURCE, pastedAt: '2026-10-05T04:00:00.000Z', skipped: [], rows: [{ team: 'Kuzey Yıldızı', played: 9, shots: TEAM_CANARIES.shots, goals: TEAM_CANARIES.shotsGoals }] },
+]
+
 const { matches } = importCsv(RAW_CSV, 'yukleme-kanarya')
-export const MATCHES: Match[] = matches
+/** Kuzey Yıldızı – Güney Spor'da API takım verisi ve (pakete girmeyen) takım golü bilgisi var */
+export const MATCHES: Match[] = matches.map((m) =>
+  m.home === 'Kuzey Yıldızı'
+    ? {
+        ...m,
+        teamExtras: TEAM_EXTRAS,
+        teamGoalInfoAtFreeze: { poolCutoff: '2026-10-05T06:30:00.000Z', home2: { rate: TEAM_CANARIES.goalInfoRate, n: 61 } } as unknown as Match['teamGoalInfoAtFreeze'],
+      }
+    : m,
+)
 export const dayMatches = (date: string): Match[] => MATCHES.filter((m) => m.date === date)
 
 export const THRESHOLDS = defaultThresholds()
@@ -404,13 +464,14 @@ export const NOTES: MatchNote[] = [
 ]
 export const dayNotes = (date: string): MatchNote[] => NOTES.filter((n) => dayMatches(date).some((m) => m.id === n.matchId))
 
-export const memberInput = (overrides: Partial<MemberPayloadInput> = {}): MemberPayloadInput => ({
+/** teamLogos: yayındaki logo şalteri (varsayılan açık; kapalıyken logo adresleri pakete girmez) */
+export const memberInput = ({ teamLogos = true, ...overrides }: Partial<MemberPayloadInput> & { teamLogos?: boolean } = {}): MemberPayloadInput => ({
   n: 7,
   publishedAt: PUBLISHED_AT,
   texts: { disclaimer: 'Bu bir istatistik taramasıdır; bahis tavsiyesi değildir ve sonuç garantisi vermez. 18+', account: 'Hesap kişiye özeldir, paylaşılamaz.' },
   thresholds: THRESHOLDS,
   marketConflictLimit: MARKET_LIMIT,
-  days: [DAY, PREVIOUS_DAY].map((date) => ({ date, matches: dayMatches(date), results: RESULTS.filter((r) => dayMatches(date).some((m) => m.id === r.matchId)), highlights: dayHighlights(date).map(highlightInputOf), ai: aiInputsOf(dayMatches(date), dayVerdicts(date)).inputs, notes: memberNoteInputs(dayNotes(date)) })),
+  days: [DAY, PREVIOUS_DAY].map((date) => ({ date, matches: dayMatches(date), results: RESULTS.filter((r) => dayMatches(date).some((m) => m.id === r.matchId)), highlights: dayHighlights(date).map(highlightInputOf), ai: aiInputsOf(dayMatches(date), dayVerdicts(date)).inputs, notes: memberNoteInputs(dayNotes(date)), teams: memberTeamInputs(dayMatches(date), TEAM_LISTS, [], { logos: teamLogos }) })),
   leagueTables: LEAGUE_TABLES,
   leagueTableSnapshots: LEAGUE_SNAPSHOTS,
   teamAliases: TEAM_ALIASES,

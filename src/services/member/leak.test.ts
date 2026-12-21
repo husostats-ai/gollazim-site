@@ -13,16 +13,18 @@ import { estimateSampleSize, levelForSample, RELIABILITY_LIMITS } from '../analy
 import { CATEGORIES, getCategory } from '../../config/categories'
 import { TEXT_FIELDS } from '../../config/columnAliases'
 import { isBackupFile } from '../data/backupFormat'
-import { AI_REASON_CANARY, AI_RISK_CANARY, AI_SAVED_AT, AI_VERDICTS, dayVerdicts, DAY, dayHighlights, dayMatches, dayNotes, HIGHLIGHT_PERCENT, HIGHLIGHTS, MATCHES, memberInput, NOTE_HIDDEN_CANARY, NOTE_HIDDEN_IMAGE, NOTE_IMAGE, NOTE_UPDATED_AT, NOTES, PICKS, PREVIOUS_DAY, RAW_CANARIES, RAW_HEADERS, RAW_STAT_KEYS, RESULTS, STREAK_ADDED_AT, STREAK_INPUT, STREAK_STEPS, streakView, URL_CANARY } from './__fixtures__/rawData'
-import { withOldStats, withoutStreakScore } from './__fixtures__/oldStats'
+import { MEMBER_LOGO_URL } from '../teamData/memberTeam'
+import { AI_REASON_CANARY, AI_RISK_CANARY, AI_SAVED_AT, AI_VERDICTS, dayVerdicts, DAY, dayHighlights, dayMatches, dayNotes, HIGHLIGHT_PERCENT, HIGHLIGHTS, MATCHES, memberInput, NOTE_HIDDEN_CANARY, NOTE_HIDDEN_IMAGE, NOTE_IMAGE, NOTE_UPDATED_AT, NOTES, PICKS, PREVIOUS_DAY, RAW_CANARIES, RAW_HEADERS, RAW_STAT_KEYS, RESULTS, STREAK_ADDED_AT, STREAK_INPUT, STREAK_STEPS, streakView, TEAM_LOGO, URL_CANARY } from './__fixtures__/rawData'
+import { withOldStats, withoutStreakScore, withoutTeam } from './__fixtures__/oldStats'
 import { AI_CATEGORY_IDS, AI_DECISIONS, AI_PROVIDERS, decisionLabel } from '../../config/ai'
 import { MEMBER_AI_LEVEL_LABELS, MEMBER_AI_TITLE, MEMBER_AI_PROVIDER_LABELS, memberAiSummary, memberAiTitle } from './labels'
 import { buildMemberPayload, buildMemberPublication, MEMBER_PAYLOAD_VERSION, type MemberPayload, type MemberPayloadInput, type MemberStreak } from './payload'
 import { MEMBER_AI_CATEGORIES, MEMBER_MARKET_CATEGORIES, MEMBER_AI_MAJORITY_LEVELS, MEMBER_AI_PROVIDERS, MEMBER_AI_VOTE_LEVELS, assertMemberPayload, MEMBER_KEYS, MEMBER_STREAK_LIMITS, MemberPayloadError, SAMPLE_LEVEL_LIMITS, SAMPLE_RANGE } from './schema'
 
-/** Sürüm 13'ten eski paket: maçlarda not (note) alanı yoktur */
+/** Sürüm 13'ten eski paket: maçlarda not (note) alanı, dolayısıyla sürüm 17'deki takım bölümü de yoktur */
 const withoutNote = (p: MemberPayload): void => {
   for (const d of p.days) for (const m of d.matches) delete m.note
+  withoutTeam(p)
 }
 
 /** Sürüm 11'den eski paket: önerilerde piyasa yüzdesi (mkt) alanı, dolayısıyla sürüm 13'teki not da yoktur */
@@ -155,8 +157,23 @@ describe('yayın paketi: ham veri sızıntısı', () => {
     for (const n of fractional) expect(Number.isInteger(Math.round(n * 10 * 1e6) / 1e6), `sayı: ${n}`).toBe(true)
   })
 
-  it('bağlantı, kaynak adı ve ham veri terimleri pakette geçmez', () => {
-    for (const pattern of [/footystats/i, /https?:/i, /www\./i, new RegExp(URL_CANARY), /odds/i, /xg/i, /csv/i, /oran/i, /piyasa/i, /ortalama/i, /kaynak/i]) expect(text).not.toMatch(pattern)
+  it('bağlantı, kaynak adı ve ham veri terimleri pakette geçmez (tek istisna: takım bölümündeki logo adresi)', () => {
+    // Sürüm 17: takım görseli adresi yalnızca team.home|away.logo alanında ve yalnızca izinli kalıpta bulunabilir.
+    const logos: string[] = []
+    const withoutLogos = JSON.parse(text) as MemberPayload
+    for (const d of withoutLogos.days)
+      for (const m of d.matches)
+        for (const side of [m.team?.home, m.team?.away])
+          if (side?.logo) {
+            expect(side.logo).toMatch(MEMBER_LOGO_URL)
+            logos.push(side.logo)
+            delete side.logo
+          }
+    expect(logos.sort()).toEqual([TEAM_LOGO.away, TEAM_LOGO.home])
+    const rest = JSON.stringify(withoutLogos)
+    for (const pattern of [/footystats/i, /https?:/i, /www\./i, new RegExp(URL_CANARY), /odds/i, /xg/i, /csv/i, /oran/i, /piyasa/i, /ortalama/i, /kaynak/i]) expect(rest).not.toMatch(pattern)
+    // Logo adresleri pakette tam olarak bu iki kez geçer (başka bir alanda kopyası yok).
+    expect(text.split('cdn.footystats.org').length - 1).toBe(2)
     // Maç kimliği takım adlarından türetilir ("tarih|ev|deplasman"); pakete girmez.
     for (const m of MATCHES) expect(text).not.toContain(m.id)
     expect(text).not.toContain('yukleme-kanarya')
@@ -229,6 +246,14 @@ describe('yayın paketi: ham veri sızıntısı', () => {
       ht05Note: ['n', 'over'],
       realized: ['asOf', 'start', 'end', 'categories'],
       realizedCategory: ['categoryId', 'rate', 'n'],
+      matchOptionalV17: ['homeForm', 'awayForm', 'note', 'team'],
+      teamOptional: ['home', 'away', 'h2h', 'asOf'],
+      teamSideOptional: ['logo', 'over25', 'cleanSheet', 'first30For', 'first30Against', 'scorers', 'absent'],
+      teamRate: ['hits', 'played', 'percent'],
+      teamShare: ['goals', 'total', 'percent'],
+      teamScorer: ['name', 'goals', 'apps'],
+      teamAbsent: ['name', 'last'],
+      teamH2h: ['n', 'homeWins', 'draws', 'awayWins', 'from', 'to'],
     })
   })
 })
@@ -236,7 +261,7 @@ describe('yayın paketi: ham veri sızıntısı', () => {
 describe('yayın paketi: şema denetimi fazladan ya da eksik alanı reddeder', () => {
   // Her nesneyi tek tek değiştiren bu testler küçük bir paketle çalışır (iki maç); paket yine
   // her tür nesneyi içerir: maç, lig sırası, liste, öneri, diğer öneriler, istatistik dökümleri.
-  const small = buildMemberPayload(memberInput({ days: [{ date: DAY, matches: dayMatches(DAY).filter((m) => ['Kuzey Yıldızı', 'Doğu Gençlik'].includes(m.home)), results: RESULTS, ai: aiInputsOf(dayMatches(DAY), dayVerdicts(DAY)).inputs, notes: memberNoteInputs(dayNotes(DAY)) }] }))
+  const small = buildMemberPayload(memberInput({ days: [{ date: DAY, matches: dayMatches(DAY).filter((m) => ['Kuzey Yıldızı', 'Doğu Gençlik'].includes(m.home)), results: RESULTS, ai: aiInputsOf(dayMatches(DAY), dayVerdicts(DAY)).inputs, notes: memberNoteInputs(dayNotes(DAY)), teams: memberInput().days[0].teams }] }))
   const smallText = JSON.stringify(small)
 
   /** Paketteki her nesne için: o nesneye uygulanacak değişikliği yapıp kopyayı döner */
@@ -284,8 +309,13 @@ describe('yayın paketi: şema denetimi fazladan ya da eksik alanı reddeder', (
     const variants = mutations((node) => {
       // Notun iki alanı da isteğe bağlıdır (en az biri bulunur): notta ikisi birden silinir.
       const keys = Object.keys(node)
-      const isNote = keys.length > 0 && keys.every((k) => (MEMBER_KEYS.noteOptional as readonly string[]).includes(k))
-      for (const key of isNote ? keys : [keys[0]]) delete node[key]
+      const only = (list: readonly string[]) => keys.length > 0 && keys.every((k) => list.includes(k))
+      const isNote = only(MEMBER_KEYS.noteOptional)
+      // Takım bölümünün (sürüm 17) bütün anahtarları isteğe bağlıdır: bir takımın değerleri birden silinir (boş takım
+      // reddedilir); bölümün kendisinde ev tarafı boşaltılır.
+      // Verisi olmayan maçın takım bölümü boş nesnedir (silinecek alan yok).
+      if (keys.length === 0 || only(MEMBER_KEYS.teamOptional)) return void (node.home = {})
+      for (const key of isNote || only(MEMBER_KEYS.teamSideOptional) ? keys : [keys[0]]) delete node[key]
     })
     for (const variant of variants) expect(() => assertMemberPayload(variant)).toThrow(MemberPayloadError)
   })
@@ -308,7 +338,7 @@ describe('yayın paketi: şema denetimi fazladan ya da eksik alanı reddeder', (
     expect(broken((p) => void ((firstItem(p) as { conflict: unknown }).conflict = 'piyasa'))).toThrow(MemberPayloadError)
     expect(broken((p) => void (p.days[0].lists[0].items[0].conflict = 'hesap'))).toThrow(MemberPayloadError)
     expect(broken((p) => void (p.days[0].lists.find((l) => l.categoryId === 'homeWin15')!.items[0].conflict = 'model'))).toThrow(MemberPayloadError)
-    expect(broken((p) => void ((p as { v: number }).v = 17))).toThrow(MemberPayloadError)
+    expect(broken((p) => void ((p as { v: number }).v = 18))).toThrow(MemberPayloadError)
     expect(broken((p) => void (p.days = []))).toThrow(MemberPayloadError)
     expect(broken((p) => void p.days[0].lists.reverse())).toThrow(MemberPayloadError)
   })
@@ -340,7 +370,7 @@ describe('yayın paketi: "aynı maçın diğer önerileri" yalnızca paketteki �
           entries += item.others!.length
         }
     expect(entries).toBeGreaterThan(100)
-    expect(payload.v).toBe(16)
+    expect(payload.v).toBe(17)
   })
 
   it('pakete girmeyen (ilk 15 dışında kalan) öneri bu satıra da girmez', () => {
@@ -864,7 +894,7 @@ describe('yayın paketi: "AI güven düzeyi" satırı (kategori bazlı)', () => 
   })
 
   it('kararlar verilmezse paket satırsız kurulur; diğer her şey aynıdır', () => {
-    const without = buildMemberPayload(memberInput({ days: memberInput().days.map((d) => ({ date: d.date, matches: d.matches, results: d.results, highlights: d.highlights, notes: d.notes })) }))
+    const without = buildMemberPayload(memberInput({ days: memberInput().days.map((d) => ({ date: d.date, matches: d.matches, results: d.results, highlights: d.highlights, notes: d.notes, teams: d.teams })) }))
     expect(allAi(without)).toEqual([])
     const stripped = copy()
     for (const d of stripped.days) for (const l of d.lists) for (const i of l.items) delete i.ai
@@ -958,8 +988,8 @@ describe('yayın paketi: seri takibi (sürüm 8)', () => {
   const streak = payload.streak!
 
   it('aktif serinin adımları, geçmiş seriler ve sayılar; paket sürümü 16 (sürüm 15: adımda ve son maçta skor)', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(16)
-    expect(payload.v).toBe(16)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(17)
+    expect(payload.v).toBe(17)
     expect(streak).toEqual({
       status: 'active',
       steps: [
@@ -1077,8 +1107,9 @@ describe('yayın paketi: seri takibi (sürüm 8)', () => {
     ;(v14 as { v: number }).v = 14
     withoutStreakScore(v14)
     delete v14.realized
+    withoutTeam(v14)
     expect(() => assertMemberPayload(v14)).not.toThrow()
-    expect(rejects((_, p) => { delete p.realized; (p as { v: number }).v = 14 })).toThrow('izinli olmayan alan: score')
+    expect(rejects((_, p) => { delete p.realized; withoutTeam(p); (p as { v: number }).v = 14 })).toThrow('izinli olmayan alan: score')
   })
 
   it('manuallyClosed: yok / true / false geçerli; başka tür reddedilir', () => {
@@ -1179,7 +1210,8 @@ describe('yayın paketi: lig tablosundan form, gol ve gol yemediği maç (sürü
     expect(match.awayForm).toEqual({ last: 'LWDWL', gf: 10, ga: 9, cs: 29 })
     expect(MEMBER_KEYS.form).toEqual(['last', 'gf', 'ga', 'cs'])
     // Kuzey Yıldızı'nın notu da var (sürüm 13); not bu testin konusu değildir.
-    const keysOf = (m: object) => Object.keys(m).filter((k) => k !== 'note')
+    // Takım bölümü (sürüm 17) her maçta vardır; bu testin konusu değildir.
+    const keysOf = (m: object) => Object.keys(m).filter((k) => k !== 'note' && k !== 'team')
     expect(keysOf(match)).toEqual([...MEMBER_KEYS.match, ...MEMBER_KEYS.matchOptionalV9])
     // Satır yalnızca doluyken yazılır: diğer maçlarda anahtar hiç yoktur (null da yazılmaz); başka tablo alanı da yoktur.
     for (const day of payload.days) for (const m of day.matches) if (m !== match) expect(keysOf(m)).toEqual(MEMBER_KEYS.match)
@@ -1195,7 +1227,7 @@ describe('yayın paketi: lig tablosundan form, gol ve gol yemediği maç (sürü
     // CSV'de genel PPG olmayan maçlar doğrulanamaz.
     expect(today.matches.filter((m) => m.homeForm || m.awayForm).map((m) => m.home)).toEqual(['Kuzey Yıldızı'])
     const none = buildMemberPayload(memberInput({ leagueTables: [], leagueTableSnapshots: [] }))
-    for (const day of none.days) for (const m of day.matches) expect(Object.keys(m).filter((k) => k !== 'note')).toEqual(MEMBER_KEYS.match)
+    for (const day of none.days) for (const m of day.matches) expect(Object.keys(m).filter((k) => k !== 'note' && k !== 'team')).toEqual(MEMBER_KEYS.match)
     expect(() => assertMemberPayload(none)).not.toThrow()
     // Tablosu olmayan sürüm 9 paket, sürüm numarası dışında sürüm 8 paketle aynı biçimdedir.
     expect(JSON.stringify(none)).not.toMatch(/Form/)
@@ -1228,8 +1260,12 @@ describe('yayın paketi: lig tablosundan form, gol ve gol yemediği maç (sürü
     // Ayırt edici (ondalıklı) değerler: xGF, kart, korner, AVG ve PPG
     for (const row of rows) for (const value of [row.xgf, row.cards, row.corners, row.avgGoals, row.ppg]) if (typeof value === 'number' && !Number.isInteger(value * 10)) expect(numbers.has(value), `${row.team} ${value}`).toBe(false)
     // Tablo satırının alan adlarından hiçbiri paketin anahtarı değildir (form alanları kendi adlarıyla gider).
-    // (rank, played: sıra satırının; won, lost: istatistik sayaçlarının; cs: form satırının kendi anahtarlarıdır.)
-    for (const key of Object.keys(rows[0]).filter((k) => !['rank', 'played', 'won', 'lost', 'cs'].includes(k))) expect(keys.has(key), key).toBe(false)
+    // (rank, played: sıra satırının; won, lost: istatistik sayaçlarının; cs: form satırının kendi anahtarlarıdır.
+    // Sürüm 17: team maçın takım bölümünün, over25 takım LİSTESİNDEN gelen 2.5 ÜST sayısının anahtarıdır; tablonun
+    // over25 sütunu değildir: değerler aşağıda ayrıca denetlenir.)
+    for (const key of Object.keys(rows[0]).filter((k) => !['rank', 'played', 'won', 'lost', 'cs', 'team', 'over25'].includes(k))) expect(keys.has(key), key).toBe(false)
+    const tableOver25 = new Set(rows.map((r) => JSON.stringify(r.over25)))
+    for (const d of payload.days) for (const m of d.matches) for (const side of [m.team?.home, m.team?.away]) if (side?.over25) expect(tableOver25.has(JSON.stringify(side.over25))).toBe(false)
     for (const key of ['blocked', 'pastedAt', 'lastSeenAt']) expect(keys.has(key), key).toBe(false)
     expect(Object.keys(rows[0])).toEqual(expect.arrayContaining(['ppg', 'btts', 'xgf', 'cards', 'corners', 'over15', 'over25', 'avgGoals', 'last5', 'goalsFor', 'goalsAgainst', 'cs']))
   })
@@ -1263,8 +1299,8 @@ describe('yayın paketi: lig tablosundan form, gol ve gol yemediği maç (sürü
     expect(() => assertMemberPayload(v8)).not.toThrow()
     for (const d of v8.days) for (const m of d.matches) expect(Object.keys(m)).toEqual(MEMBER_KEYS.match)
     // Sürüm 8 pakette alan bulunamaz; sürüm 9 pakette isteğe bağlıdır.
-    expect(rejects((p) => { delete p.realized; (p as { v: number }).v = 8 })).toThrow('izinli olmayan alan: homeForm, awayForm')
-    expect(rejects((p) => void ((p as { v: number }).v = 17))).toThrow('desteklenmeyen paket sürümü')
+    expect(rejects((p) => { delete p.realized; withoutTeam(p); (p as { v: number }).v = 8 })).toThrow('izinli olmayan alan: homeForm, awayForm')
+    expect(rejects((p) => void ((p as { v: number }).v = 18))).toThrow('desteklenmeyen paket sürümü')
   })
 })
 
@@ -1372,7 +1408,7 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
   const kuzeyNote = (p: MemberPayload) => matchOf(p, 'Kuzey Yıldızı').note!
 
   it('"Üyelere göster" açık not maçında: yalnızca metin ve görsel (src, w, h)', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(16)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(17)
     const note = kuzeyNote(payload)
     expect(note).toEqual({ text: 'Kadro haberi maçtan önce bekleniyor.\nİki oyuncu sakat.', image: { src: NOTE_IMAGE.dataUrl, w: 4, h: 3 } })
     expect(Object.keys(note)).toEqual(['text', 'image'])
@@ -1430,19 +1466,19 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
   it('not verilmezse paket notsuz kurulur; diğer her şey aynıdır', () => {
     const without = buildMemberPayload(memberInput({ days: memberInput().days.map((d) => ({ ...d, notes: undefined })) }))
     const stripped = copy()
-    withoutNote(stripped)
+    for (const d of stripped.days) for (const m of d.matches) delete m.note
     expect(without).toEqual(stripped)
     expect(notesOf(without)).toEqual([])
   })
 
   it('şema: not yalnızca sürüm 13 pakette; sürüm 12 paket (notsuz) hâlâ açılır', () => {
-    expect(rejects((p) => { delete p.realized; (p as { v: number }).v = 12 })).toThrow('izinli olmayan alan: note')
+    expect(rejects((p) => { delete p.realized; withoutTeam(p); (p as { v: number }).v = 12 })).toThrow('izinli olmayan alan: note')
     const v12 = copy()
     ;(v12 as { v: number }).v = 12
     withoutNote(v12)
     withOldStats(v12, 12)
     expect(() => assertMemberPayload(v12)).not.toThrow()
-    expect(rejects((p) => void ((p as { v: number }).v = 17))).toThrow('desteklenmeyen paket sürümü')
+    expect(rejects((p) => void ((p as { v: number }).v = 18))).toThrow('desteklenmeyen paket sürümü')
   })
 
   it('şema: boş not, sınırı aşan ya da biçimsiz metin ve görsel, fazladan alan reddedilir', () => {
@@ -1473,9 +1509,9 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
 })
 
 describe('yayın paketi: ekran metinleri pakete girmez', () => {
-  it('"öneri" yerine kullanılan ekran metinleri (AI güven düzeyi, liste kaydı, analiz) pakette geçmez; sürüm 16', () => {
+  it('"öneri" yerine kullanılan ekran metinleri (AI güven düzeyi, liste kaydı, analiz) pakette geçmez; sürüm 17', () => {
     const json = JSON.stringify(buildMemberPayload(memberInput()))
-    expect(MEMBER_PAYLOAD_VERSION).toBe(16)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(17)
     for (const text of [MEMBER_AI_TITLE, 'AI öneri güveni', 'liste kaydı', 'liste kayıtları', 'diğer analizleri', 'diğer önerileri', 'yayınlanmış analiz yok', 'öneri']) {
       expect(json, text).not.toContain(text)
     }

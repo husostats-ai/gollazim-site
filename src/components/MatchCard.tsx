@@ -176,7 +176,8 @@ export default function MatchCard({ prediction, rank, sortMode, storySelection, 
 
       {absences && (
         <p className="text-xs break-words text-muted" data-testid="team-absences">
-          <span className="font-semibold text-white">{ABSENCES_LABEL}:</span> {absences} <span className="opacity-75">· {ABSENCES_DISCLAIMER}</span>
+          <span className="font-semibold text-white">{ABSENCES_LABEL}:</span> {absences}
+          <span className="block opacity-75">{ABSENCES_DISCLAIMER}</span>
         </p>
       )}
 

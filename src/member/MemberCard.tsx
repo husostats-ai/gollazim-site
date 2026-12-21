@@ -10,6 +10,7 @@ import MemberOthers from './MemberOthers'
 import MemberSpread from './MemberSpread'
 import MemberStars from './MemberStars'
 import MemberTeams from './MemberTeams'
+import MemberTeamSection, { MemberTeamsHeading } from './MemberTeamSection'
 import { isOverstated, spreadPoints } from './view'
 
 // Renkler düz onaltılık değerlerdir (Chrome < 111 oklch paletini çizemez) ve yalnızca bu kartta
@@ -67,7 +68,8 @@ export default function MemberCard({ rank, match, item, categoryId, categoryLabe
   const [marketNote, setMarketNote] = useState(false)
   const marketNoteId = useId()
   return (
-    <article className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-navy-700 p-4" data-testid="member-card" data-overstated={overstated}>
+    // İç boşluk 14 px yatay, 12 px dikey (mobil öncelikli ölçüler; satır içi: CSS'e yeni sınıf girmesin)
+    <article className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-navy-700" style={{ padding: '12px 14px' }} data-testid="member-card" data-overstated={overstated}>
       <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
         <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-navy-600 px-1.5 font-bold text-white">{rank}</span>
         {match.time && <span className="shrink-0 font-semibold text-white">{match.time}</span>}
@@ -81,16 +83,21 @@ export default function MemberCard({ rank, match, item, categoryId, categoryLabe
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-base leading-snug font-extrabold break-words sm:text-lg">
-            {match.home} <span className="text-muted">–</span> {match.away}
-          </h3>
+          {/* Sürüm 17 paketlerde (team alanı var) iki satır ve logo sütunu; eski paketlerde tek satır */}
+          {match.team ? (
+            <MemberTeamsHeading match={match} />
+          ) : (
+            <h3 className="text-base leading-snug font-extrabold break-words sm:text-lg">
+              {match.home} <span className="text-muted">–</span> {match.away}
+            </h3>
+          )}
           <p className="mt-1 text-xs font-bold tracking-wide text-brand">
             {categoryLabel}
             {ht05Note && <span data-testid="member-ht05-note-mark"> *</span>}
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className={`leading-none font-black ${overstated ? 'text-2xl text-muted' : 'text-3xl text-brand'}`} data-testid="member-percent">
+          <p className={`leading-none font-black ${overstated ? 'text-2xl text-muted' : 'text-3xl text-brand'}`} style={overstated ? undefined : { fontSize: 28 }} data-testid="member-percent">
             %{item.percent}
           </p>
           <p className="mt-1 ml-auto max-w-[7.5rem] text-[10px] leading-tight text-muted" data-testid="member-percent-label">
@@ -197,7 +204,12 @@ export default function MemberCard({ rank, match, item, categoryId, categoryLabe
       {match.note && <MemberNote note={match.note} />}
 
       {/* Sıra ve (sürüm 9) lig tablosundan form, gol, gol yemediği maç: tek blok; alanlar yalnızca doluyken çizilir. */}
-      <MemberTeams homeStanding={match.homeStanding} awayStanding={match.awayStanding} homeForm={match.homeForm ?? null} awayForm={match.awayForm ?? null} />
+      {/* Sürüm 17: aynı satırlar takım verisiyle tek tabloda (değeri olmayan satır yok); eski paketlerde eski blok. */}
+      {match.team ? (
+        <MemberTeamSection match={match} />
+      ) : (
+        <MemberTeams homeStanding={match.homeStanding} awayStanding={match.awayStanding} homeForm={match.homeForm ?? null} awayForm={match.awayForm ?? null} />
+      )}
     </article>
   )
 }

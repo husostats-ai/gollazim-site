@@ -6,9 +6,10 @@ import { MEMBER_HT_SCORELESS } from '../schema'
  * null) bulunur, ht05Note bulunmaz; sürüm 1-9'da ikisi de yoktur. Sayılar bu testlerin konusu değildir, biçim uyar.
  * Birden çok kez çağrılabilir (ör. önce sürüm 12'ye, sonra 9'a). Sürüm 15'ten eski her pakette seri skoru da
  * bulunmadığı için onu da çıkarır (withoutStreakScore). Sürüm 16'dan eski her pakette gerçekleşen oran (realized)
- * da yoktur; onu da çıkarır.
+ * da yoktur; onu da çıkarır. Sürüm 17'den eski her pakette maçların takım bölümü (team) de yoktur; onu da çıkarır.
  */
 export function withOldStats(p: MemberPayload, version: number): void {
+  if (version < 17) withoutTeam(p)
   if (version < 16) delete p.realized
   if (version < 15) withoutStreakScore(p)
   for (const scope of ['all', 'shared'] as const) {
@@ -25,4 +26,9 @@ export function withoutStreakScore(p: MemberPayload): void {
   if (!p.streak) return
   for (const step of p.streak.steps) delete step.score
   for (const run of p.streak.past) delete run.last.score
+}
+
+/** Sürüm 1-16 paketlerde maçlarda takım bölümü (team) yoktur */
+export function withoutTeam(p: MemberPayload): void {
+  for (const d of p.days) for (const m of d.matches) delete m.team
 }

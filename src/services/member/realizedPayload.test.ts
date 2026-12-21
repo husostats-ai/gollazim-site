@@ -1,3 +1,4 @@
+import { withoutTeam } from './__fixtures__/oldStats'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -34,9 +35,9 @@ const html = (p: MemberPayload, categoryId: (typeof CATEGORIES)[number]['id'] = 
   renderToStaticMarkup(createElement(MemberAnalysis, { payload: p, today: DAY, initialCategory: categoryId }))
 
 describe('üye paketi: gerçekleşen oran (sürüm 16)', () => {
-  it('paket sürümü 16; değerler admin ekranıyla aynı fonksiyondan, yayın anının Türkiye günüyle', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(16)
-    expect(payload.v).toBe(16)
+  it('paket sürümü 17 (alan sürüm 16\'da geldi); değerler admin ekranıyla aynı fonksiyondan, yayın anının Türkiye günüyle', () => {
+    expect(MEMBER_PAYLOAD_VERSION).toBe(17)
+    expect(payload.v).toBe(17)
     const today = toAppDateTime(new Date(PUBLISHED_AT)).date
     expect(payload.realized).toEqual(categoryRealizedRates([...PICKS, ...extraPicks], today))
     expect(payload.realized!.asOf).toBe(today)
@@ -83,6 +84,7 @@ describe('üye paketi: gerçekleşen oran (sürüm 16)', () => {
     const v15 = copy()
     ;(v15 as { v: number }).v = 15
     delete v15.realized
+    withoutTeam(v15)
     expect('realized' in v15).toBe(false)
     expect(() => assertMemberPayload(v15)).not.toThrow()
     const markup = html(v15)
@@ -95,11 +97,11 @@ describe('üye paketi: gerçekleşen oran (sürüm 16)', () => {
     expect(html(none)).not.toContain('data-testid="realized-')
   })
 
-  it('ESKİ SİTE + YENİ PAKET: sürüm 15 kuralları alanı reddeder; sürüm 17 desteklenmez', () => {
+  it('ESKİ SİTE + YENİ PAKET: sürüm 15 kuralları alanı reddeder; sürüm 18 desteklenmez', () => {
     // Sürüm 15 üye sitesi sürüm 16 paketi "desteklenmeyen paket sürümü" ile reddeder (admin yayından önce uyarır:
     // siteVersionStatus 'incompatible'). Aynı paket sürüm 15 kurallarıyla denetlense de yeni alan reddedilir.
     expect(rejects((p) => void ((p as { v: number }).v = 15))).toThrow('izinli olmayan alan: realized')
-    expect(rejects((p) => void ((p as { v: number }).v = 17))).toThrow('desteklenmeyen paket sürümü')
+    expect(rejects((p) => void ((p as { v: number }).v = 18))).toThrow('desteklenmeyen paket sürümü')
   })
 
   it('üye sitesi: satır kategori başlığının altında; yüzde vurgulu, ipucu "oran" sözcüğü içermez', () => {

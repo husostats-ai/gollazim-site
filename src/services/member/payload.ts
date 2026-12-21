@@ -26,7 +26,9 @@ import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
 // piyasa çelişkisi ve "oran yok" notu (yalnızca marjı çıkarılmış piyasa yüzdesi tam sayı olarak girer: mkt), xG, gol/korner/kart ortalamaları, "Kaynak" satırı,
 // rozet ipucu metinleri, "xG zayıf" ve "model piyasadan sapıyor" rozetleri, eşikler ve diğer ayarlar,
 // yapay zekâ kararlarının gerekçesi, riski, skor tahmini ve kayıt zamanı (yalnızca koşulu sağlayan maçın
-// karar seviyeleri girer), skor olasılıkları, paylaşım kayıtları, kalibrasyon tabloları.
+// karar seviyeleri girer), skor olasılıkları, paylaşım kayıtları, kalibrasyon tabloları; takım verisinden maç başı
+// şut, "Takım golü bilgisi", takım verisi v2 alanları (teamExtras.stats), ham API alanları ve bağlantılar (yalnızca
+// izinli kalıptaki takım görseli adresi, logo ayarı açıkken girer).
 //
 // Yeni bir alan eklemek: buradaki tipe ve kurucuya, schema.ts'teki denetime ve
 // sızıntı testindeki izinli anahtar listesine birlikte eklenir; biri eksikse test kırılır.
@@ -54,15 +56,21 @@ import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
  *    yalnızca sonuçlanan (tuttu / tutmadı) adımda dolu, diğerlerinde null.
  * 16: paketin en üstünde kategori başlıklarının "gerçekleşen oran" satırı (realized): yayın anında
  *    hesaplanır (services/stats/categoryRealized); hiç sonuçlanmış kayıt yoksa null.
+ * 17: maçlarda takım verisi (team): admin kartında gösterilen türetilmiş değerler (logo, 2.5 ÜST/ALT ve kalesini
+ *    kapattığı maç listeleri, ilk 30 dk gol payı, en çok gol atan 2 oyuncu, son maçlarda kadroda olmayanlar, H2H özeti,
+ *    veri günü). Her maçta yazılır (boş olabilir); alt alanlar yalnızca doluyken. Üye sitesi bu alanın içindeki
+ *    bilinmeyen anahtarları yok sayar ve bozuk takım bölümünü göstermez (readMemberPayload); admin tarafı katıdır.
+ *    Takım bölümüne yeni alt alan eklemek paket sürümünü artırmayı GEREKTİRMEZ: eski (17+) üye sitesi onu yok sayar.
  * Sürüm 1 (others alanı olmayan), sürüm 2 (main alanı olmayan), sürüm 3 (highlights alanı olmayan),
  * sürüm 4 (sample alanı olmayan), sürüm 5 (ai alanı olmayan), sürüm 6 (ai alanı maçta olan) ve
  * sürüm 7 (streak alanı olmayan), sürüm 8 (form alanları olmayan), sürüm 9 (htScoreless alanı olmayan) ve
  * sürüm 10 (mkt alanı olmayan), sürüm 11 (withdrawn durumu olmayan), sürüm 12 (note alanı olmayan) ve
  * sürüm 13 (htScoreless alanı olan; üye sayfası bu alanı artık göstermez) ve sürüm 14 (seri skoru olmayan; skorsuz
- * gösterilir) ve sürüm 15 (realized alanı olmayan; satır gösterilmez) paketler üye sayfasında hâlâ açılır;
+ * gösterilir) ve sürüm 15 (realized alanı olmayan; satır gösterilmez) ve sürüm 16 (team alanı olmayan; kart eski
+ * sıra/form bloğunu gösterir) paketler üye sayfasında hâlâ açılır;
  * sürüm 6'daki maç geneli satır gösterilmez.
  */
-export const MEMBER_PAYLOAD_VERSION = 16
+export const MEMBER_PAYLOAD_VERSION = 17
 
 /** Günlük dökümde pakete giren en fazla gün sayısı (en yeniler) */
 export const MEMBER_DAILY_LIMIT = 90
@@ -195,6 +203,76 @@ export interface MemberMatch {
   ai?: MemberAi
   /** Sürüm 13: admin'in "Not"u; yalnızca üyelere gösterilecek not varken yazılır */
   note?: MemberNote
+  /** Sürüm 17: takım verisi (her maçta; içi boş olabilir). Sürüm 1-16 paketlerde anahtar yoktur. */
+  team?: MemberTeam
+}
+
+/** Takım listesi satırı: O maçın kaçında (hits), oynanan (played), listedeki yüzde */
+export interface MemberTeamRate {
+  hits: number
+  played: number
+  percent: number
+}
+
+/** Sezon golünün ilk 30 dakikaya düşen payı: goals / total gol, yüzde */
+export interface MemberTeamShare {
+  goals: number
+  total: number
+  percent: number
+}
+
+/** En çok gol atan oyuncu: ad, sezon golü, maç */
+export interface MemberTeamScorer {
+  name: string
+  goals: number
+  apps: number
+}
+
+/** Son lig maçlarında kadroda olmayan oyuncu: ad ve SON OYNADIĞI maçın günü (YYYY-MM-DD, Türkiye saati); yoksa null */
+export interface MemberTeamAbsent {
+  name: string
+  last: string | null
+}
+
+/** Bir takımın kart değerleri; her alan yalnızca doluyken yazılır */
+export interface MemberTeamSide {
+  /** Takım görseli adresi; yalnızca Admin'deki logo ayarı açıkken ve izinli adres kalıbındaysa */
+  logo?: string
+  /** 2.5 ÜST biten maç (ALT = played − hits) */
+  over25?: MemberTeamRate
+  /** Kalesini gole kapattığı maç */
+  cleanSheet?: MemberTeamRate
+  /** İlk 30 dk attığı golün payı */
+  first30For?: MemberTeamShare
+  /** İlk 30 dk yediği golün payı */
+  first30Against?: MemberTeamShare
+  /** En çok gol atanlar, en fazla 2 */
+  scorers?: MemberTeamScorer[]
+  /** Son maçlarda kadroda yok (veriye göre); doğrulanmış sakatlık ya da ceza değildir */
+  absent?: MemberTeamAbsent[]
+}
+
+/** H2H: son N karşılaşma (3-10, son 8 yıl), takım adlarıyla galibiyet / beraberlik, yıl aralığı */
+export interface MemberTeamH2h {
+  n: number
+  homeWins: number
+  draws: number
+  awayWins: number
+  /** İlk ve son karşılaşmanın yılı */
+  from: number
+  to: number
+}
+
+/**
+ * Sürüm 17: maç kartının takım verisi. YALNIZCA admin kartında zaten gösterilen türetilmiş değerler: maç başı şut,
+ * "Takım golü bilgisi", takım verisi v2 alanları, ham API alanları, kimlikler ve kaynak adları GİRMEZ.
+ * asOf: takım verisinin (API, maç öncesi) günü, YYYY-MM-DD; yoksa yazılmaz.
+ */
+export interface MemberTeam {
+  home?: MemberTeamSide
+  away?: MemberTeamSide
+  h2h?: MemberTeamH2h
+  asOf?: string
 }
 
 /**
@@ -383,7 +461,7 @@ export interface MemberStreak {
 export type MemberRealized = RealizedRates
 
 export interface MemberPayload {
-  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | typeof MEMBER_PAYLOAD_VERSION
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof MEMBER_PAYLOAD_VERSION
   /** Yayın numarası */
   n: number
   /** Yayın anı (ISO) */
@@ -458,6 +536,17 @@ export interface MemberDayInput {
   ai?: MemberAiInput[]
   /** Üyelere gösterilecek notlar; verilmezse yok sayılır. Yalnızca pakete giren (listelerde geçen) maçın notu girer. */
   notes?: MemberNoteInput[]
+  /**
+   * Maçların takım verisi (services/teamData/memberTeam: memberTeamInputs); verilmezse maçta boş takım bölümü yazılır.
+   * Yalnızca pakete giren maçınki girer; kurucu alanları yine tek tek kopyalar.
+   */
+  teams?: MemberTeamInput[]
+}
+
+/** Takım verisinin paket kurucusuna verilen hâli: maç kimliği (pakete girmez) ve kart değerleri */
+export interface MemberTeamInput {
+  matchId: string
+  team: MemberTeam
 }
 
 export interface MemberPayloadInput {
@@ -538,6 +627,36 @@ const standingOf = (verified: VerifiedTableRow | null): MemberStanding | null =>
 /** Yalnızca doğrulanmış satır ve yalnızca dört alan pakete girer */
 const formOf = (form: TeamForm | null): MemberForm | null => (form && form.blocked === null ? { last: form.last5, gf: form.goalsFor, ga: form.goalsAgainst, cs: form.cs } : null)
 
+const rateOf = (r: MemberTeamRate): MemberTeamRate => ({ hits: r.hits, played: r.played, percent: r.percent })
+const shareOf = (s: MemberTeamShare): MemberTeamShare => ({ goals: s.goals, total: s.total, percent: s.percent })
+
+/** Bir takımın değerleri: izinli alanlar tek tek, yalnızca doluyken */
+function teamSideOf(input: MemberTeamSide | undefined): MemberTeamSide | undefined {
+  if (!input) return undefined
+  const side: MemberTeamSide = {}
+  if (input.logo !== undefined) side.logo = input.logo
+  if (input.over25) side.over25 = rateOf(input.over25)
+  if (input.cleanSheet) side.cleanSheet = rateOf(input.cleanSheet)
+  if (input.first30For) side.first30For = shareOf(input.first30For)
+  if (input.first30Against) side.first30Against = shareOf(input.first30Against)
+  if (input.scorers && input.scorers.length > 0) side.scorers = input.scorers.map((p) => ({ name: p.name, goals: p.goals, apps: p.apps }))
+  if (input.absent && input.absent.length > 0) side.absent = input.absent.map((p) => ({ name: p.name, last: p.last }))
+  return Object.keys(side).length > 0 ? side : undefined
+}
+
+/** Maçın takım bölümü (sürüm 17): izinli alanlar tek tek; veri yoksa boş nesne */
+function teamOf(input: MemberTeam | undefined): MemberTeam {
+  const team: MemberTeam = {}
+  const home = teamSideOf(input?.home)
+  const away = teamSideOf(input?.away)
+  if (home) team.home = home
+  if (away) team.away = away
+  const h = input?.h2h
+  if (h) team.h2h = { n: h.n, homeWins: h.homeWins, draws: h.draws, awayWins: h.awayWins, from: h.from, to: h.to }
+  if (input?.asOf !== undefined) team.asOf = input.asOf
+  return team
+}
+
 /** Taraf & Gol listelerinde çelişki iki hesabın, diğerlerinde hazır yüzde ile modelin çelişkisidir */
 export const conflictKindOf = (categoryId: CategoryId): MemberConflict => (getCategory(categoryId).group === 'sidegoals' ? 'hesap' : 'model')
 
@@ -552,6 +671,7 @@ function dayOf(input: MemberPayloadInput, day: MemberDayInput, sentAi: SentAiKey
 
   const aiByKey = new Map((day.ai ?? []).map((row) => [`${row.matchId}|${row.categoryId}`, row.ai]))
   const noteById = new Map((day.notes ?? []).map((n) => [n.matchId, n]))
+  const teamById = new Map((day.teams ?? []).map((t) => [t.matchId, t.team]))
   // Yalnızca listelerde geçen maçlar pakete girer; kimlik yerine dizideki sıra kullanılır.
   const indexById = new Map<string, number>()
   const matches: MemberMatch[] = []
@@ -577,6 +697,8 @@ function dayOf(input: MemberPayloadInput, day: MemberDayInput, sentAi: SentAiKey
     const awayForm = formOf(forms.away)
     if (homeForm) entry.homeForm = homeForm
     if (awayForm) entry.awayForm = awayForm
+    // Takım verisi (sürüm 17) her maçta yazılır; alt alanlar yalnızca doluyken ve tek tek kopyalanır.
+    entry.team = teamOf(teamById.get(match.id))
     // Not yalnızca doluyken yazılır; alanlar tek tek kopyalanır.
     const own = noteById.get(match.id)
     if (own && (own.text !== undefined || own.image !== undefined)) {

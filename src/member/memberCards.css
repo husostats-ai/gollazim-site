@@ -1,0 +1,39 @@
+/* Üye kart listesi (mobil öncelikli): tek sütun, genişte en çok 560 px ve ortalı; 480 px ve altında kart ekranın
+   tamamını kaplar, yan boşluk 12 px (sayfa kenar boşluğu 16 px, 4 px geri alınır). Yalnızca üye kodundan yüklenir. */
+.gz-member-cards {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+  margin: 8px auto 0;
+}
+@media (max-width: 480px) {
+  .gz-member-cards {
+    margin-left: -4px;
+    margin-right: -4px;
+  }
+}
+
+/* Dokunma hedefi en az 44 × 44 px: kart içindeki küçük düğmelerin (yıldızlar, "?", diğer analizler, not görseli)
+   görünümü değişmez; görünmez bir katman tıklama alanını düğmenin ortasından 44 px'e genişletir. */
+.gz-member-cards [data-testid="member-card"] button {
+  position: relative;
+}
+.gz-member-cards [data-testid="member-card"] button::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+/* Piyasa "?" düğmesi yıldızların hemen üstündedir: iki alan çakışmasın diye "?" yukarı, yıldızlar aşağı genişler. */
+.gz-member-cards [data-testid="member-market-toggle"]::after {
+  top: auto;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+.gz-member-cards [data-testid="member-stars"]::after {
+  top: 0;
+  transform: translateX(-50%);
+}

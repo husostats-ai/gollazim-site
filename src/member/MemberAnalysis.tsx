@@ -9,6 +9,7 @@ import MemberCard from './MemberCard'
 import MemberHighlights from './MemberHighlights'
 import MemberSortToggle from './MemberSortToggle'
 import { categoryChoices, dayChip, dayTitle, listFor, orderItems, PERCENT_LABELS, PERCENT_NOTE, percentKind, secondPercentLabel, SORT_ANNOUNCE, TIME_SORT_NOTE, type MemberSortMode } from './view'
+import './memberCards.css'
 
 const CHIP = 'shrink-0 rounded-xl border px-3.5 py-2 text-sm font-bold whitespace-nowrap transition-colors'
 const chipTone = (active: boolean) => (active ? 'border-brand bg-navy-700 text-brand' : 'border-navy-600 text-muted hover:border-navy-500 hover:text-white')
@@ -129,7 +130,7 @@ export default function MemberAnalysis({ payload, today, initialDay = 0, initial
               ))}
             </div>
           </details>
-          <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="member-cards">
+          <div className="gz-member-cards" data-testid="member-cards">
             {orderItems(list.items, day.matches, mode).map(({ item, rank }) => (
               <MemberCard key={`${list.categoryId}:${item.match}`} rank={rank} match={day.matches[item.match]} item={item} categoryId={list.categoryId} categoryLabel={choices.find((c) => c.categoryId === list.categoryId)!.label} percentLabel={PERCENT_LABELS[percentKind(list.categoryId)]} secondLabel={secondPercentLabel(list.categoryId)} />
             ))}

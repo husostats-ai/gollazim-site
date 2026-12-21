@@ -71,7 +71,9 @@ describe('dondurulan önerinin takım listesi alanları yalnızca admin verisind
     const recorded = buildMemberPayload(memberInput({ picks: withTeamNotes(PICKS) }))
     expect(recorded).toEqual(plain)
     const text = JSON.stringify(recorded)
-    for (const value of [...TEAM_LIST_KEYS, TEAM_CANARY, 'cleanSheet', 'cleanSheetHigh', '2026-10-04T04:04:04']) expect(text, value).not.toContain(value)
+    // Sürüm 17: takım bölümünde "cleanSheet" alanı var (yayın anındaki takım listesinden, admin kartıyla aynı); dondurulan
+    // önerinin alanları ise yine girmez (yukarıdaki birebir eşitlik). Kanarya değerleri ve kural adları aranır.
+    for (const value of [...TEAM_LIST_KEYS, TEAM_CANARY, 'cleanSheetHigh', '"played":13', '2026-10-04T04:04:04']) expect(text, value).not.toContain(value)
   })
 
   it('istatistik ve yıldız istatistiği alanlardan etkilenmez', () => {

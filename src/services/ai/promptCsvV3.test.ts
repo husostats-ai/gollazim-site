@@ -106,7 +106,7 @@ describe('csv-v3: takım verisi satırları kartla aynı değerler', () => {
     const block = matchBlock(item, 1).split('\n')
     const table = block.findIndex((l) => l.startsWith('Lig tablosu: '))
     expect(block.slice(table + 1, table + 1 + lines.length)).toEqual(lines)
-    expect(block[table + 1 + lines.length]).toMatch(/^Olası eksikler .*: ev Kuzey Yıldızı: Oyuncu C \(20\.09\.2026\)$/)
+    expect(block[table + 1 + lines.length]).toMatch(/^Olası eksikler .*: ev Kuzey Yıldızı: Oyuncu C \(son maçı 20\.09\)$/)
     expect(block.at(-1)).toBe('Değerlendir: 2.5 ÜST ; İLK YARI 0.5 ÜST')
   })
 

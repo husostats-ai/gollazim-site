@@ -63,6 +63,7 @@ const ALLOWED = [
   'src/member/MemberSpread.tsx',
   'src/member/MemberStars.tsx',
   'src/member/MemberTeams.tsx',
+  'src/member/MemberTeamSection.tsx',
   'src/member/CountryFlag.tsx',
   'src/member/countryFlag.ts',
   'src/member/flags.ts',

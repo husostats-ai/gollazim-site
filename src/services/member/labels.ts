@@ -162,3 +162,52 @@ export const MEMBER_NOTICE_TEXTS: Record<SignOutReason, string> = {
 }
 
 export const STALE_DATA_TEXT = 'Bu veri güncel olmayabilir.'
+
+// ---------------------------------------------------------------- takım verisi (paket sürümü 17)
+
+/** Karşılaştırma tablosunun satır etiketleri (kısa; tam metin ekran okuyucuya) */
+export const MEMBER_TEAM_ROWS = {
+  rank: { label: 'Sıra' },
+  form: { label: 'Son 5 maç', full: 'Son 5 maç (sağdaki en yeni)' },
+  goals: { label: 'Gol (A–Y)', full: 'Sezon golü (attığı–yediği)' },
+  cs: { label: 'Gol yemedi', full: 'Gol yemediği maç' },
+  over25: { label: '2.5 ÜST/ALT', full: '2.5 ÜST / ALT biten maç' },
+  cleanSheet: { label: 'Kale kapattı', full: 'Kalesini kapattığı maç' },
+  first30For: { label: 'İlk 30 dk attığı', full: 'Sezon golünün ilk 30 dakikada attığı payı' },
+  first30Against: { label: 'İlk 30 dk yediği', full: 'Sezon golünün ilk 30 dakikada yediği payı' },
+  scorers: { label: 'En çok gol atanlar' },
+} as const
+/** Tablonun erişilebilir adı */
+export const MEMBER_TEAM_TABLE_TITLE = 'Takım karşılaştırması'
+/** "Son maçlarda kadroda yok" satırı (admin kartıyla aynı metin; testle denetlenir) */
+export const MEMBER_ABSENT_LABEL = 'Son maçlarda kadroda yok (veriye göre)'
+export const MEMBER_ABSENT_NOTE = 'Doğrulanmış sakatlık ya da ceza bilgisi değildir.'
+/** Takım bölümünün altındaki tek satır */
+export const MEMBER_TEAM_DISCLAIMER = 'bilgi notu, tahmin değildir'
+
+/** "2026-10-05" -> "05.10.2026" */
+export const memberDateText = (date: string): string => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`
+/** "2026-09-14" -> "14.09" */
+export const memberDayMonthText = (date: string): string => `${date.slice(8, 10)}.${date.slice(5, 7)}`
+
+/** Verinin günü satırı: "Veri: API, maç öncesi · 05.10.2026" */
+export const memberTeamSourceText = (asOf: string): string => `Veri: API, maç öncesi · ${memberDateText(asOf)}`
+
+/** "Oyuncu Üç (son maçı 14.09)": tarih oyuncunun SON OYNADIĞI maçın günüdür; yoksa yalnızca ad */
+export const memberAbsentText = (p: { name: string; last: string | null }): string => (p.last ? `${p.name} (son maçı ${memberDayMonthText(p.last)})` : p.name)
+
+/** H2H satırı: "Son 5 maç, 2021–2025 · Kuzey Yıldızı 2 G · 1 B · Güney Spor 2 G" */
+export function memberH2hText(h: { n: number; homeWins: number; draws: number; awayWins: number; from: number; to: number }, home: string, away: string): string {
+  const years = h.from === h.to ? String(h.from) : `${h.from}–${h.to}`
+  return `Son ${h.n} maç, ${years} · ${home} ${h.homeWins} G · ${h.draws} B · ${away} ${h.awayWins} G`
+}
+export const MEMBER_H2H_LABEL = 'Aralarındaki maçlar'
+
+/** "%33 (4/12 gol)" */
+export const memberShareText = (s: { goals: number; total: number; percent: number }): string => `%${s.percent} (${s.goals}/${s.total} gol)`
+/** Kale kapattı: "4/9 (%44)" */
+export const memberRateText = (r: { hits: number; played: number; percent: number }): string => `${r.hits}/${r.played} (%${r.percent})`
+/** 2.5 ÜST/ALT iki parça: "ÜST 6 · ALT 3" ve "/ 9 (%67)" (dar ekranda ikinci parça alt satıra iner) */
+export const memberOverUnderParts = (r: { hits: number; played: number; percent: number }): [string, string] => [`ÜST ${r.hits} · ALT ${r.played - r.hits}`, `/ ${r.played} (%${r.percent})`]
+/** Golcünün tam metni (ekran okuyucu ve ipucu): "Oyuncu Bir 7 gol (9 maç)" */
+export const memberScorerText = (p: { name: string; goals: number; apps: number }): string => `${p.name} ${p.goals} gol (${p.apps} maç)`

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { logoOf, playerLists, recentCutoff } from '../../../scripts/lib/takim.mjs'
 import { makeMatch } from '../analysis/testUtils'
 import { matchBlock } from '../ai/prompt'
-import { absenceText, promptAbsencesLine, scorerText } from './extras'
+import { absenceText, PROMPT_ABSENCES_LABEL, promptAbsencesLine, scorerText } from './extras'
 import { teamExtraOf, type ApiTeamEntry } from './apiTeamData'
 
 // Uydurma oyuncu verisi (league-players biçiminde); değerler gerçek değil.
@@ -67,14 +67,17 @@ describe('kart ekleri ve AI prompt satırı', () => {
     const ex = teamExtraOf(entry)
     expect(ex.logo).toBe(entry.logo)
     expect(ex.scorers?.map(scorerText)).toEqual(['Birinci · 7 gol (15 maç)', 'İkinci · 5 gol (14 maç)'])
-    expect(ex.absences?.map(absenceText)).toEqual(['Sakat (18.10.2026)'])
+    // Tarih, oyuncunun son oynadığı maçın günüdür (Türkiye saati); sakatlık tarihi gibi okunmasın diye "son maçı" yazar
+    expect(ex.absences?.map(absenceText)).toEqual(['Sakat (son maçı 18.10)'])
+    expect(absenceText({ name: 'Tarihsiz', goals: 0, apps: 1, lastMatch: null })).toBe('Tarihsiz')
     expect(teamExtraOf({ ...entry, logo: 'javascript:alert(1)', oyuncular: null } as unknown as ApiTeamEntry)).toEqual({})
     expect(teamExtraOf(null)).toEqual({})
   })
 
   it('prompt: olası eksikler satırı yalnızca veri varsa', () => {
     const m = makeMatch({}, { home: 'Ev FC', away: 'Dep FC', teamExtras: { at: 'x', home: teamExtraOf(entry), away: {} } })
-    expect(promptAbsencesLine(m)).toBe('Olası eksikler (API verisinden, doğrulanmış sakatlık/ceza değildir): ev Ev FC: Sakat (18.10.2026)')
+    expect(promptAbsencesLine(m)).toBe(`${PROMPT_ABSENCES_LABEL}: ev Ev FC: Sakat (son maçı 18.10)`)
+    expect(PROMPT_ABSENCES_LABEL).toContain("parantezdeki 'son maçı' oyuncunun son oynadığı maçın tarihidir, sakatlık tarihi değildir")
     const block = matchBlock({ match: m, predictions: [], evaluate: [] }, 1)
     expect(block).toContain('Olası eksikler (API verisinden')
     const plain = makeMatch({})

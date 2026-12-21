@@ -1,5 +1,5 @@
 import type { MemberPayload } from './payload'
-import { assertMemberPayload, MemberPayloadError } from './schema'
+import { assertMemberPayload, MemberPayloadError, readMemberPayload } from './schema'
 
 // Üye yayın paketinin şifrelenmesi ve çözülmesi (WebCrypto).
 //
@@ -362,11 +362,10 @@ export async function openWithKeys(envelopeInput: unknown, keys: MemberKeys): Pr
     throw new MemberEnvelopeError('doğrulama başarısız: paket ya da başlık değiştirilmiş')
   }
 
-  let payload: unknown
+  let payload: MemberPayload
   try {
-    payload = JSON.parse(new TextDecoder().decode(plain))
-    // Çözülen paket de tam şema denetiminden geçer.
-    assertMemberPayload(payload)
+    // Çözülen paket de tam şema denetiminden geçer (takım bölümünde bilinmeyen alanlar yok sayılır: readMemberPayload).
+    payload = readMemberPayload(JSON.parse(new TextDecoder().decode(plain)))
   } catch (error) {
     throw new MemberEnvelopeError(error instanceof MemberPayloadError ? error.message : 'paket içeriği okunamadı')
   }

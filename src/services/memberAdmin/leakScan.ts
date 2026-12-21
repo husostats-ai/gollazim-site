@@ -2,6 +2,7 @@ import { TEXT_FIELDS } from '../../config/columnAliases'
 import type { Match } from '../../types'
 import type { MemberPayload } from '../member/payload'
 import { assertMemberPayload, MEMBER_KEYS, MemberPayloadError } from '../member/schema'
+import { MEMBER_LOGO_URL } from '../teamData/memberTeam'
 
 // Yayın anındaki sızıntı denetimi: paketin düz hâli, o günlerin GERÇEK ham verisine
 // karşı taranır. Tek bir bulguda paket indirilmez.
@@ -16,6 +17,26 @@ export interface LeakScan {
 const IDENTITY_FIELDS: readonly string[] = TEXT_FIELDS
 const ALLOWED_KEYS = new Set<string>(Object.values(MEMBER_KEYS).flat())
 
+/**
+ * TEK İSTİSNA (paket sürümü 17): takım bölümündeki logo alanı (days[].matches[].team.home|away.logo) ve yalnızca
+ * MEMBER_LOGO_URL kalıbına birebir uyan takım görseli adresi. Başka her yerdeki adres ya da kaynak adı, kalıba
+ * uymayan logo ve başka bir anahtardaki aynı adres yine bulgudur.
+ */
+const LOGO_PATH = /^\.days\.matches\.team\.(home|away)\.logo$/
+const allowedLogo = (path: string, value: string): boolean => LOGO_PATH.test(path) && MEMBER_LOGO_URL.test(value)
+
+/** Paketin metni, izinli logo adresleri çıkarılmış olarak (kaynak adı taraması için) */
+function textWithoutLogos(payload: MemberPayload): string {
+  const copy = JSON.parse(JSON.stringify(payload)) as MemberPayload
+  for (const d of copy.days ?? [])
+    for (const m of d.matches ?? [])
+      for (const side of ['home', 'away'] as const) {
+        const s = m.team?.[side]
+        if (s && typeof s.logo === 'string' && MEMBER_LOGO_URL.test(s.logo)) delete s.logo
+      }
+  return JSON.stringify(copy)
+}
+
 function walk(value: unknown, keys: Set<string>, numbers: Set<number>, strings: string[], path: string): void {
   if (Array.isArray(value)) value.forEach((v) => walk(v, keys, numbers, strings, path))
   else if (typeof value === 'object' && value !== null)
@@ -26,7 +47,7 @@ function walk(value: unknown, keys: Set<string>, numbers: Set<number>, strings: 
   else if (typeof value === 'number') numbers.add(value)
   // Uyarı metinleri admin'in yazdığı serbest metindir; ham veri taramasının dışındadır. Not görseli
   // şemada yalnızca base64 data: adresi olarak denetlenir; içinde metin araması yapılmaz. Notun METNİ taranır.
-  else if (typeof value === 'string' && !path.startsWith('.texts') && !path.endsWith('.note.image.src')) strings.push(value)
+  else if (typeof value === 'string' && !path.startsWith('.texts') && !path.endsWith('.note.image.src') && !allowedLogo(path, value)) strings.push(value)
 }
 
 /**
@@ -51,7 +72,7 @@ export function scanForLeaks(payload: MemberPayload, rawMatches: readonly Match[
 
   const text = JSON.stringify(payload)
   const data = strings.join('\n')
-  if (/footystats/i.test(text)) problems.push('kaynak adı geçiyor')
+  if (/footystats/i.test(textWithoutLogos(payload))) problems.push('kaynak adı geçiyor')
   if (/https?:\/\/|www\./i.test(data)) problems.push('bağlantı geçiyor')
 
   let checked = 0

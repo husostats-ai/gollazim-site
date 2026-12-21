@@ -1,13 +1,17 @@
 import type { Match, PlayerNote } from '../../types'
 
-// Kart ve AI prompt'u için "En çok gol atanlar" ve "Son maçlarda yok" metinleri (API oyuncu verisi).
-// Yalnızca bilgi: analize, yüzdeye, yıldıza, sıralamaya, dondurmaya ve üye paketine girmez.
+// Kart ve AI prompt'u için "En çok gol atanlar" ve "Son maçlarda kadroda yok" metinleri (API oyuncu verisi).
+// Yalnızca bilgi: analize, yüzdeye, yıldıza, sıralamaya ve dondurmaya girmez. Üye paketine (sürüm 17) yalnızca
+// services/teamData/memberTeam.ts üzerinden, alanlar tek tek yazılarak girer.
 
 export const SCORERS_TITLE = 'En çok gol atanlar'
 export const SCORERS_DISCLAIMER = 'bilgi notu, tahmin değildir'
-export const ABSENCES_LABEL = 'Son maçlarda yok'
-export const ABSENCES_DISCLAIMER = 'sakatlık/ceza doğrulanmış değildir'
-export const PROMPT_ABSENCES_LABEL = 'Olası eksikler (API verisinden, doğrulanmış sakatlık/ceza değildir)'
+/** Kart satırının başlığı (admin ve üye kartında aynı metin) */
+export const ABSENCES_LABEL = 'Son maçlarda kadroda yok (veriye göre)'
+/** Satırın altındaki uyarı; yalnızca satır varken (admin ve üye kartında aynı metin) */
+export const ABSENCES_DISCLAIMER = 'Doğrulanmış sakatlık ya da ceza bilgisi değildir.'
+export const PROMPT_ABSENCES_LABEL =
+  "Olası eksikler (API verisinden: son lig maçlarında kadroda yok; parantezdeki 'son maçı' oyuncunun son oynadığı maçın tarihidir, sakatlık tarihi değildir; doğrulanmış sakatlık/ceza değildir)"
 export const PROMPT_ABSENCES_RULE = "Güncel sakatlık ve ceza bilgisini güvenilir kaynaklardan kontrol et ve belirt; bulamazsan 'doğrulanamadı' yaz."
 
 const dateFmt = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric' })
@@ -18,8 +22,19 @@ export const lastMatchText = (iso: string | null): string => (iso && !Number.isN
 /** "Martin Ødegaard · 5 gol (15 maç)" */
 export const scorerText = (p: PlayerNote): string => `${p.name} · ${p.goals} gol (${p.apps} maç)`
 
-/** "Bukayo Saka (18.10.2026)" */
-export const absenceText = (p: PlayerNote): string => `${p.name} (${lastMatchText(p.lastMatch)})`
+/** "18.10" (oyuncunun son oynadığı maçın günü, Türkiye saati); tarih yoksa null. Ayırıcı ortama göre değişmesin diye parçalardan. */
+export const dayMonthText = (iso: string | null): string | null => {
+  if (!iso || Number.isNaN(Date.parse(iso))) return null
+  const parts = dateFmt.formatToParts(new Date(iso))
+  const part = (type: 'day' | 'month') => parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('day')}.${part('month')}`
+}
+
+/** "Bukayo Saka (son maçı 18.10)": tarih, oyuncunun son oynadığı maçındır (sakatlık tarihi değil); yoksa yalnızca ad */
+export const absenceText = (p: PlayerNote): string => {
+  const day = dayMonthText(p.lastMatch)
+  return day ? `${p.name} (son maçı ${day})` : p.name
+}
 
 export type ExtraSide = 'home' | 'away'
 
@@ -100,7 +115,7 @@ export function h2hLine(match: Match): { head: string; detail: string } | null {
   return { head: `Son karşılaşmalar · ${range} · ${n.label}`, detail: `${h.matches} maç · ${n.value} · ${n.detail}` }
 }
 
-/** Tek satır olası eksikler: "Arsenal: Bukayo Saka (18.10.2026) · Man United: …"; yoksa null */
+/** Tek satır olası eksikler: "Arsenal: Bukayo Saka (son maçı 18.10) · Man United: …"; yoksa null */
 export function absencesLine(match: Match): string | null {
   const parts = sideExtras(match)
     .filter((s) => s.absences.length > 0)

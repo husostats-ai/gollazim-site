@@ -9,7 +9,7 @@ import { DEFAULT_MEMBER_TEXTS } from '../config/memberTexts'
 import { realizedTitle } from '../config/realized'
 import { MEMBER_STALE_HOURS } from '../config/member'
 import { DAY, dayHighlights, HIGHLIGHT_PERCENT, memberInput, PREVIOUS_DAY, PUBLISHED_AT } from '../services/member/__fixtures__/rawData'
-import { withOldStats } from '../services/member/__fixtures__/oldStats'
+import { withOldStats, withoutTeam } from '../services/member/__fixtures__/oldStats'
 import type { MemberErrorKind } from '../services/member/controller'
 import { MEMBER_ERROR_TEXTS, MEMBER_HIGHLIGHT_TEXTS, MEMBER_MARKET_LABEL, MEMBER_MARKET_NOTE, MEMBER_MARKET_NOTE_BUTTON, MEMBER_HT05_NOTE_TEXT, MEMBER_NOTE_IMAGE_OPEN, MEMBER_NOTE_LABEL, MEMBER_NOTICE_TEXTS, MEMBER_STREAK_TEXTS, STALE_DATA_TEXT } from '../services/member/labels'
 import { buildMemberPayload } from '../services/member/payload'
@@ -322,8 +322,8 @@ describe('kategori listeleri ve üye kartı', () => {
     expect(done).toMatch(/Geçmiş veri: (Az|Orta|Çok) · en az \d+ maç/)
     expect(done).not.toMatch(/Güvenilirlik|Düşük|Yüksek/)
     expect(done).toContain('⚠ Model çelişkisi')
-    expect(done).toContain('Ev 1. sıra · 8 maç')
-    expect(done).toContain('Dep 4. sıra · 7 maç')
+    // Sürüm 17: sıra, takım tablosunun ilk satırı (admin kartıyla aynı: yalnızca sıra)
+    expect(done).toContain('Sıra 1. 4.')
     expect(html(analysis(0, 'over25'))).toContain('aria-label="3 / 5 yıldız"')
 
     expect(drawn.find((c) => c.includes('Doğu Gençlik'))).toContain('✗ Tutmadı')
@@ -371,7 +371,12 @@ describe('kategori listeleri ve üye kartı', () => {
     const old = JSON.parse(JSON.stringify(late)) as MemberPayload
     for (const day of old.days) for (const m of day.matches) if (m.homeStanding) m.homeStanding.stale = true
     const markup = html(createElement(MemberAnalysis, { payload: old, today: DAY, initialCategory: 'over25' }))
-    expect(textOf(markup)).toContain('1. sıra · 8 maç · ⚠ tablo eski')
+    expect(textOf(markup)).toContain('Sıra 1. · ⚠ tablo eski 4.')
+    // Eski paket (takım bölümü yok): eski blok aynı bayrağı gösterir
+    const oldV16 = JSON.parse(JSON.stringify(old)) as MemberPayload
+    withoutTeam(oldV16)
+    ;(oldV16 as { v: number }).v = 16
+    expect(textOf(html(createElement(MemberAnalysis, { payload: oldV16, today: DAY, initialCategory: 'over25' })))).toContain('1. sıra · 8 maç · ⚠ tablo eski')
   })
 
   it('büyük yüzdenin altındaki etiket yüzdenin gerçekten ne olduğunu söyler', () => {
@@ -448,7 +453,7 @@ describe('kategori listeleri ve üye kartı', () => {
     // Verideki %100'lük maçta geçmiş veri "Çok": olağan görünüm.
     const normal = html(analysis(0, 'over25'))
     expect(normal).not.toContain('data-overstated="true"')
-    expect(/class="([^"]*)" data-testid="member-percent">%100/.exec(normal)![1]).toContain('text-3xl')
+    expect(/class="([^"]*)"(?: style="[^"]*")? data-testid="member-percent">%100/.exec(normal)![1]).toContain('text-3xl')
 
     // Aynı maçta geçmiş veri "Az" olsaydı
     const low = JSON.parse(JSON.stringify(payload)) as MemberPayload
@@ -457,7 +462,7 @@ describe('kategori listeleri ve üye kartı', () => {
     const markup = html(createElement(MemberAnalysis, { payload: low, today: DAY, initialCategory: 'over25' }))
     const card = markup.split('data-testid="member-card"')[1]
     expect(card.startsWith(' data-overstated="true"')).toBe(true)
-    const percentClass = /class="([^"]*)" data-testid="member-percent">%100/.exec(card)![1]
+    const percentClass = /class="([^"]*)"(?: style="[^"]*")? data-testid="member-percent">%100/.exec(card)![1]
     expect(percentClass).toContain('text-2xl')
     expect(percentClass).toContain('text-muted')
     expect(percentClass).not.toContain('text-brand')
@@ -945,10 +950,14 @@ describe('seri takibi sayfası', () => {
   })
 })
 
-describe('üye kartı: form, gol ve gol yemediği maç satırları (sürüm 9)', () => {
+describe('üye kartı: form, gol ve gol yemediği maç satırları (sürüm 9; sürüm 16 ve öncesi paketlerin eski bloğu)', () => {
+  // Sürüm 17'den beri aynı satırlar takım tablosunda (aşağıda); bu blok yalnızca takım bölümü olmayan eski paketlerde çizilir.
+  const v16 = JSON.parse(JSON.stringify(payload)) as MemberPayload
+  withoutTeam(v16)
+  ;(v16 as { v: number }).v = 16
   // useId kimlikleri sunucu çıktısında ağaçtaki konuma bağlıdır (tarayıcıda anahtar sabit olduğundan korunur): karşılaştırmada ayıklanır.
   const cardsOf = (markup: string): string[] => markup.split('data-testid="member-card"').slice(1).map((card) => card.slice(0, card.indexOf('</article>')).replace(/_R_[0-9a-zA-Z]+_/g, '_R_'))
-  const cardOf = (home: string, p: MemberPayload = payload): string => cardsOf(html(createElement(MemberAnalysis, { payload: p, today: DAY, initialDay: 0, initialCategory: 'over25' }))).find((c) => c.includes(home))!
+  const cardOf = (home: string, p: MemberPayload = v16): string => cardsOf(html(createElement(MemberAnalysis, { payload: p, today: DAY, initialDay: 0, initialCategory: 'over25' }))).find((c) => c.includes(home))!
 
   it('doğrulanan maçta sabit satırlar: G/B/M kutucukları, gol ve gol yemediği maç; açılır kutu yok', () => {
     const card = cardOf('Kuzey Yıldızı')
@@ -1151,6 +1160,8 @@ describe('üye kartı: piyasa yüzdesi (sürüm 11)', () => {
     ;(v10 as { v: number }).v = 10
     withOldStats(v10, 10)
     expect(() => assertMemberPayload(v10)).not.toThrow()
+    // Karşılaştırma takım bölümü olmadan (sürüm 17'nin bloğu ayrıca denetlenir)
+    withoutTeam(none)
     expect(cards(v10, 'over25')).toEqual(cards(none, 'over25'))
   })
 
@@ -1321,7 +1332,9 @@ describe('üye kartı: admin notu (sürüm 13)', () => {
     withoutNote(v12)
     withOldStats(v12, 12)
     expect(() => assertMemberPayload(v12)).not.toThrow()
-    const withNote = kuzeyCard(payload)
+    const base = copy()
+    withoutTeam(base)
+    const withNote = kuzeyCard(base)
     const start = withNote.indexOf('<div class="flex min-w-0 flex-col gap-1.5 rounded-xl border border-line bg-navy-800 px-3 py-2 text-xs" data-testid="member-note"')
     expect(start).toBeGreaterThan(0)
     const end = withNote.indexOf('</button></div>', start) + '</button></div>'.length

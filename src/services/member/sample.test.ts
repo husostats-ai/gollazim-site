@@ -22,7 +22,7 @@ import { withOldStats } from './__fixtures__/oldStats'
 // Çıktı (samples/ repoya girmez): paket.json ve giris.json (test kullanıcısının adı,
 // şifresi ve site tuzu; sonraki çalıştırmalarda aynı kullanıcı kullanılır).
 // İsteğe bağlı: UYE_ONE_CIKAN (gün başına sentetik öne çıkan sayısı), UYE_SERI (sentetik seri adımı sayısı; verilince yedekteki seri adımları yok sayılır), UYE_SURUM=7 (eski biçimde paket), UYE_N (yayın no), UYE_AT (yayın anı, ISO), UYE_DOSYA (paket dosya adı),
-// UYE_CIKAR=1 (test kullanıcısı pakete eklenmez: erişimi kaldırılmış üye denemesi).
+// UYE_CIKAR=1 (test kullanıcısı pakete eklenmez: erişimi kaldırılmış üye denemesi), UYE_LOGO=0 (logo şalteri kapalı).
 
 it.runIf(process.env.UYE_ORNEK && process.env.UYE_BACKUP)(
   'örnek şifreli paket',
@@ -74,6 +74,10 @@ it.runIf(process.env.UYE_ORNEK && process.env.UYE_BACKUP)(
         getThresholds: async () => backup.thresholds,
         getMarketConflictLimit: async () => backup.marketConflictLimit ?? 25,
         listMatchNotes: async (ids) => (backup.matchNotes ?? []).filter((n) => ids.includes(n.matchId)),
+        // Sürüm 17: takım bölümü (takım listeleri yedekten; UYE_LOGO=0 logo şalteri kapalı yayını dener)
+        listTeamLists: async () => backup.teamLists ?? [],
+        listTeamListAliases: async () => backup.teamListAliases ?? [],
+        teamLogos: () => process.env.UYE_LOGO !== '0',
       },
       { day, n: Number(process.env.UYE_N ?? 1), publishedAt: process.env.UYE_AT ?? new Date().toISOString(), texts: DEFAULT_MEMBER_TEXTS },
     )
@@ -90,6 +94,7 @@ it.runIf(process.env.UYE_ORNEK && process.env.UYE_BACKUP)(
           delete m.homeForm
           delete m.awayForm
           delete m.note
+          delete m.team
         }
         for (const l of d.lists) for (const i of l.items) delete i.mkt
       }

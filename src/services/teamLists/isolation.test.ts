@@ -8,6 +8,10 @@ import { describe, expect, it } from 'vitest'
 // kullanamaz; kullanmaya başlarsa bu test kırılır.
 // İstisna (csv-v3, 21 Aralık 2026): AI ANALİZİ prompt'u kartta gösterilen "2.5 ÜST/ALT" ve "Kalesini kapattığı maç"
 // değerlerini bilgi satırı olarak yazar. Yalnızca okuma; listeler kararı, yüzdeyi, sırayı ve paketi etkilemez.
+// İstisna (paket sürümü 17, 21 Aralık 2026): üye paketi, kartta gösterilen "2.5 ÜST/ALT" ve "Kale kapattı" değerlerini
+// takım bölümüne yazar. Yalnızca yayın akışı okur (publish.ts listeleri ve takma adları alır, services/teamData/memberTeam.ts
+// izinli alanları tek tek kurar); paket kurucusu (member/payload.ts), şema ve üye sitesi (src/member) listeleri hiç görmez.
+// Şut listesi pakete girmez (member/leak.test.ts).
 
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
@@ -43,6 +47,8 @@ const TEAM_LIST_USE = /teamLists\/|teamListsRepo|teamListAliases|\bTeamList\b|Te
 const WRITERS = ['src/services/results/freeze.ts', 'src/services/results/resultService.ts']
 /** Yalnızca AI ANALİZİ prompt'unun takım verisi satırları (okuma) */
 const AI_PROMPT_READERS = ['src/pages/AiPage.tsx', 'src/services/ai/collect.ts', 'src/services/ai/prompt.ts']
+/** Yalnızca üye paketinin takım bölümü (sürüm 17): yayın akışı, veri deposu bağlantısı ve test fikstürü (okuma) */
+const MEMBER_TEAM_READERS = ['src/components/member/useMemberAdmin.ts', 'src/services/memberAdmin/publish.ts', 'src/services/member/__fixtures__/rawData.ts']
 
 describe('takım listeleri: hesaplara, dışa çıkan metinlere ve üyeye girmez', () => {
   const targets = [...ISOLATED_DIRS.flatMap(files), ...ISOLATED_FILES]
@@ -52,8 +58,16 @@ describe('takım listeleri: hesaplara, dışa çıkan metinlere ve üyeye girmez
     for (const file of [...ISOLATED_FILES, ...WRITERS]) expect(statSync(file).isFile(), file).toBe(true)
   })
 
-  it('takım listesini kullanan yalnızca dondurma kayıt noktaları ve AI prompt satırları', () => {
-    expect(targets.filter((file) => TEAM_LIST_USE.test(readFileSync(file, 'utf8'))).sort()).toEqual([...AI_PROMPT_READERS, ...WRITERS].sort())
+  it('takım listesini kullanan yalnızca dondurma kayıt noktaları, AI prompt satırları ve üye paketinin takım bölümü', () => {
+    expect(targets.filter((file) => TEAM_LIST_USE.test(readFileSync(file, 'utf8'))).sort()).toEqual([...AI_PROMPT_READERS, ...WRITERS, ...MEMBER_TEAM_READERS].sort())
+  })
+
+  it('üye tarafı: paket kurucusu, şema ve üye sitesi takım listesini görmez; yayın akışı yalnızca okur', () => {
+    for (const file of ['src/services/member/payload.ts', 'src/services/member/schema.ts', ...files('src/member')]) expect(TEAM_LIST_USE.test(readFileSync(file, 'utf8')), file).toBe(false)
+    const publish = readFileSync('src/services/memberAdmin/publish.ts', 'utf8')
+    expect(publish).toContain("import type { TeamList } from '../teamLists/types'")
+    expect(publish).not.toMatch(/teamListsRepo|teamLists\/(notes|freeze|matching)/)
+    expect(readFileSync('src/components/member/useMemberAdmin.ts', 'utf8')).not.toMatch(/teamListsRepo\.(save|saveAliases|removeAlias)/)
   })
 
   it('dondurma tarafı yalnızca dondurma fonksiyonunu ve tipini alır (kart bileşeni, depo yazımı yok)', () => {

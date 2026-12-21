@@ -3,6 +3,8 @@ import type { AiVerdict, Highlight, LeagueTable, LeagueTableSnapshot, Match, Mat
 import { shiftDate } from '../../utils/format'
 import { DEFAULT_SLOT_COUNT, fromBase64, sealPayload, type MemberEnvelope } from '../member/crypto'
 import { memberNoteInputs } from '../notes/matchNote'
+import { memberTeamInputs } from '../teamData/memberTeam'
+import type { TeamList } from '../teamLists/types'
 import { AI_CATEGORY_IDS } from '../../config/ai'
 import type { CategoryId } from '../../config/categories'
 import { aiShareId, memberShareRow, type MemberShareRow } from '../ai/memberShare'
@@ -45,6 +47,14 @@ export interface PublishSources {
   getMarketConflictLimit(): Promise<number>
   /** Verilen maçların notları ("Üyelere göster" kapalı olanlar dahil; süzme burada yapılır) */
   listMatchNotes(matchIds: string[]): Promise<MatchNote[]>
+  /**
+   * Paket sürümü 17, takım verisi: kartın "2.5 ÜST/ALT" ve "Kale kapattı" hücreleri için takım listeleri ve takma
+   * adları. Verilmezse bu iki satır pakete girmez (diğer takım verisi maç kaydından okunur).
+   */
+  listTeamLists?(): Promise<TeamList[]>
+  listTeamListAliases?(): Promise<TeamAlias[]>
+  /** Admin'deki "Takım logolarını göster" ayarı; kapalıysa ya da verilmezse logo adresleri pakete girmez */
+  teamLogos?(): boolean
 }
 
 /** no-members: aktif üye yok. leak: sızıntı denetimi başarısız (ayrıntı problems içinde). */
@@ -155,6 +165,8 @@ export const PUBLISH_DAY_COUNT = 7
  */
 export async function draftPublication(sources: PublishSources, options: { day: string; n: number; publishedAt: string; texts: MemberTexts }): Promise<PublishDraft> {
   const dates = Array.from({ length: PUBLISH_DAY_COUNT }, (_, back) => shiftDate(options.day, -back))
+  const [teamLists, teamListAliases] = await Promise.all([sources.listTeamLists?.() ?? [], sources.listTeamListAliases?.() ?? []])
+  const teamOptions = { logos: sources.teamLogos?.() ?? false }
   const [dayData, picks, shared, leagueTables, teamAliases, thresholds, marketConflictLimit, streakSteps, leagueTableSnapshots] = await Promise.all([
     Promise.all(
       dates.map(async (date) => {
@@ -164,7 +176,9 @@ export async function draftPublication(sources: PublishSources, options: { day: 
         const notes = memberNoteInputs(await sources.listMatchNotes(matches.map((m) => m.id)))
         // Seçimin maçı silinmiş olabilir: skoru duruyorsa yine okunur.
         const resultIds = [...new Set([...matches.map((m) => m.id), ...records.map((r) => r.matchId)])]
-        return { date, matches, results: await sources.listResultsByMatchIds(resultIds), highlights: records.map(highlightInputOf), highlightIds: records.map((r) => r.id), ai, notes }
+        // Takım verisi (sürüm 17): kartta gösterilen türetilmiş değerler; kurucu yalnızca pakete giren maçınkini yazar.
+        const teams = memberTeamInputs(matches, teamLists, teamListAliases, teamOptions)
+        return { date, matches, results: await sources.listResultsByMatchIds(resultIds), highlights: records.map(highlightInputOf), highlightIds: records.map((r) => r.id), ai, notes, teams }
       }),
     ),
     sources.listPicks(),
@@ -183,7 +197,7 @@ export async function draftPublication(sources: PublishSources, options: { day: 
   const streak = streakInputOf(buildStreak(streakSteps, factsFrom({ matches: streakMatches, results: streakResults, picks: picks.filter((p) => streakWanted.has(p.id)) })), streakMatches)
   // "İY 0.5 ÜST tutmadığında 2. yarı" sayımı güne bağlı değildir: o önerilerin skorları, günü pakette olmasa da okunur.
   const htResults = await sources.listResultsByMatchIds([...new Set(picks.filter((p) => p.categoryId === 'ht05').map((p) => p.matchId))])
-  const input: MemberPayloadInput = { n: options.n, publishedAt: options.publishedAt, texts: options.texts, thresholds, marketConflictLimit, days: dayData.map((d) => ({ date: d.date, matches: d.matches, results: d.results, highlights: d.highlights, ai: d.ai.inputs, notes: d.notes })), leagueTables, leagueTableSnapshots, teamAliases, picks, results: htResults, shared, streak }
+  const input: MemberPayloadInput = { n: options.n, publishedAt: options.publishedAt, texts: options.texts, thresholds, marketConflictLimit, days: dayData.map((d) => ({ date: d.date, matches: d.matches, results: d.results, highlights: d.highlights, ai: d.ai.inputs, notes: d.notes, teams: d.teams })), leagueTables, leagueTableSnapshots, teamAliases, picks, results: htResults, shared, streak }
   const full = buildMemberPublication(input)
   // Listeler paket kurulurken hesaplandığı için boş günler ancak şimdi bilinir.
   const keep = dayData.map((d, i) => i === 0 || full.payload.days[i].lists.some((list) => list.items.length > 0) || d.highlights.length > 0)

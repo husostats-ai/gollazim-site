@@ -3,7 +3,7 @@ import type { CategoryId } from '../../config/categories'
 import type { MatchResult, Pick, SharedPick } from '../../types'
 import { buildHt05NoteStats } from '../stats/ht05NoteStats'
 import { memberInput, PICKS, RESULTS } from './__fixtures__/rawData'
-import { withOldStats } from './__fixtures__/oldStats'
+import { withOldStats, withoutTeam } from './__fixtures__/oldStats'
 import { buildMemberPayload, MEMBER_PAYLOAD_VERSION, type MemberPayload } from './payload'
 import { assertMemberPayload, MEMBER_HT_SCORELESS, MEMBER_KEYS, MemberPayloadError } from './schema'
 
@@ -38,8 +38,8 @@ const withNote = (p: MemberPayload, value: unknown): MemberPayload => {
 }
 
 describe('üye paketi: (*) notlu maçlarda 2. yarı (sürüm 14)', () => {
-  it('paket sürümü 16 (sürüm 14\'te gelen alan); eşikler eski kutununkiyle aynı tek sabit; anahtarlar', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(16)
+  it('paket sürümü 17 (sürüm 14\'te gelen alan); eşikler eski kutununkiyle aynı tek sabit; anahtarlar', () => {
+    expect(MEMBER_PAYLOAD_VERSION).toBe(17)
     expect(MEMBER_HT_SCORELESS).toEqual({ min: 20, low: 50 })
     expect(MEMBER_KEYS.ht05Note).toEqual(['n', 'over'])
     expect(MEMBER_KEYS.stats).toContain('ht05Note')
@@ -109,9 +109,10 @@ describe('üye paketi: (*) notlu maçlarda 2. yarı (sürüm 14)', () => {
     const mixed = copy(payload)
     ;(mixed as { v: number }).v = 13
     delete mixed.realized
+    withoutTeam(mixed)
     expect(() => assertMemberPayload(mixed)).toThrow('izinli olmayan alan: ht05Note')
     const future = copy(payload)
-    ;(future as { v: number }).v = 17
+    ;(future as { v: number }).v = 18
     expect(() => assertMemberPayload(future)).toThrow('desteklenmeyen paket sürümü')
   })
 })

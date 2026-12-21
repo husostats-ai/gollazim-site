@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { aiRepo, aiSharesRepo, highlightsRepo, leagueRepo, matchesRepo, matchNotesRepo, memberAdminRepo, membershipsRepo, picksRepo, resultsRepo, settingsRepo, sharedRepo, streakRepo } from '../../services/data'
+import { aiRepo, aiSharesRepo, highlightsRepo, leagueRepo, matchesRepo, matchNotesRepo, memberAdminRepo, membershipsRepo, picksRepo, resultsRepo, settingsRepo, sharedRepo, streakRepo, teamListsRepo } from '../../services/data'
 import type { PublishSources } from '../../services/memberAdmin/publish'
+import { readTeamLogos } from '../../state/teamLogos'
 import { aiShareId, recordAiShares } from '../../services/ai/memberShare'
 import { MEMBER_SITE_VERSION_URL } from '../../config/member'
 import { MEMBER_PAYLOAD_VERSION } from '../../services/member/payload'
@@ -73,6 +74,10 @@ export const publishSources: PublishSources = {
   getThresholds: () => settingsRepo.getThresholds(),
   getMarketConflictLimit: () => settingsRepo.getMarketConflictLimit(),
   listMatchNotes: (ids) => matchNotesRepo.listByMatchIds(ids),
+  // Paket sürümü 17: takım verisi (2.5 ÜST/ALT, kale kapattı) ve logo ayarı
+  listTeamLists: () => teamListsRepo.list(),
+  listTeamListAliases: () => teamListsRepo.listAliases(),
+  teamLogos: () => readTeamLogos(),
 }
 
 /** Metni dosya olarak indirir */
