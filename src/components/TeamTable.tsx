@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { FORM_BLOCK_TEXT, STANDING_BLOCK_TEXT, type MatchStandings, type TeamForm as TeamFormInfo } from '../services/league/standing'
 import { first30Text, scorerShort } from '../services/teamData/extras'
+import { ASSISTS_LABEL, ASSISTS_TITLE, assistText } from '../services/teamData/assists'
 import { isRateType, type RateRow, type ShotsRow } from '../services/teamLists/types'
 import { TEAM_NOTE_STALE_TEXT, type MatchTeamNotes, type NoteSignal, type TeamNote } from '../services/teamLists/notes'
 import type { Match } from '../types'
@@ -116,6 +117,15 @@ export function teamTableRows({ match, standings, forms, teamNotes }: Omit<Props
       cells: both((side) => {
         const s = match.teamExtras?.[side]?.scorers ?? []
         return s.length > 0 ? { content: s.map((p) => <span key={p.name} className="block">{scorerShort(p)}</span>) } : null
+      }),
+    },
+    {
+      key: 'assists',
+      label: ASSISTS_LABEL,
+      title: ASSISTS_TITLE,
+      cells: both((side) => {
+        const a = match.teamExtras?.[side]?.assists ?? []
+        return a.length > 0 ? { content: a.map((p) => <span key={p.name} className="block">{assistText(p)}</span>) } : null
       }),
     },
   ]

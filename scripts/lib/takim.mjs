@@ -244,6 +244,9 @@ export const ABSENCE_SCORERS = 3
 export const ABSENCE_MINUTES = 5
 /** Takımın son kaç lig maçına bakılır */
 export const RECENT_MATCHES = 3
+/** TEST: "En çok asist yapanlar" (yalnız admin kartı): en fazla bu kadar oyuncu, her biri en az MIN_ASSISTS asist */
+export const TOP_ASSISTS = 2
+export const MIN_ASSISTS = 2
 
 const playerName = (p) => (typeof p.known_as === 'string' && p.known_as.trim() !== '' ? p.known_as : p.full_name)
 const isoOf = (unix) => (Number.isInteger(unix) && unix > 0 ? new Date(unix * 1000).toISOString() : null)
@@ -282,7 +285,23 @@ export function playerLists(players, teamId, played) {
   }
   const candidates = [...new Map([...scorers.slice(0, ABSENCE_SCORERS), ...byMinutes.slice(0, ABSENCE_MINUTES)].map((p) => [p.id, p])).values()]
   const eksikler = candidates.filter((p) => !recent(p)).map(view)
-  return { esik: isoOf(cutoff), golculer, atlanan, eksikler }
+  return { esik: isoOf(cutoff), golculer, atlanan, eksikler, asistciler: topAssisters(own, recent) }
+}
+
+/**
+ * TEST: en çok asist yapanlar. Son RECENT_MATCHES lig maçından en az birinde oynamış, sezonda ikinci kulübü
+ * olmayan (club_team_2_id; sezon toplamı başka kulübü de kapsayabilir) ve en az MIN_ASSISTS asisti olan oyuncular,
+ * asist sayısına göre en fazla TOP_ASSISTS. Sınırda eşitlik varsa eşit grup alınmaz (keyfi seçim yok).
+ */
+export function topAssisters(own, recent) {
+  const single = (p) => !(Number.isInteger(p.club_team_2_id) && p.club_team_2_id > 0)
+  const list = own
+    .filter((p) => Number.isInteger(p.assists_overall) && p.assists_overall >= MIN_ASSISTS && recent(p) && single(p))
+    .sort((a, b) => b.assists_overall - a.assists_overall || a.id - b.id)
+  const cut = list.length > TOP_ASSISTS && list[TOP_ASSISTS].assists_overall === list[TOP_ASSISTS - 1].assists_overall
+    ? list.filter((p) => p.assists_overall > list[TOP_ASSISTS].assists_overall)
+    : list.slice(0, TOP_ASSISTS)
+  return cut.map((p) => ({ id: p.id, ad: playerName(p), asist: p.assists_overall, mac: p.appearances_overall }))
 }
 
 /** Takımın logo adresi: league-teams image (tam adres) ya da maçtaki göreli yol */

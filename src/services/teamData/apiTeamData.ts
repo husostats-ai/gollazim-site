@@ -3,7 +3,7 @@ import { snapshotId } from '../league/history'
 import { normalizeTeam } from '../league/matching'
 import { API_TEAM_LIST_SOURCE } from '../teamLists/matching'
 import { teamListId, type RateRow, type TeamList } from '../teamLists/types'
-import type { CountRate, FirstHalfStats, GoalRecord, Minutes15Stats, SeasonRates, SideForm, StatSide, TeamApiStats, First30Share, H2hSummary, LeagueTable, LeagueTableRow, LeagueTableSnapshot, Match, MatchTableSource, MatchTeamExtras, PlayerNote, TeamExtra } from '../../types'
+import type { CountRate, FirstHalfStats, GoalRecord, Minutes15Stats, SeasonRates, SideForm, StatSide, TeamApiStats, First30Share, H2hSummary, LeagueTable, LeagueTableRow, LeagueTableSnapshot, Match, MatchTableSource, MatchTeamExtras, PlayerNote, TeamExtra, AssistNote } from '../../types'
 
 // API takım verisi dosyası (npm run api-gun: ~/gollazim-analiz/api-csv/takim-verisi-YYYY-MM-DD.json).
 // Elle yapıştırılan lig tablosunun ve takım listelerinin (2.5 ÜST, kalesini kapatma) yerine geçer; kayıtlar
@@ -41,7 +41,7 @@ export interface ApiTeamEntry {
   logo?: string | null
   /** league-players'tan; kupa ya da başlamış maç görüntüsünde null, eski dosyalarda yok */
   ilk30?: { mac: number; kayitli: number; atilan: ApiFirst30Part; yenilen: ApiFirst30Part } | null
-  oyuncular?: { esik: string | null; golculer: ApiPlayer[]; atlanan: ApiPlayer[]; eksikler: ApiPlayer[] } | null
+  oyuncular?: { esik: string | null; golculer: ApiPlayer[]; atlanan: ApiPlayer[]; eksikler: ApiPlayer[]; asistciler?: ApiAssister[] } | null
   // Sürüm 2 ek alanları; sürüm 1 dosyalarında yok. Yalnızca saklanır (TeamExtra.stats).
   evdeDisarida?: { ev: ApiGoalRecord | null; dis: ApiGoalRecord | null }
   ilkYari?: Record<ApiSide, ApiFirstHalf>
@@ -85,6 +85,14 @@ export interface ApiSeasonRates {
 }
 export interface ApiSideForm {
   form: string
+  mac: number
+}
+
+/** TEST: oyuncular.asistciler (eski dosyalarda yok) */
+export interface ApiAssister {
+  id: number
+  ad: string
+  asist: number
   mac: number
 }
 
@@ -202,6 +210,14 @@ const playerNote = (p: ApiPlayer): PlayerNote | null =>
     ? { name: p.ad, goals: p.gol, apps: p.mac, lastMatch: isIso(p.sonMac) ? p.sonMac : null }
     : null
 
+/** TEST: asistçi satırı için en az asist (betikteki MIN_ASSISTS ile aynı) ve en fazla oyuncu */
+export const ASSISTS_MIN = 2
+export const ASSISTS_MAX = 2
+const assistNote = (p: ApiAssister): AssistNote | null =>
+  typeof p?.ad === 'string' && p.ad.trim() !== '' && isCount(p.asist) && p.asist >= ASSISTS_MIN && isCount(p.mac) && p.mac > 0
+    ? { name: p.ad, assists: p.asist, apps: p.mac }
+    : null
+
 /** İlk 30 dakika notu için en az sezon golü */
 export const FIRST30_MIN_GOALS = 10
 
@@ -314,6 +330,9 @@ export function teamExtraOf(entry: ApiTeamEntry | null): TeamExtra {
     if (scorers.length > 0) out.scorers = scorers
     const absences = (Array.isArray(o.eksikler) ? o.eksikler : []).map(playerNote).filter((p): p is PlayerNote => p !== null)
     if (absences.length > 0) out.absences = absences
+    // Bozuk tek kayıt atlanır; sıra dosyadaki gibi (betik asist sayısına göre sıralar)
+    const assists = (Array.isArray(o.asistciler) ? o.asistciler : []).map(assistNote).filter((p): p is AssistNote => p !== null).slice(0, ASSISTS_MAX)
+    if (assists.length > 0) out.assists = assists
   }
   const stats = teamStatsOf(entry)
   if (stats) out.stats = stats

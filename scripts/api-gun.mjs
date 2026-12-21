@@ -239,7 +239,7 @@ function buildTeamData({ date, matches, snapshots, fixtures, players, h2h, bySea
     kaynak: 'FootyStats API',
     tarih: date,
     uretildi: new Date(nowUnix * 1000).toISOString(),
-    not: 'Maç öncesi takım verisi. Tablo league-tables, son 5 ve 2.5 ÜST fikstürden (tamamlanmış lig maçları, veri anından önce), gol yemediği maç seasonCS_overall. Başlamış maçta veri anı başlama − 1 sn (max_time). Sürüm 2 ek alanları (evdeDisarida, ilkYari, dakika15, sezonOranlari: league-teams stats; son5Ev / son5Dis: fikstür) yalnızca toplanır.',
+    not: 'Maç öncesi takım verisi. Tablo league-tables, son 5 ve 2.5 ÜST fikstürden (tamamlanmış lig maçları, veri anından önce), gol yemediği maç seasonCS_overall. Başlamış maçta veri anı başlama − 1 sn (max_time). Sürüm 2 ek alanları (evdeDisarida, ilkYari, dakika15, sezonOranlari: league-teams stats; son5Ev / son5Dis: fikstür) yalnızca toplanır. oyuncular.asistciler (TEST): yalnız admin kartında gösterilir.',
     ligler,
     maclar: matches.map((m) => {
       const snap = snapshots.get(snapKey(m))
