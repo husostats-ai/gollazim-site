@@ -27,14 +27,14 @@ describe('üye sitesi sürüm karşılaştırması', () => {
     expect(siteVersionStatus({ commit: '0000000', payloadVersion: 3 }, admin).level).toBe('older')
   })
 
-  it('sürüm 17 geçişi (takım verisi): sürüm 16 üye sitesi bu admin sürümünün paketini açamaz; yayın engellenir', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(17)
-    const status = siteVersionStatus({ commit: '02386a2', payloadVersion: 16 }, { commit: 'abc1234', payloadVersion: MEMBER_PAYLOAD_VERSION })
+  it('sürüm 18 geçişi (asist): sürüm 17 üye sitesi bu admin sürümünün paketini açamaz; yayın engellenir', () => {
+    expect(MEMBER_PAYLOAD_VERSION).toBe(18)
+    const status = siteVersionStatus({ commit: '1bc24be', payloadVersion: 17 }, { commit: 'abc1234', payloadVersion: MEMBER_PAYLOAD_VERSION })
     expect(status.level).toBe('incompatible')
-    expect(status.text).toContain('(sürüm 17) AÇAMAZ')
-    expect(status.text).toContain('en çok sürüm 16')
-    // uye-yayinla sonrası üye sitesi 17'yi açar: commit farkı yalnızca uyarıdır.
-    expect(siteVersionStatus({ commit: '0000000', payloadVersion: 17 }, { commit: 'abc1234', payloadVersion: MEMBER_PAYLOAD_VERSION }).level).toBe('older')
+    expect(status.text).toContain('(sürüm 18) AÇAMAZ')
+    expect(status.text).toContain('en çok sürüm 17')
+    // uye-yayinla sonrası üye sitesi 18'i açar: commit farkı yalnızca uyarıdır.
+    expect(siteVersionStatus({ commit: '0000000', payloadVersion: 18 }, { commit: 'abc1234', payloadVersion: MEMBER_PAYLOAD_VERSION }).level).toBe('older')
   })
 
   describe('üye derleme özeti (buildDigest) ile karşılaştırma', () => {

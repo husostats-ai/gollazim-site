@@ -40,7 +40,7 @@ const SW_SKIP = [SW_FILE, 'robots.txt']
 const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex')
 
 /** Üye uygulamasının açabildiği en yüksek paket sürümü (src/services/member/payload.ts ile aynı olmalı; testle denetlenir) */
-export const MEMBER_SITE_PAYLOAD_VERSION = 17
+export const MEMBER_SITE_PAYLOAD_VERSION = 18
 
 const memberSite = (commit: string): Plugin => ({
   name: 'gollazim-uye-sitesi',

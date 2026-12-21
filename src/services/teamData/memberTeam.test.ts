@@ -30,6 +30,11 @@ describe('takım bölümü: admin tarafı (izinli alanlar)', () => {
         { name: 'Oyuncu Bir', goals: 7, apps: 9 },
         { name: 'Oyuncu İki', goals: 4, apps: 8 },
       ],
+      // Sürüm 18: yalnızca ad ve asist sayısı (maç sayısı girmez)
+      assists: [
+        { name: 'Oyuncu İki', assists: 5 },
+        { name: 'Asistçi Dört Uzun Soyadlı', assists: 3 },
+      ],
       absent: [{ name: 'Oyuncu Üç', last: '2026-09-14' }],
     })
     expect(team.away!.absent).toEqual([{ name: 'Tarihsiz Oyuncu', last: null }])
@@ -49,7 +54,7 @@ describe('takım bölümü: admin tarafı (izinli alanlar)', () => {
       else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) (keys.add(k), walk(x))
     }
     for (const m of p.days.flatMap((d) => d.matches)) walk(m.team)
-    expect([...keys].sort()).toEqual(['absent', 'apps', 'asOf', 'away', 'cleanSheet', 'draws', 'first30Against', 'first30For', 'from', 'goals', 'h2h', 'hits', 'home', 'homeWins', 'awayWins', 'last', 'logo', 'n', 'name', 'over25', 'percent', 'played', 'scorers', 'to', 'total'].sort())
+    expect([...keys].sort()).toEqual(['absent', 'apps', 'asOf', 'assists', 'away', 'cleanSheet', 'draws', 'first30Against', 'first30For', 'from', 'goals', 'h2h', 'hits', 'home', 'homeWins', 'awayWins', 'last', 'logo', 'n', 'name', 'over25', 'percent', 'played', 'scorers', 'to', 'total'].sort())
     const team = JSON.stringify(kuzey(p).team)
     expect(team).not.toMatch(/T\d\d:\d\d/)
   })
@@ -153,6 +158,12 @@ describe('takım bölümü: yayın anı sızıntı taraması', () => {
     const inName = payload()
     kuzey(inName).team!.home!.scorers![0].name = 'cdn.footystats.org'
     expect(scanForLeaks(inName, raw()).problems.length).toBeGreaterThan(0)
+    // Sürüm 18: asist alanındaki ad da taranır (izin yalnızca logo alanında)
+    for (const leak of ['cdn.footystats.org', 'https://example.org/a', TEAM_LOGO.home.slice(0, 60)]) {
+      const inAssist = payload()
+      kuzey(inAssist).team!.home!.assists![0].name = leak
+      expect(scanForLeaks(inAssist, raw()).problems.length, leak).toBeGreaterThan(0)
+    }
     const inNote = payload()
     kuzey(inNote).team!.away!.absent![0].name = TEAM_LOGO.home.slice(0, 60)
     expect(scanForLeaks(inNote, raw()).problems.length).toBeGreaterThan(0)

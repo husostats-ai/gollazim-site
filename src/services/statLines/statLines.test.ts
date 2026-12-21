@@ -175,7 +175,7 @@ describe('tek tek türler: eşik altı / üstü ve n', () => {
     const sc = (goals: number) => ({ scorers: [{ name: 'Ali Veli Yılmaz', goals, apps: 15, lastMatch: null }] })
     // takım golü 14 < 15: satır yok
     expect(texts(input({}, {}, { home: sc(6) }))).toEqual([])
-    expect(texts(input({ homeScored: 10, awayScored: 10 }, {}, { home: sc(8) }))).toEqual(["A. Veli Yılmaz, Ev A takımının lig gollerinin %40'ını attı (8/20)"])
+    expect(texts(input({ homeScored: 10, awayScored: 10 }, {}, { home: sc(8) }))).toEqual(["A. Yılmaz, Ev A takımının lig gollerinin %40'ını attı (8/20)"])
     expect(texts(input({ homeScored: 10, awayScored: 10 }, {}, { home: sc(7) }))).toEqual([]) // %35
     expect(texts(input({ homeScored: 10, awayScored: 10 }, {}, { home: sc(21) }))).toEqual([]) // tutarsız
   })

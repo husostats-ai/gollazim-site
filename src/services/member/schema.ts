@@ -44,9 +44,13 @@ export const MEMBER_KEYS = {
   teamOptional: ['home', 'away', 'h2h', 'asOf'],
   /** Bir takımın değerleri; hepsi isteğe bağlı, yalnızca doluyken */
   teamSideOptional: ['logo', 'over25', 'cleanSheet', 'first30For', 'first30Against', 'scorers', 'absent'],
+  /** Sürüm 18: ayrıca en çok asist yapanlar (assists) */
+  teamSideOptionalV18: ['logo', 'over25', 'cleanSheet', 'first30For', 'first30Against', 'scorers', 'assists', 'absent'],
   teamRate: ['hits', 'played', 'percent'],
   teamShare: ['goals', 'total', 'percent'],
   teamScorer: ['name', 'goals', 'apps'],
+  /** Sürüm 18: yalnızca ad ve asist sayısı */
+  teamAssist: ['name', 'assists'],
   teamAbsent: ['name', 'last'],
   teamH2h: ['n', 'homeWins', 'draws', 'awayWins', 'from', 'to'],
   /** Not: metin ve görsel isteğe bağlıdır ama en az biri bulunur */
@@ -156,7 +160,7 @@ export const dataUrlBytes = (dataUrl: string): number => {
  * adresinin İZİNLİ ALAN ADI yalnızca admin kodundadır (MEMBER_LOGO_URL); burada yalnızca genel biçim denetlenir ki
  * üye sitesinin derlemesine kaynak adı girmesin.
  */
-export const MEMBER_TEAM_SCHEMA = { scorers: 2, absent: 8, name: 60, logo: 200, h2hMin: 3, h2hMax: 10, h2hYears: 8 } as const
+export const MEMBER_TEAM_SCHEMA = { scorers: 2, assists: 2, assistsMin: 2, absent: 8, name: 60, logo: 200, h2hMin: 3, h2hMax: 10, h2hYears: 8 } as const
 /** Genel görsel adresi biçimi: https, sorgu ve parça yok, görsel uzantısı */
 const LOGO_SHAPE = /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_-]+\.(png|jpe?g|webp)$/
 
@@ -349,8 +353,8 @@ function teamShare(value: unknown, path: string): void {
   percentOf(r.percent, `${path}.percent`, goals, total)
 }
 
-function teamSide(value: unknown, path: string): void {
-  const t = object(value, path, [], MEMBER_KEYS.teamSideOptional)
+function teamSide(value: unknown, path: string, version: number): void {
+  const t = object(value, path, [], version >= 18 ? MEMBER_KEYS.teamSideOptionalV18 : MEMBER_KEYS.teamSideOptional)
   if (Object.keys(t).length === 0) fail(path, 'boş olamaz (veri yoksa anahtar yazılmaz)')
   if (t.logo !== undefined) text(t.logo, `${path}.logo`, MEMBER_TEAM_SCHEMA.logo, LOGO_SHAPE)
   if (t.over25 !== undefined) teamRate(t.over25, `${path}.over25`)
@@ -368,6 +372,16 @@ function teamSide(value: unknown, path: string): void {
       integer(p.apps, `${q}.apps`, 0, 200)
     })
   }
+  if (t.assists !== undefined) {
+    const list = array(t.assists, `${path}.assists`, MEMBER_TEAM_SCHEMA.assists)
+    if (list.length === 0) fail(`${path}.assists`, 'boş olamaz')
+    list.forEach((entry, i) => {
+      const q = `${path}.assists[${i}]`
+      const p = object(entry, q, MEMBER_KEYS.teamAssist)
+      text(p.name, `${q}.name`, MEMBER_TEAM_SCHEMA.name)
+      integer(p.assists, `${q}.assists`, MEMBER_TEAM_SCHEMA.assistsMin, 200)
+    })
+  }
   if (t.absent !== undefined) {
     const list = array(t.absent, `${path}.absent`, MEMBER_TEAM_SCHEMA.absent)
     if (list.length === 0) fail(`${path}.absent`, 'boş olamaz')
@@ -381,10 +395,10 @@ function teamSide(value: unknown, path: string): void {
 }
 
 /** Takım bölümü (sürüm 17): yalnızca izinli anahtarlar; H2H en az 3, en çok 10 maç, son 8 yıl */
-function team(value: unknown, path: string, date: unknown): void {
+function team(value: unknown, path: string, date: unknown, version: number): void {
   const t = object(value, path, [], MEMBER_KEYS.teamOptional)
-  if (t.home !== undefined) teamSide(t.home, `${path}.home`)
-  if (t.away !== undefined) teamSide(t.away, `${path}.away`)
+  if (t.home !== undefined) teamSide(t.home, `${path}.home`, version)
+  if (t.away !== undefined) teamSide(t.away, `${path}.away`, version)
   if (t.h2h !== undefined) {
     const q = `${path}.h2h`
     const h = object(t.h2h, q, MEMBER_KEYS.teamH2h)
@@ -420,7 +434,7 @@ function day(value: unknown, path: string, version: number): void {
     if (m.awayForm !== undefined) form(m.awayForm, `${p}.awayForm`)
     if (m.ai !== undefined) aiRow(m.ai, `${p}.ai`, m.time)
     if (m.note !== undefined) note(m.note, `${p}.note`)
-    if (m.team !== undefined) team(m.team, `${p}.team`, d.date)
+    if (m.team !== undefined) team(m.team, `${p}.team`, d.date, version)
   })
   if (version >= 4) {
     const seen = new Set<string>()
@@ -590,7 +604,7 @@ function realized(value: unknown, path: string): void {
 /** Paketi şemaya karşı denetler; uymuyorsa MemberPayloadError fırlatır. */
 export function assertMemberPayload(value: unknown): asserts value is MemberPayload {
   const version = typeof value === 'object' && value !== null ? (value as Obj).v : undefined
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17) fail('paket.v', 'desteklenmeyen paket sürümü')
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18) fail('paket.v', 'desteklenmeyen paket sürümü')
   const p = object(value, 'paket', (version as number) >= 16 ? MEMBER_KEYS.payload : (version as number) >= 8 ? MEMBER_KEYS.payloadV15 : MEMBER_KEYS.payloadV7)
   integer(p.n, 'paket.n', 1, COUNT_MAX)
   text(p.publishedAt, 'paket.publishedAt', 24, ISO)
@@ -615,15 +629,16 @@ const pick = (value: unknown, keys: readonly string[]): Obj | null => {
 }
 
 /** Takım bölümünden yalnızca bilinen anahtarlar (iç içe); bilinmeyenler yok sayılır */
-function knownTeam(value: unknown): Obj {
+function knownTeam(value: unknown, version: number): Obj {
   const t = pick(value, MEMBER_KEYS.teamOptional) ?? {}
   const side = (raw: unknown): Obj | null => {
-    const s = pick(raw, MEMBER_KEYS.teamSideOptional)
+    const s = pick(raw, version >= 18 ? MEMBER_KEYS.teamSideOptionalV18 : MEMBER_KEYS.teamSideOptional)
     if (!s) return null
     for (const key of ['over25', 'cleanSheet'] as const) if (key in s) s[key] = pick(s[key], MEMBER_KEYS.teamRate)
     for (const key of ['first30For', 'first30Against'] as const) if (key in s) s[key] = pick(s[key], MEMBER_KEYS.teamShare)
     if (Array.isArray(s.scorers)) s.scorers = s.scorers.map((p) => pick(p, MEMBER_KEYS.teamScorer))
     if (Array.isArray(s.absent)) s.absent = s.absent.map((p) => pick(p, MEMBER_KEYS.teamAbsent))
+    if (Array.isArray(s.assists)) s.assists = s.assists.map((p) => pick(p, MEMBER_KEYS.teamAssist))
     return Object.keys(s).length > 0 ? s : null
   }
   for (const key of ['home', 'away'] as const) {
@@ -652,9 +667,9 @@ export function readMemberPayload(value: unknown): MemberPayload {
       for (const m of matches) {
         if (typeof m !== 'object' || m === null || !('team' in m)) continue
         const entry = m as Obj
-        const known = knownTeam(entry.team)
+        const known = knownTeam(entry.team, version)
         try {
-          team(known, 'takım', (d as Obj).date)
+          team(known, 'takım', (d as Obj).date, version)
           entry.team = known
         } catch {
           entry.team = {}

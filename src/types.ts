@@ -66,7 +66,7 @@ export interface PlayerNote {
   lastMatch: string | null
 }
 
-/** TEST: API oyuncu verisinden asist (sezon toplamı) */
+/** API oyuncu verisinden asist (sezon toplamı) */
 export interface AssistNote {
   name: string
   assists: number
@@ -81,8 +81,8 @@ export interface TeamExtra {
   /** Golcüler ve en çok dakika alanlardan son 3 lig maçının hiçbirinde oynamayanlar; doğrulanmış sakatlık / ceza değildir */
   absences?: PlayerNote[]
   /**
-   * TEST: en çok asist yapanlar (lig oyuncu verisi; son 3 lig maçından en az birinde oynamış, en az 2 asist, en fazla 2).
-   * Yalnız admin kartında gösterilir; üye paketine, AI prompt'una ve hesaplara girmez.
+   * En çok asist yapanlar (lig oyuncu verisi; son 3 lig maçından en az birinde oynamış, tek kulüplü, en az 2 asist, en fazla 2).
+   * Admin kartında ve (paket sürümü 18, yalnızca ad ve asist) üye kartında gösterilir; AI prompt'una ve hesaplara girmez.
    */
   assists?: AssistNote[]
   /** Sezon golünün ilk 30 dakikaya düşen payı; gol dakikası kaydı eksikse ya da sezon golü 10'dan azsa yok */

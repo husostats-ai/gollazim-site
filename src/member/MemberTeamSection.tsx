@@ -102,19 +102,42 @@ function FormBoxes({ last }: { last: string | null }) {
   )
 }
 
+/**
+ * Oyuncu adı: kısa ad ("C. Palmer") hiçbir zaman "…" ile kesilmez. Ad ve sayı yan yana sığmazsa önce sayı alt satıra
+ * iner (ad bütün kalır); ad tek başına da sığmazsa ad alt satıra sarılır.
+ */
+const playerName: CSSProperties = { minWidth: 0, overflowWrap: 'anywhere' }
+
+/** Oyuncu satırı: solda kısa ad, sağda sayı ("6 gol", "3 asist"); ekran okuyucuya tam metin */
+function PlayerLine({ name, value, spoken, testId }: { name: string; value: string; spoken: string; testId: string }) {
+  return (
+    <span style={{ display: 'flex', flexWrap: 'wrap', minWidth: 0 }} data-testid={testId}>
+      <span className="sr-only">{spoken}</span>
+      <span aria-hidden="true" style={playerName}>
+        {memberShortName(name)}
+      </span>
+      <span aria-hidden="true" style={{ ...nowrap, flexShrink: 0, marginLeft: 'auto', paddingLeft: 4 }}>
+        {value}
+      </span>
+    </span>
+  )
+}
+
 function Scorers({ list }: { list: NonNullable<MemberTeamSide['scorers']> }) {
   return (
     <>
       {list.map((p) => (
-        <span key={p.name} style={{ display: 'flex', minWidth: 0 }} data-testid="member-scorer">
-          <span className="sr-only">{memberScorerText(p)}</span>
-          <span aria-hidden="true" style={{ ...oneLine, minWidth: 0 }}>
-            {memberShortName(p.name)}
-          </span>
-          <span aria-hidden="true" style={{ ...nowrap, flexShrink: 0, marginLeft: 'auto', paddingLeft: 4 }}>
-            {p.goals} gol
-          </span>
-        </span>
+        <PlayerLine key={p.name} name={p.name} value={`${p.goals} gol`} spoken={memberScorerText(p)} testId="member-scorer" />
+      ))}
+    </>
+  )
+}
+
+function Assists({ list }: { list: NonNullable<MemberTeamSide['assists']> }) {
+  return (
+    <>
+      {list.map((p) => (
+        <PlayerLine key={p.name} name={p.name} value={`${p.assists} asist`} spoken={`${p.name} ${p.assists} asist`} testId="member-assist" />
       ))}
     </>
   )
@@ -162,6 +185,7 @@ export function memberTeamRows(match: MemberMatch): Row[] {
     { key: 'first30For', ...MEMBER_TEAM_ROWS.first30For, cells: both((side) => (own(side).first30For ? <span style={nowrap}>{memberShareText(own(side).first30For!)}</span> : null)) },
     { key: 'first30Against', ...MEMBER_TEAM_ROWS.first30Against, cells: both((side) => (own(side).first30Against ? <span style={nowrap}>{memberShareText(own(side).first30Against!)}</span> : null)) },
     { key: 'scorers', ...MEMBER_TEAM_ROWS.scorers, cells: both((side) => (own(side).scorers ? <Scorers list={own(side).scorers!} /> : null)) },
+    { key: 'assists', ...MEMBER_TEAM_ROWS.assists, cells: both((side) => (own(side).assists ? <Assists list={own(side).assists!} /> : null)) },
   ]
   return rows.filter((r) => r.cells.home !== null || r.cells.away !== null)
 }
@@ -250,7 +274,8 @@ export default function MemberTeamSection({ match }: { match: MemberMatch }) {
       )}
       {absent.length > 0 && (
         <div style={{ marginTop: 6 }} data-testid="member-absent">
-          <p style={{ ...clamp(2), lineHeight: '16px' }}>
+          {/* Oyuncu adları kesilmez ("…" yok): satır gerektiği kadar sarılır */}
+          <p style={{ lineHeight: '16px', overflowWrap: 'anywhere' }} data-testid="member-absent-text">
             <span className="font-semibold text-white">{MEMBER_ABSENT_LABEL}:</span> {absent.join(' · ')}
           </p>
           <p style={{ fontSize: 11, lineHeight: '14px', marginTop: 2 }} data-testid="member-absent-note">

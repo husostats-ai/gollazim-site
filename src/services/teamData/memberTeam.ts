@@ -1,8 +1,9 @@
-import type { Match, PlayerNote, TeamAlias } from '../../types'
+import type { AssistNote, Match, PlayerNote, TeamAlias } from '../../types'
 import { toAppDateTime } from '../../utils/date'
-import type { MemberTeam, MemberTeamAbsent, MemberTeamInput, MemberTeamRate, MemberTeamScorer, MemberTeamShare, MemberTeamSide } from '../member/payload'
+import type { MemberTeam, MemberTeamAbsent, MemberTeamAssist, MemberTeamInput, MemberTeamRate, MemberTeamScorer, MemberTeamShare, MemberTeamSide } from '../member/payload'
 import { listCutoff, matchListing } from '../teamLists/matching'
 import { TEAM_LIST_STALE_DAYS, type RateRow, type TeamList } from '../teamLists/types'
+import { MEMBER_TEAM_SCHEMA } from '../member/schema'
 
 // ÜYE PAKETİNE giden takım verisi (paket sürümü 17). YALNIZCA ADMIN TARAFI: üye sitesi bu dosyayı içe aktarmaz.
 // Admin kartında zaten gösterilen türetilmiş değerler, alanlar tek tek yazılarak kurulur (izinli alan listesi):
@@ -20,7 +21,7 @@ export const MEMBER_LOGO_URL = /^https:\/\/cdn\.footystats\.org\/img\/teams\/[a-
 /** H2H kuralı (api-gun ile aynı): en az 3, en çok 10 karşılaşma, son 8 yıl */
 export const MEMBER_H2H = { min: 3, max: 10, years: 8 } as const
 /** Takım başına en fazla golcü ve kadroda olmayan oyuncu */
-export const MEMBER_TEAM_LIMITS = { scorers: 2, absent: 8, name: 60 } as const
+export const MEMBER_TEAM_LIMITS = { scorers: 2, assists: 2, absent: 8, name: 60 } as const
 
 const DAY_MS = 86_400_000
 const appDate = (iso: string): string | null => (Number.isNaN(Date.parse(iso)) ? null : toAppDateTime(new Date(iso)).date)
@@ -44,6 +45,12 @@ const share = (s: { goals: number; total: number; percent: number } | undefined)
 const scorer = (p: PlayerNote): MemberTeamScorer[] => {
   const name = shortName(p.name)
   return name && Number.isInteger(p.goals) && p.goals >= 0 && Number.isInteger(p.apps) && p.apps >= 0 ? [{ name, goals: p.goals, apps: p.apps }] : []
+}
+
+/** Sürüm 18: yalnızca ad ve asist sayısı (admin kartıyla aynı kural: en az 2 asist) */
+const assist = (p: AssistNote): MemberTeamAssist[] => {
+  const name = shortName(p.name)
+  return name && Number.isInteger(p.assists) && p.assists >= MEMBER_TEAM_SCHEMA.assistsMin && p.assists <= 200 ? [{ name, assists: p.assists }] : []
 }
 
 const absent = (p: PlayerNote): MemberTeamAbsent[] => {
@@ -84,6 +91,8 @@ export function memberTeamOf(match: Match, dayMatches: readonly Match[], lists: 
     if (first30Against) out.first30Against = first30Against
     const scorers = (ex?.scorers ?? []).flatMap(scorer).slice(0, MEMBER_TEAM_LIMITS.scorers)
     if (scorers.length > 0) out.scorers = scorers
+    const assists = (ex?.assists ?? []).flatMap(assist).slice(0, MEMBER_TEAM_LIMITS.assists)
+    if (assists.length > 0) out.assists = assists
     const absences = (ex?.absences ?? []).flatMap(absent).slice(0, MEMBER_TEAM_LIMITS.absent)
     if (absences.length > 0) out.absent = absences
     return Object.keys(out).length > 0 ? out : undefined

@@ -39,7 +39,7 @@ const withNote = (p: MemberPayload, value: unknown): MemberPayload => {
 
 describe('üye paketi: (*) notlu maçlarda 2. yarı (sürüm 14)', () => {
   it('paket sürümü 17 (sürüm 14\'te gelen alan); eşikler eski kutununkiyle aynı tek sabit; anahtarlar', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(17)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(18)
     expect(MEMBER_HT_SCORELESS).toEqual({ min: 20, low: 50 })
     expect(MEMBER_KEYS.ht05Note).toEqual(['n', 'over'])
     expect(MEMBER_KEYS.stats).toContain('ht05Note')
@@ -95,7 +95,7 @@ describe('üye paketi: (*) notlu maçlarda 2. yarı (sürüm 14)', () => {
     expect(() => assertMemberPayload(old)).toThrow('izinli olmayan alan: htScoreless')
   })
 
-  it('sürüm 13 paket (eski htScoreless, eski kurallarıyla) hâlâ açılır; ht05Note reddedilir; sürüm 17 desteklenmez', () => {
+  it('sürüm 13 paket (eski htScoreless, eski kurallarıyla) hâlâ açılır; ht05Note reddedilir; sürüm 19 desteklenmez', () => {
     const payload = buildMemberPayload(inputOf(60, 30, 24, 14))
     const v13 = copy(payload)
     ;(v13 as { v: number }).v = 13
@@ -112,7 +112,7 @@ describe('üye paketi: (*) notlu maçlarda 2. yarı (sürüm 14)', () => {
     withoutTeam(mixed)
     expect(() => assertMemberPayload(mixed)).toThrow('izinli olmayan alan: ht05Note')
     const future = copy(payload)
-    ;(future as { v: number }).v = 18
+    ;(future as { v: number }).v = 19
     expect(() => assertMemberPayload(future)).toThrow('desteklenmeyen paket sürümü')
   })
 })

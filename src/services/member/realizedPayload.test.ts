@@ -36,8 +36,8 @@ const html = (p: MemberPayload, categoryId: (typeof CATEGORIES)[number]['id'] = 
 
 describe('üye paketi: gerçekleşen oran (sürüm 16)', () => {
   it('paket sürümü 17 (alan sürüm 16\'da geldi); değerler admin ekranıyla aynı fonksiyondan, yayın anının Türkiye günüyle', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(17)
-    expect(payload.v).toBe(17)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(18)
+    expect(payload.v).toBe(18)
     const today = toAppDateTime(new Date(PUBLISHED_AT)).date
     expect(payload.realized).toEqual(categoryRealizedRates([...PICKS, ...extraPicks], today))
     expect(payload.realized!.asOf).toBe(today)
@@ -101,7 +101,7 @@ describe('üye paketi: gerçekleşen oran (sürüm 16)', () => {
     // Sürüm 15 üye sitesi sürüm 16 paketi "desteklenmeyen paket sürümü" ile reddeder (admin yayından önce uyarır:
     // siteVersionStatus 'incompatible'). Aynı paket sürüm 15 kurallarıyla denetlense de yeni alan reddedilir.
     expect(rejects((p) => void ((p as { v: number }).v = 15))).toThrow('izinli olmayan alan: realized')
-    expect(rejects((p) => void ((p as { v: number }).v = 18))).toThrow('desteklenmeyen paket sürümü')
+    expect(rejects((p) => void ((p as { v: number }).v = 19))).toThrow('desteklenmeyen paket sürümü')
   })
 
   it('üye sitesi: satır kategori başlığının altında; yüzde vurgulu, ipucu "oran" sözcüğü içermez', () => {

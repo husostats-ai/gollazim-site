@@ -70,7 +70,7 @@ import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
  * sıra/form bloğunu gösterir) paketler üye sayfasında hâlâ açılır;
  * sürüm 6'daki maç geneli satır gösterilmez.
  */
-export const MEMBER_PAYLOAD_VERSION = 17
+export const MEMBER_PAYLOAD_VERSION = 18
 
 /** Günlük dökümde pakete giren en fazla gün sayısı (en yeniler) */
 export const MEMBER_DAILY_LIMIT = 90
@@ -222,6 +222,12 @@ export interface MemberTeamShare {
 }
 
 /** En çok gol atan oyuncu: ad, sezon golü, maç */
+/** Sürüm 18: en çok asist yapan oyuncu */
+export interface MemberTeamAssist {
+  name: string
+  assists: number
+}
+
 export interface MemberTeamScorer {
   name: string
   goals: number
@@ -248,6 +254,8 @@ export interface MemberTeamSide {
   first30Against?: MemberTeamShare
   /** En çok gol atanlar, en fazla 2 */
   scorers?: MemberTeamScorer[]
+  /** Sürüm 18: en çok asist yapanlar (en az 2 asist, en fazla 2); yalnızca ad ve asist sayısı */
+  assists?: MemberTeamAssist[]
   /** Son maçlarda kadroda yok (veriye göre); doğrulanmış sakatlık ya da ceza değildir */
   absent?: MemberTeamAbsent[]
 }
@@ -461,7 +469,7 @@ export interface MemberStreak {
 export type MemberRealized = RealizedRates
 
 export interface MemberPayload {
-  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof MEMBER_PAYLOAD_VERSION
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | typeof MEMBER_PAYLOAD_VERSION
   /** Yayın numarası */
   n: number
   /** Yayın anı (ISO) */
@@ -640,6 +648,7 @@ function teamSideOf(input: MemberTeamSide | undefined): MemberTeamSide | undefin
   if (input.first30For) side.first30For = shareOf(input.first30For)
   if (input.first30Against) side.first30Against = shareOf(input.first30Against)
   if (input.scorers && input.scorers.length > 0) side.scorers = input.scorers.map((p) => ({ name: p.name, goals: p.goals, apps: p.apps }))
+  if (input.assists && input.assists.length > 0) side.assists = input.assists.map((p) => ({ name: p.name, assists: p.assists }))
   if (input.absent && input.absent.length > 0) side.absent = input.absent.map((p) => ({ name: p.name, last: p.last }))
   return Object.keys(side).length > 0 ? side : undefined
 }

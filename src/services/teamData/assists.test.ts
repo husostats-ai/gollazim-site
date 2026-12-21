@@ -4,13 +4,15 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error -- .mjs betik kütüphanesi (api-gun), tür bildirimi yok
 import { MIN_ASSISTS, playerLists, TOP_ASSISTS } from '../../../scripts/lib/takim.mjs'
 import TeamTable, { teamTableRows } from '../../components/TeamTable'
-import type { Match } from '../../types'
+import type { AssistNote, Match } from '../../types'
 import { matchBlock } from '../ai/prompt'
 import { makeMatch } from '../analysis/testUtils'
 import { ASSISTS_MAX, ASSISTS_MIN, teamExtraOf, type ApiTeamEntry } from './apiTeamData'
 import { ASSISTS_LABEL, ASSISTS_TITLE, assistText } from './assists'
 import { DAY, dayMatches, memberInput, TEAM_EXTRAS, TEAM_LISTS } from '../member/__fixtures__/rawData'
-import { buildMemberPayload } from '../member/payload'
+import { buildMemberPayload, type MemberPayload } from '../member/payload'
+import { assertMemberPayload, MemberPayloadError, readMemberPayload } from '../member/schema'
+import { MEMBER_TEAM_ROWS, memberAssistText } from '../member/labels'
 import { memberTeamInputs, memberTeamOf } from './memberTeam'
 
 // TEST: "En çok asist yapanlar" (yalnız admin kartı). Uydurma oyuncu verisi (league-players biçiminde).
@@ -79,11 +81,14 @@ describe('admin ayrıştırıcısı: teamExtraOf → assists', () => {
 })
 
 describe('admin kartı: "En çok asist (test)" satırı', () => {
-  it('metin "N. Jackson 5 asist" (üye kartıyla aynı kısaltma kuralı)', () => {
+  it('metin "N. Jackson 5 asist"; admin ve üye kartında aynı etiket ve metin', () => {
     expect(assistText({ name: 'Nicolas Jackson', assists: 5, apps: 15 })).toBe('N. Jackson 5 asist')
     expect(assistText({ name: 'Isco', assists: 2, apps: 15 })).toBe('Isco 2 asist')
+    expect(assistText({ name: 'Alysson Edward Franco da Rocha Sanches', assists: 4, apps: 15 })).toBe('A. Sanches 4 asist')
+    expect(memberAssistText({ name: 'Cole Palmer', assists: 3 })).toBe('C. Palmer 3 asist')
     expect(ASSISTS_TITLE).toContain('bilgi notu, tahmin değildir')
-    expect(ASSISTS_LABEL).toContain('test')
+    expect(ASSISTS_LABEL).toBe('En çok asist')
+    expect(ASSISTS_LABEL).toBe(MEMBER_TEAM_ROWS.assists.label)
   })
 
   const base = { home: 'Ev FC', away: 'Dep FC' }
@@ -120,21 +125,64 @@ describe('admin kartı: "En çok asist (test)" satırı', () => {
   })
 })
 
-describe('üye paketine girmez', () => {
+describe('üye paketi (sürüm 18): yalnızca ad ve asist sayısı', () => {
   const assists = [{ name: 'Asistçi Kanarya', assists: 7, apps: 15 }]
-  it('takım bölümü ve paketin tamamı asist verisi taşımaz', () => {
-    const kuzey = dayMatches(DAY).find((m) => m.home === 'Kuzey Yıldızı')!
-    const match: Match = { ...kuzey, teamExtras: { ...TEAM_EXTRAS, home: { ...TEAM_EXTRAS.home, assists }, away: { ...TEAM_EXTRAS.away, assists } } }
-    const team = JSON.stringify(memberTeamOf(match, dayMatches(DAY), TEAM_LISTS, [], { logos: true }))
-    expect(team).not.toMatch(/asist|assist|Kanarya/i)
+  const kuzey = () => dayMatches(DAY).find((m) => m.home === 'Kuzey Yıldızı')!
+  const withAssists = (list: AssistNote[]): Match => ({ ...kuzey(), teamExtras: { ...TEAM_EXTRAS, home: { ...TEAM_EXTRAS.home, assists: list }, away: { ...TEAM_EXTRAS.away, assists: list } } })
+  const side = (list: AssistNote[]) => memberTeamOf(withAssists(list), dayMatches(DAY), TEAM_LISTS, [], { logos: true }).home
+
+  it('takım bölümüne { name, assists } girer; maç sayısı girmez; en fazla 2', () => {
+    expect(side(assists)!.assists).toEqual([{ name: 'Asistçi Kanarya', assists: 7 }])
+    expect(side([...assists, { name: 'İki', assists: 3, apps: 1 }, { name: 'Üç', assists: 2, apps: 1 }])!.assists).toHaveLength(2)
+  })
+
+  it('eksik ya da eşik altı veri: alan hiç yazılmaz', () => {
+    expect(side([])!.assists).toBeUndefined()
+    expect(side([{ name: 'Bir', assists: 1, apps: 9 }])!.assists).toBeUndefined()
+    expect(side([{ name: '', assists: 4, apps: 9 }])!.assists).toBeUndefined()
+    expect(side([{ name: 'x'.repeat(61), assists: 4, apps: 9 }])!.assists).toBeUndefined()
+    const { assists: _drop, ...home } = TEAM_EXTRAS.home!
+    void _drop
+    const plain: Match = { ...kuzey(), teamExtras: { ...TEAM_EXTRAS, home, away: { ...TEAM_EXTRAS.away, assists: undefined } } }
+    expect(memberTeamOf(plain, dayMatches(DAY), TEAM_LISTS, [], { logos: true }).home!.assists).toBeUndefined()
+  })
+
+  it('paketin tamamı şemadan geçer; asist alanında maç sayısı, kaynak ya da adres yok', () => {
     const input = memberInput()
     const days = input.days.map((d) => {
       if (d.date !== DAY) return d
-      const matches = d.matches.map((m) => (m.id === kuzey.id ? match : m))
+      const matches = d.matches.map((m) => (m.id === kuzey().id ? withAssists(assists) : m))
       return { ...d, matches, teams: memberTeamInputs(matches, TEAM_LISTS, [], { logos: true }) }
     })
-    expect(days.find((d) => d.date === DAY)!.matches.some((m) => m.teamExtras?.home?.assists)).toBe(true)
-    const payload = JSON.stringify(buildMemberPayload({ ...input, days }))
-    expect(payload).not.toMatch(/asist|assist|Kanarya/i)
+    const payload = buildMemberPayload({ ...input, days })
+    expect(() => assertMemberPayload(payload)).not.toThrow()
+    const m = payload.days.find((d) => d.date === DAY)!.matches.find((x) => x.home === 'Kuzey Yıldızı')!
+    expect(m.team!.home!.assists).toEqual([{ name: 'Asistçi Kanarya', assists: 7 }])
+    expect(JSON.stringify(m.team!.home!.assists)).not.toMatch(/apps|footystats|kaynak|https?:/i)
+  })
+
+  it('şema: sürüm 17 pakette assists reddedilir; sürüm 18 pakette fazladan alan ve 2 altı değer reddedilir', () => {
+    const base = buildMemberPayload(memberInput())
+    const variant = (change: (p: MemberPayload) => void) => {
+      const copy = JSON.parse(JSON.stringify(base)) as MemberPayload
+      change(copy)
+      return () => assertMemberPayload(copy)
+    }
+    const home = (p: MemberPayload) => p.days.find((d) => d.date === DAY)!.matches.find((x) => x.home === 'Kuzey Yıldızı')!.team!.home!
+    expect(variant(() => {})).not.toThrow()
+    expect(variant((p) => void ((p as { v: number }).v = 17))).toThrow('izinli olmayan alan: assists')
+    expect(variant((p) => void ((home(p).assists![0] as unknown as Record<string, unknown>).apps = 9))).toThrow(MemberPayloadError)
+    expect(variant((p) => void (home(p).assists![0].assists = 1))).toThrow(MemberPayloadError)
+    expect(variant((p) => void (home(p).assists = []))).toThrow(MemberPayloadError)
+    expect(variant((p) => void (home(p).assists = [...home(p).assists!, { name: 'Üç', assists: 2 }]))).toThrow(MemberPayloadError)
+  })
+
+  it('üye okuyucusu: sürüm 17 pakette assists yok sayılır (kartın geri kalanı açılır)', () => {
+    const copy = JSON.parse(JSON.stringify(buildMemberPayload(memberInput()))) as MemberPayload
+    ;(copy as { v: number }).v = 17
+    const read = readMemberPayload(copy)
+    const m = read.days.find((d) => d.date === DAY)!.matches.find((x) => x.home === 'Kuzey Yıldızı')!
+    expect(m.team!.home!.assists).toBeUndefined()
+    expect(m.team!.home!.scorers).toBeDefined()
   })
 })

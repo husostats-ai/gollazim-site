@@ -176,6 +176,7 @@ export const MEMBER_TEAM_ROWS = {
   first30For: { label: 'İlk 30 dk attığı', full: 'Sezon golünün ilk 30 dakikada attığı payı' },
   first30Against: { label: 'İlk 30 dk yediği', full: 'Sezon golünün ilk 30 dakikada yediği payı' },
   scorers: { label: 'En çok gol atanlar' },
+  assists: { label: 'En çok asist', full: 'En çok asist yapanlar' },
 } as const
 /** Tablonun erişilebilir adı */
 export const MEMBER_TEAM_TABLE_TITLE = 'Takım karşılaştırması'
@@ -190,7 +191,7 @@ export const memberDayMonthText = (date: string): string => `${date.slice(8, 10)
 
 
 /** "Oyuncu Üç (son maçı 14.09)": tarih oyuncunun SON OYNADIĞI maçın günüdür; yoksa yalnızca ad */
-export const memberAbsentText = (p: { name: string; last: string | null }): string => (p.last ? `${p.name} (son maçı ${memberDayMonthText(p.last)})` : p.name)
+export const memberAbsentText = (p: { name: string; last: string | null }): string => (p.last ? `${memberShortName(p.name)} (son maçı ${memberDayMonthText(p.last)})` : memberShortName(p.name))
 
 /** H2H satırı: "Son 5 maç, 2021–2025 · Kuzey Yıldızı 2 G · 1 B · Güney Spor 2 G" */
 export function memberH2hText(h: { n: number; homeWins: number; draws: number; awayWins: number; from: number; to: number }, home: string, away: string): string {
@@ -205,18 +206,23 @@ export const memberShareText = (s: { goals: number; total: number; percent: numb
 export const memberRateText = (r: { hits: number; played: number; percent: number }): string => `${r.hits}/${r.played} (%${r.percent})`
 /** 2.5 ÜST/ALT iki parça: "ÜST 6 · ALT 3" ve "/ 9 (%67)" (dar ekranda ikinci parça alt satıra iner) */
 export const memberOverUnderParts = (r: { hits: number; played: number; percent: number }): [string, string] => [`ÜST ${r.hits} · ALT ${r.played - r.hits}`, `/ ${r.played} (%${r.percent})`]
-/** Soyad önekleri: ad yalnızca bunlardan biriyle başlıyorsa (ör. "van Dijk") baş harfe indirilmez */
+/** Soyad önekleri: son sözcüğün hemen önündeyse soyada dahildir ("V. van Dijk"); ad bunlardan biriyle başlıyorsa aynen yazılır */
 const SURNAME_PREFIXES = new Set(['van', 'de', 'da', 'di', 'del', 'der', 'den', 'von', 'el', 'al', 'bin', 'ibn', 'dos', 'das', 'du', 'le', 'la'])
 /**
- * Golcü hücresindeki kısa ad: "İlk harf. Soyad". İlk sözcük baş harfe iner (Türkçe büyük harf: "ibrahim" → "İ."),
- * kalan bütün sözcükler soyaddır ("Virgil van Dijk" → "V. van Dijk", "Joao Pedro Neves" → "J. Pedro Neves");
- * tireli soyad bütün kalır. Tek sözcüklü ad ve önekle başlayan ad aynen yazılır. Paketteki tam ad değişmez.
+ * Kartlardaki kısa oyuncu adı: "İlk harf. Son sözcük". İlk sözcük baş harfe iner (Türkçe büyük harf: "ibrahim" → "İ."),
+ * soyad olarak yalnızca son sözcük kalır; 3+ sözcüklü adlarda da ("Alysson Edward Franco da Rocha Sanches" →
+ * "A. Sanches", "Joao Pedro Neves" → "J. Neves"). Son sözcüğün hemen önündeki soyad önekleri korunur ("Virgil van Dijk"
+ * → "V. van Dijk"); tireli soyad bütün kalır. Tek sözcüklü ad ve önekle başlayan ad aynen yazılır. Paketteki tam ad değişmez.
  */
 export function memberShortName(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
   if (words.length < 2 || SURNAME_PREFIXES.has(words[0].toLocaleLowerCase('tr'))) return words.join(' ')
+  let start = words.length - 1
+  while (start > 1 && SURNAME_PREFIXES.has(words[start - 1].toLocaleLowerCase('tr'))) start--
   const initial = Array.from(words[0])[0].toLocaleUpperCase('tr')
-  return `${initial}. ${words.slice(1).join(' ')}`
+  return `${initial}. ${words.slice(start).join(' ')}`
 }
 /** Golcünün tam metni (ekran okuyucu ve ipucu): "Oyuncu Bir 7 gol (9 maç)" */
 export const memberScorerText = (p: { name: string; goals: number; apps: number }): string => `${p.name} ${p.goals} gol (${p.apps} maç)`
+/** Asist hücresi (admin ve üye kartında aynı metin): "C. Palmer 3 asist" */
+export const memberAssistText = (p: { name: string; assists: number }): string => `${memberShortName(p.name)} ${p.assists} asist`

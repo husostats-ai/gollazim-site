@@ -14,15 +14,18 @@ import { formSha256, GOLDEN_VARIANTS, payloadSha256, tableFlags } from './__fixt
 // oranı). v 15'e çevrilip realized çıkarılınca 8 paketin hepsi bir önceki özetle birebir aynıydı (tek seferlik karşılaştırma).
 // Sonra paket sürümü 17 ile değişti: v 16 → 17 ve her maçta takım bölümü (team; fikstürde Kuzey Yıldızı'nda dolu, diğer
 // maçlarda boş). v 16'ya çevrilip team çıkarılınca 8 paketin hepsi bir önceki özetle birebir aynıydı (tek seferlik karşılaştırma).
+// Sonra paket sürümü 18 ile değişti: v 17 → 18 ve takım bölümünde en çok asist yapanlar (assists; fikstürde Kuzey
+// Yıldızı – Güney Spor maçında). v 17'ye çevrilip assists çıkarılınca 8 paketin hepsi bir önceki özetle birebir aynıydı
+// (tek seferlik karşılaştırma).
 const PAYLOAD: Record<string, string> = {
-  dogrulanmis: 'bc02e63472266f73d01f93fe43d38cae57e7721b3d21e8ac5c8e326a1aebc715',
-  ppgFarkli: 'ff0c2057698748ea499b5e89158298e38057046ea347495dcb8f085ced04ea28',
-  ppgYok: 'e5ae9f598da63ca872a3bc554444e9b0ae3c57934a0c6bc60eedf4f4bb8997dc',
-  eskiGoruntu: 'e5ae9f598da63ca872a3bc554444e9b0ae3c57934a0c6bc60eedf4f4bb8997dc',
-  golSutunuYok: 'c903f6f7f4cbf4abe8acf752f98e670c4cb3a6be09f3e5fde2dfc8e386b4f6f0',
-  formVeCsYok: '133a277c71bc44a3c2edd9b9325dbc11884888f22ad471f85e253cc710c93fe4',
-  tablodaYok: 'b2f3dc3319c357712bb4a4a46669ba93bc2bde3106907f798e74040b4dc93e74',
-  gecmisYok: 'e5ae9f598da63ca872a3bc554444e9b0ae3c57934a0c6bc60eedf4f4bb8997dc',
+  dogrulanmis: '25778948be354aac93924fb79e9e7a7bfbe73e39072ad0c23ea326b4828a53aa',
+  ppgFarkli: 'f73462573cb126541f124fee2b28e7b5bad41ac04683202160c479bab2f31669',
+  ppgYok: 'a3f549376f0975fd1da8815c31d59e506f07a066a0aef865538f76f67e6c4953',
+  eskiGoruntu: 'a3f549376f0975fd1da8815c31d59e506f07a066a0aef865538f76f67e6c4953',
+  golSutunuYok: '4ca8e9027385cab1e1d4a327df988d135b432fb17817128bac8d4c932d3f83ff',
+  formVeCsYok: '69e648f1484dd582924e6214b72d9aabe5f12f9f4d551d38c2db99f20bef2d3d',
+  tablodaYok: '63f9dbd7442360612ff225d1f031dba8de4db1edd81f8532250071109a0af649',
+  gecmisYok: 'a3f549376f0975fd1da8815c31d59e506f07a066a0aef865538f76f67e6c4953',
 }
 
 // Yalnızca form satırlarının özeti; sıra satırı kuralı değişmeden ÖNCEKİ kodla (d15ed57) alınmıştır. Sıra satırı

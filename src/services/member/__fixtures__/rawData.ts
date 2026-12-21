@@ -290,6 +290,10 @@ export const TEAM_EXTRAS: MatchTeamExtras = {
       { name: 'Oyuncu Bir', goals: 7, apps: 9, lastMatch: '2026-09-28T15:00:00.000Z' },
       { name: 'Oyuncu İki', goals: 4, apps: 8, lastMatch: '2026-09-28T15:00:00.000Z' },
     ],
+    assists: [
+      { name: 'Oyuncu İki', assists: 5, apps: 8 },
+      { name: 'Asistçi Dört Uzun Soyadlı', assists: 3, apps: 9 },
+    ],
     absences: [{ name: 'Oyuncu Üç', goals: 3, apps: 5, lastMatch: '2026-09-14T15:00:00.000Z' }],
     first30: { scored: { goals: 4, total: 12, percent: 33 }, conceded: { goals: 2, total: 9, percent: 22 } },
     stats: v2Stats,
@@ -297,6 +301,7 @@ export const TEAM_EXTRAS: MatchTeamExtras = {
   away: {
     logo: TEAM_LOGO.away,
     scorers: [{ name: 'Deplasman Golcüsü', goals: 5, apps: 9, lastMatch: '2026-09-27T15:00:00.000Z' }],
+    assists: [{ name: 'Deplasman Pasörü', assists: 2, apps: 9 }],
     absences: [{ name: 'Tarihsiz Oyuncu', goals: 1, apps: 2, lastMatch: null }],
     first30: { scored: { goals: 3, total: 10, percent: 30 }, conceded: { goals: 5, total: 14, percent: 36 } },
   },

@@ -49,7 +49,7 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
 
   it('tablo satırları sırasıyla ve kısa etiketlerle; değerler paketten', () => {
     const card = kuzeyCard()
-    expect(rowsOf(card)).toEqual(['rank', 'form', 'goals', 'cs', 'over25', 'cleanSheet', 'first30For', 'first30Against', 'scorers'])
+    expect(rowsOf(card)).toEqual(['rank', 'form', 'goals', 'cs', 'over25', 'cleanSheet', 'first30For', 'first30Against', 'scorers', 'assists'])
     const text = textOf(card)
     expect(text).toContain('Sıra 1. 4.')
     expect(text).toContain('Gol (A–Y) Sezon golü (attığı–yediği) 18–6 10–9')
@@ -61,6 +61,8 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
     // Golcü: görünen kısa ad ("O. Bir"), ekran okuyucuya tam ad ve maç sayısı
     expect(text).toContain('En çok gol atanlar Oyuncu Bir 7 gol (9 maç) O. Bir 7 gol')
     expect(text).toContain('Deplasman Golcüsü 5 gol (9 maç) D. Golcüsü 5 gol')
+    // Sürüm 18: golcülerin hemen altında en çok asist yapanlar (admin kartıyla aynı etiket ve metin; 3+ sözcükte son sözcük)
+    expect(text).toContain('En çok asist En çok asist yapanlar Oyuncu İki 5 asist O. İki 5 asist Asistçi Dört Uzun Soyadlı 3 asist A. Soyadlı 3 asist Deplasman Pasörü 2 asist D. Pasörü 2 asist')
     // Etiket sütunu sabit genişlik, takım sütunları eşit (sabit tablo düzeni), yazı 12 px, satır en az 32 px
     expect(card).toContain('table-layout:fixed')
     expect(card).toContain(`<col style="width:${MEMBER_TEAM_SIZES.label}px"/>`)
@@ -70,10 +72,10 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
     expect(card).toContain('font-size:12px')
   })
 
-  it('H2H tek satır; kadroda olmayanlar tam adla, "(son maçı GG.AA)" ile ve altında uyarı; son satır yalnızca "bilgi notu"', () => {
+  it('H2H tek satır; kadroda olmayanlar kısa adla, "(son maçı GG.AA)" ile ve altında uyarı; son satır yalnızca "bilgi notu"', () => {
     const text = textOf(kuzeyCard())
     expect(text).toContain('Aralarındaki maçlar: Son 5 maç, 2021–2025 · Kuzey Yıldızı 2 G · 1 B · Güney Spor 2 G')
-    expect(text).toContain(`${MEMBER_ABSENT_LABEL}: Kuzey Yıldızı: Oyuncu Üç (son maçı 14.09) · Güney Spor: Tarihsiz Oyuncu ${MEMBER_ABSENT_NOTE}`)
+    expect(text).toContain(`${MEMBER_ABSENT_LABEL}: Kuzey Yıldızı: O. Üç (son maçı 14.09) · Güney Spor: T. Oyuncu ${MEMBER_ABSENT_NOTE}`)
     // Verinin günü satırı yok: kartta "API", "kaynak" ve verinin tarihi geçmez (paketteki asOf gösterilmez)
     expect(kuzey(payload).team!.asOf).toBe('2026-10-05')
     // ("Geçmiş veri" rozeti ve "(veriye göre)" etiketi bu satırla ilgisizdir; karttaki diğer metinler değişmedi)
@@ -176,7 +178,12 @@ describe('üye kartı: golcü adı "İlk harf. Soyad"', () => {
     ['Kevin De Bruyne', 'K. De Bruyne'],
     ['Trent Alexander-Arnold', 'T. Alexander-Arnold'],
     ['Jean-Philippe Mateta', 'J. Mateta'],
-    ['Joao Pedro Neves', 'J. Pedro Neves'],
+    ['Joao Pedro Neves', 'J. Neves'],
+    ['Alysson Edward Franco da Rocha Sanches', 'A. Sanches'],
+    ['Rigoberto Manuel Rivas Vindel', 'R. Vindel'],
+    ['Pablo García Fernández', 'P. Fernández'],
+    ['Rafael van der Vaart', 'R. van der Vaart'],
+    ['Isco', 'Isco'],
     ['Ángel Di María', 'Á. Di María'],
     ['van Dijk', 'van Dijk'],
     ['  Cole   Palmer ', 'C. Palmer'],
@@ -184,10 +191,26 @@ describe('üye kartı: golcü adı "İlk harf. Soyad"', () => {
     expect(memberShortName(name)).toBe(short)
   })
 
-  it('paketteki ad tam kalır; kadroda olmayanlar satırı tam adla yazılır', () => {
+  it('paketteki ad tam kalır; kartta bütün oyuncu adları kısa ad (kadroda olmayanlar dahil), "…" ile kesilmez', () => {
     expect(kuzey(payload).team!.home!.scorers![0].name).toBe('Oyuncu Bir')
-    const text = textOf(kuzeyCard())
-    expect(text).toContain('Kuzey Yıldızı: Oyuncu Üç (son maçı 14.09)')
-    expect(text).toContain('Güney Spor: Tarihsiz Oyuncu')
+    expect(kuzey(payload).team!.home!.assists![1]).toEqual({ name: 'Asistçi Dört Uzun Soyadlı', assists: 3 })
+    const card = kuzeyCard()
+    const text = textOf(card)
+    expect(text).toContain('Kuzey Yıldızı: O. Üç (son maçı 14.09)')
+    expect(text).toContain('Güney Spor: T. Oyuncu')
+    expect(text).not.toContain('Oyuncu Üç (son')
+    // Kadroda olmayanlar satırı da kesilmez (satır sınırı ve "…" yok)
+    const absentText = card.slice(card.indexOf('data-testid="member-absent-text"') - 120, card.indexOf('data-testid="member-absent-text"'))
+    expect(absentText).not.toContain('line-clamp')
+    expect(absentText).not.toContain('ellipsis')
+    // Oyuncu adı hücreleri kesilmez: golcü ve asist satırlarında ellipsis yok, ad sığmazsa alt satıra iner
+    for (const id of ['member-scorer', 'member-assist']) {
+      const cells = card.split(`data-testid="${id}"`).slice(1).map((c) => c.slice(0, c.indexOf('</span></span>')))
+      expect(cells.length).toBeGreaterThan(0)
+      for (const c of cells) {
+        expect(c).not.toContain('text-overflow:ellipsis')
+        expect(c).toContain('overflow-wrap:anywhere')
+      }
+    }
   })
 })
