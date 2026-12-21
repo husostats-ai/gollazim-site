@@ -16,7 +16,8 @@ export const isBackupFile = (data: unknown): data is BackupFile => {
     ['aiVerdicts', 'aiPrompts', 'storySelections', 'sharedPicks', 'leagueTables', 'teamAliases', 'leagueTableSnapshots', 'highlights', 'aiShares', 'streakSteps', 'matchNotes', 'teamLists', 'teamListAliases', 'memberships'].every((k) => d[k] === undefined || Array.isArray(d[k])) &&
     (d.storyTexts === undefined || (typeof d.storyTexts === 'object' && d.storyTexts !== null)) &&
     (d.marketConflictLimit === undefined || typeof d.marketConflictLimit === 'number') &&
-    (d.tableApiSince === undefined || typeof d.tableApiSince === 'string')
+    (d.tableApiSince === undefined || typeof d.tableApiSince === 'string') &&
+    (d.ligOzeti === undefined || (typeof d.ligOzeti === 'object' && d.ligOzeti !== null))
   )
 }
 
@@ -39,6 +40,8 @@ export const assembleBackup = (content: BackupContent, now: Date): BackupFile =>
   marketConflictLimit: content.marketConflictLimit,
   // API'ye geçilmediyse alan yazılmaz.
   ...(content.tableApiSince && { tableApiSince: content.tableApiSince }),
+  // Lig özeti yüklenmediyse alan yazılmaz.
+  ...(content.ligOzeti && { ligOzeti: content.ligOzeti }),
   storySelections: content.storySelections,
   sharedPicks: content.sharedPicks,
   leagueTables: content.leagueTables,

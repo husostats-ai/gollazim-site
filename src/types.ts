@@ -5,6 +5,7 @@ import type { ReliabilityLevel } from './services/analysis/types'
 import type { FrozenTeamListsFields, TeamList } from './services/teamLists/types'
 import type { TeamGoalInfo } from './services/teamGoal/info'
 import type { Membership } from './services/membership/membership'
+import type { LeagueSummary } from './services/statLines/leagueSummary'
 
 export type StatValue = number | string | null
 
@@ -657,6 +658,8 @@ export interface BackupFile {
   marketConflictLimit?: number
   /** Lig tablosu kaynağının API'ye geçtiği an (ilk API takım verisi yüklemesi, ISO); eski yedeklerde yoktur */
   tableApiSince?: string
+  /** ÖNE ÇIKAN VERİLER için yüklenen lig özeti (yalnızca lig düzeyi sayılar); yüklenmediyse ve eski yedeklerde yoktur */
+  ligOzeti?: LeagueSummary
   /** Story görseli maç seçimleri; eski yedeklerde bulunmaz */
   storySelections?: StorySelection[]
   /** Paylaşılan öneriler kaydı (çıkarılmış olanlar dahil); eski yedeklerde bulunmaz */

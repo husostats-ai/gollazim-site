@@ -1,3 +1,4 @@
+import type { LeagueSummary } from '../statLines/leagueSummary'
 import type { AiProvider } from '../../config/ai'
 import type { StoryTexts } from '../../config/storyTexts'
 import type { CategoryId } from '../../config/categories'
@@ -178,6 +179,9 @@ export interface SettingsRepo {
   /** Lig tablosu kaynağının API'ye geçtiği an (ISO); hiç API takım verisi yüklenmediyse null */
   getTableApiSince(): Promise<string | null>
   setTableApiSince(at: string): Promise<void>
+  /** ÖNE ÇIKAN VERİLER için yüklenen lig özeti; yüklenmediyse null (yedeğe girer) */
+  getLeagueSummary(): Promise<LeagueSummary | null>
+  setLeagueSummary(summary: LeagueSummary): Promise<void>
   getLastBackupAt(): Promise<string | null>
   setLastBackupAt(at: string): Promise<void>
 }

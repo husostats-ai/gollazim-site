@@ -2,6 +2,7 @@ import { defaultThresholds } from '../../../config/categories'
 import { normalizeStoryTexts } from '../../../config/storyTexts'
 import { normalizeMarketConflictLimit } from '../../analysis/market'
 import type { Thresholds } from '../../../types'
+import { isLeagueSummary } from '../../statLines/leagueSummary'
 import type { SettingsRepo } from '../types'
 import { db } from './db'
 
@@ -10,6 +11,8 @@ const STORY_TEXTS_KEY = 'storyTexts'
 const MARKET_CONFLICT_LIMIT_KEY = 'marketConflictLimit'
 /** Lig tablosu kaynağının API'ye geçtiği an (yedeğe girer) */
 const TABLE_API_SINCE_KEY = 'tableApiSince'
+/** ÖNE ÇIKAN VERİLER lig özeti (yedeğe girer) */
+const LEAGUE_SUMMARY_KEY = 'ligOzeti'
 /** Yedek dosyasına girmeyen, yalnızca bu tarayıcıya ait kayıt */
 export const LAST_BACKUP_KEY = 'lastBackupAt'
 
@@ -43,6 +46,15 @@ export const settingsRepo: SettingsRepo = {
 
   async setTableApiSince(at) {
     await db.settings.put({ key: TABLE_API_SINCE_KEY, value: at })
+  },
+
+  async getLeagueSummary() {
+    const value = (await db.settings.get(LEAGUE_SUMMARY_KEY))?.value
+    return isLeagueSummary(value) ? value : null
+  },
+
+  async setLeagueSummary(summary) {
+    await db.settings.put({ key: LEAGUE_SUMMARY_KEY, value: summary })
   },
 
   async getLastBackupAt() {

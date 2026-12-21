@@ -38,6 +38,7 @@ const puppeteer = createRequire(join(resolve(process.env.PUPPETEER_DIR ?? join(h
 // Bölüm başlıkları ve sekmeleri (src/config/adminTabs.ts ile aynı olmalı; fark bu denemeyi düşürür).
 const TABS = {
   gunluk: { label: 'GÜNLÜK', titles: ['CSV YÜKLE', 'LİG TABLOSU YAPIŞTIR', 'TAKIM LİSTELERİ YAPIŞTIR', 'GÜNÜN ÖNE ÇIKANLARI', 'SERİ TAKİBİ', 'GÖRSEL OLUŞTUR'] },
+  veriler: { label: 'ÖNE ÇIKAN VERİLER', titles: ['GÜNÜN ÖNE ÇIKAN VERİLERİ'] },
   uyeler: { label: 'ÜYELER', titles: ['ÜYE SAYFASI: YAYINLA', 'ÜYE SAYFASI: ÜYELER', 'ÜYE SAYFASI: ÜYE ANAHTAR YEDEĞİ', 'AYARLAR: ÜYE SAYFASI METİNLERİ'] },
   ai: { label: 'AI ARAŞTIRMA', titles: ['HAM VERİ KARŞILAŞTIRMA'] },
   veri: { label: 'VERİ-YEDEK', titles: ['VERİ YEDEĞİ', 'MAÇLARI DÜZENLE', 'EŞİK DEĞERLERİ', 'AYARLAR: PİYASA ÇELİŞKİSİ SINIRI', 'AYARLAR: GÖRSEL VE AÇIKLAMA METİNLERİ'] },
@@ -165,11 +166,11 @@ try {
   await go('/admin')
   await page.waitForSelector(sel('admin-tabs'))
   const initial = await tabState()
-  step('varsayılan sekme GÜNLÜK; diğer üç panel gizli', onlyTab(initial, 'gunluk'), initial.displays)
-  step('gizli panelde hidden, "grid" sınıfına rağmen display:none (Chrome 107); açık panel grid', initial.displays === 'grid,none,none,none', initial.displays)
+  step('varsayılan sekme GÜNLÜK; diğer dört panel gizli', onlyTab(initial, 'gunluk'), initial.displays)
+  step('gizli panelde hidden, "grid" sınıfına rağmen display:none (Chrome 107); açık panel grid', initial.displays === 'grid,none,none,none,none', initial.displays)
   const labels = await page.$$eval(`${sel('admin-tabs')} [role=tab]`, (els) => els.map((el) => el.textContent.trim()))
-  step('dört sekme: GÜNLÜK / ÜYELER / AI ARAŞTIRMA / VERİ-YEDEK', labels.join(' / ') === TAB_IDS.map((id) => TABS[id].label).join(' / '), labels.join(' / '))
-  for (const id of ['uyeler', 'ai', 'veri', 'gunluk']) {
+  step('beş sekme: GÜNLÜK / ÖNE ÇIKAN VERİLER / ÜYELER / AI ARAŞTIRMA / VERİ-YEDEK', labels.join(' / ') === TAB_IDS.map((id) => TABS[id].label).join(' / '), labels.join(' / '))
+  for (const id of ['veriler', 'uyeler', 'ai', 'veri', 'gunluk']) {
     await openTab(id)
     const state = await tabState()
     const wanted = id === 'gunluk' ? '#/admin' : `#/admin?sekme=${id}`
@@ -256,8 +257,8 @@ try {
     }
     return seen
   }
-  step('yedek hatırlatıcı bandı dört sekmede de üstte', (await visibleOnAll('backup-reminder')).length === 4)
-  step('yayın durumu satırı dört sekmede de üstte', (await visibleOnAll('admin-publish-status')).length === 4)
+  step('yedek hatırlatıcı bandı bütün sekmelerde üstte', (await visibleOnAll('backup-reminder')).length === TAB_IDS.length)
+  step('yayın durumu satırı bütün sekmelerde üstte', (await visibleOnAll('admin-publish-status')).length === TAB_IDS.length)
   step('yayın durumu: henüz yayın yok', (await text('admin-last-publication')) === 'henüz yayın yok', await text('admin-last-publication'))
 
   // ───────── 5) Durum koruma: gizli sekmede hiçbir şey kaybolmaz ─────────
@@ -307,7 +308,7 @@ try {
   step('kaydedilmemiş ayar taslağı (piyasa çelişkisi sınırı) duruyor', (await value('market-conflict-limit')) === '37')
 
   // ───────── 6) Kısayollar ─────────
-  step('üye anahtar yedeği bandı dört sekmede de üstte', (await visibleOnAll('member-key-reminder')).length === 4)
+  step('üye anahtar yedeği bandı bütün sekmelerde üstte', (await visibleOnAll('member-key-reminder')).length === TAB_IDS.length)
   const landed = async (id) => {
     await sleep(350)
     return page.evaluate((s) => {
@@ -349,10 +350,12 @@ try {
       return { tabs, left: Math.round(rect.left), right: Math.round(rect.right), inner: document.documentElement.clientWidth, scrolls: box.scrollWidth > box.clientWidth }
     })
     report.sekmeCubugu.push({ ekran: name, ...bar })
-    const oneRow = new Set(bar.tabs.map((t) => t.top)).size === 1
+    const rows = new Set(bar.tabs.map((t) => t.top)).size
     const detail = bar.tabs.map((t) => `${t.label} ${t.width}px/${t.lines} satır`).join(' · ')
     step(`${name}: sekme çubuğu ekrana sığıyor; kaydırma ve kırpılan etiket yok`, bar.right <= bar.inner && bar.left >= 0 && !bar.scrolls && bar.tabs.every((t) => !t.clipped), `içerik ${bar.inner}px · ${detail}`)
-    if (mobile || width === 1280) step(`${name}: dört sekme tek sırada ve hiçbir etiket iki satıra kırılmadı (iki rozet de yanıkken)`, oneRow && bar.tabs.every((t) => t.lines === 1), detail)
+    // Beş sekme: telefonda en çok iki sıra (düğmeler alt satıra iner), geniş ekranda tek sıra; etiket hiçbir zaman kırılmaz
+    if (mobile) step(`${name}: sekmeler en çok iki sırada ve hiçbir etiket iki satıra kırılmadı (iki rozet de yanıkken)`, rows <= 2 && bar.tabs.every((t) => t.lines === 1), `${rows} sıra · ${detail}`)
+    if (width === 1280) step(`${name}: beş sekme tek sırada ve hiçbir etiket iki satıra kırılmadı (iki rozet de yanıkken)`, rows === 1 && bar.tabs.every((t) => t.lines === 1), detail)
     for (const id of TAB_IDS) {
       await openTab(id)
       const size = await overflow()
@@ -404,7 +407,7 @@ try {
   await go('/admin')
   await page.waitForSelector(sel('admin-site-incompatible'), { timeout: 15000 })
   const banner = await text('admin-site-incompatible')
-  step('üye sitesi paketi açamıyor: GÜNLÜK sekmesinde de kırmızı bant ve ÜYELER rozeti', banner.includes('AÇAMAZ') && (await page.$(sel('admin-tab-badge-uyeler'))) !== null && (await visibleOnAll('admin-site-incompatible')).length === 4, banner.slice(0, 70))
+  step('üye sitesi paketi açamıyor: GÜNLÜK sekmesinde de kırmızı bant ve ÜYELER rozeti', banner.includes('AÇAMAZ') && (await page.$(sel('admin-tab-badge-uyeler'))) !== null && (await visibleOnAll('admin-site-incompatible')).length === TAB_IDS.length, banner.slice(0, 70))
   await openTab('gunluk')
   await shot('390-gunluk-uye-sitesi-acamiyor')
   const noOverflow = await overflow()

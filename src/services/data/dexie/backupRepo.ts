@@ -13,10 +13,11 @@ import { normalizeStreakSteps } from '../../streak/streak'
 import { normalizeMatchNotes } from '../../notes/matchNote'
 import { normalizeTeamLists } from '../../teamLists/normalize'
 import { normalizeMemberships } from '../../membership/membership'
+import { isLeagueSummary } from '../../statLines/leagueSummary'
 
 export const backupRepo: BackupRepo = {
   async exportAll() {
-    const [uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships, tableApiSince] =
+    const [uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships, tableApiSince, ligOzeti] =
       await Promise.all([
       db.uploads.toArray(),
       db.matches.toArray(),
@@ -40,8 +41,9 @@ export const backupRepo: BackupRepo = {
       db.teamListAliases.toArray(),
       db.memberships.toArray(),
       settingsRepo.getTableApiSince(),
+      settingsRepo.getLeagueSummary(),
     ])
-    return assembleBackup({ uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships, tableApiSince: tableApiSince ?? undefined }, new Date())
+    return assembleBackup({ uploads, matches, results, picks, thresholds, aiVerdicts, aiPrompts, storyTexts, marketConflictLimit, storySelections, sharedPicks, leagueTables, teamAliases, highlights, aiShares, streakSteps, leagueTableSnapshots, matchNotes, teamLists, teamListAliases, memberships, tableApiSince: tableApiSince ?? undefined, ligOzeti: ligOzeti ?? undefined }, new Date())
   },
 
   async importAll(backup) {
@@ -79,6 +81,7 @@ export const backupRepo: BackupRepo = {
       if (backup.storyTexts) await settingsRepo.setStoryTexts(backup.storyTexts)
       if (backup.marketConflictLimit !== undefined) await settingsRepo.setMarketConflictLimit(backup.marketConflictLimit)
       if (backup.tableApiSince && !Number.isNaN(Date.parse(backup.tableApiSince))) await settingsRepo.setTableApiSince(backup.tableApiSince)
+      if (isLeagueSummary(backup.ligOzeti)) await settingsRepo.setLeagueSummary(backup.ligOzeti)
       // Yapay zekâ kayıtları olmayan eski yedekler de geçerlidir.
       await db.aiVerdicts.bulkPut(backup.aiVerdicts ?? [])
       await db.aiPrompts.bulkPut(backup.aiPrompts ?? [])
