@@ -69,7 +69,7 @@ const FONT_WEIGHTS = [500, 600, 700, 800, 900]
  * Tuvale çizmeden önce gömülü yazı tipinin yüklenmesini bekler. Örnek metin,
  * Türkçe harflerin bulunduğu alt kümenin de indirilmesini sağlar.
  */
-async function loadStoryFonts(): Promise<void> {
+export async function loadStoryFonts(): Promise<void> {
   const sample = 'AZaz09 ğĞıİşŞçÇöÖüÜ %–…·'
   await Promise.all(FONT_WEIGHTS.map((w) => document.fonts.load(`${w} 40px ${FONT_FAMILY}`, sample)))
 }
@@ -451,9 +451,10 @@ export function drawStory(ctx: Ctx, data: StoryData, logo: CanvasImageSource | n
   drawFooter(ctx, footer, footerTop, footerStyle)
 }
 
-const loadImage = (src: string): Promise<HTMLImageElement | null> =>
+export const loadImage = (src: string, crossOrigin?: 'anonymous'): Promise<HTMLImageElement | null> =>
   new Promise((resolve) => {
     const image = new Image()
+    if (crossOrigin) image.crossOrigin = crossOrigin
     image.onload = () => resolve(image)
     // Logo yüklenemezse görsel yine üretilir; rozette yazı görünür.
     image.onerror = () => resolve(null)

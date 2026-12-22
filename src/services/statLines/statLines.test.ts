@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { H2hSummary, MatchTeamExtras, TeamApiStats, TeamExtra } from '../../types'
+import { STAT_STORY_DISCLAIMER, STAT_STORY_NOTE } from '../image/statLinesStory'
 import { isLeagueSummary, LEAGUE_METRICS, parseLeagueSummary, type LeagueSummaryEntry } from './leagueSummary'
 import {
   byKickoff,
@@ -278,8 +279,8 @@ describe('lig özeti dosyası', () => {
 
 /** Şablon metinlerinde yasak sözcükler (sözcük başında, Türkçe harflerle; büyük/küçük harf duyarsız) */
 const FORBIDDEN = /(^|[^\p{L}])(tahmin|öneri|banko|oynanabilir|güçlü|favori|avantaj|value|oran|odds|kupon|bahis)/iu
-/** Yalnızca bu sabit uyarı ve dipnot metinlerinde izinli */
-const ALLOWED_FIXED = [STAT_LINES_DISCLAIMER, STAT_LINES_COPY_NOTE]
+/** Yalnızca bu sabit uyarı ve dipnot metinlerinde izinli (görselin sabit alt bloğu dahil) */
+const ALLOWED_FIXED = [STAT_LINES_DISCLAIMER, STAT_LINES_COPY_NOTE, STAT_STORY_NOTE, STAT_STORY_DISCLAIMER]
 
 /** Kaynak dosyadaki dize sabitleri ve JSX metin düğümleri */
 function templateTexts(source: string, jsx: boolean): string[] {
@@ -290,7 +291,7 @@ function templateTexts(source: string, jsx: boolean): string[] {
 }
 
 describe('yasak sözcük taraması', () => {
-  const files = ['src/services/statLines/statLines.ts', 'src/components/StatLinesPanel.tsx']
+  const files = ['src/services/statLines/statLines.ts', 'src/components/StatLinesPanel.tsx', 'src/services/image/statLinesStory.ts']
   it('tarayıcı yasak sözcüğü yakalar (kendi denetimi)', () => {
     for (const w of ['Tahmin', 'öneri', 'Banko', 'oynanabilir', 'GÜÇLÜ', 'favori', 'avantajlı', 'value', 'oranı', 'Odds', 'kupon', 'bahis']) expect(FORBIDDEN.test(`x ${w} y`), w).toBe(true)
     for (const w of ['karşılaşma', 'ortalama', 'koranı']) expect(FORBIDDEN.test(w), w).toBe(false)

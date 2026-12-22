@@ -12,7 +12,10 @@ import {
   type StatLine,
   type StatLineInput,
 } from '../services/statLines/statLines'
+import { createStatStoryImages, STAT_STORY_MAX_LINES, STAT_STORY_MAX_MATCHES, statStoryTitle, type StatStoryImage, type StatStoryMatch } from '../services/image/statLinesStory'
+import { STORY } from '../services/image/storyLayout'
 import { useApp } from '../state/AppContext'
+import { readTeamLogos } from '../state/teamLogos'
 import { copyText } from '../utils/clipboard'
 import { formatPlainDate } from '../utils/format'
 import DatePicker from './DatePicker'
@@ -21,6 +24,66 @@ import DatePicker from './DatePicker'
 // Hesaplara, eşiklere, yıldıza, sıralamaya, elemelere ve üye paketine GİRMEZ. Satırı olmayan maç gösterilmez.
 
 const COPY_BUTTON = 'shrink-0 rounded-lg border border-brand px-2.5 py-1.5 text-xs font-bold text-brand hover:bg-navy-600'
+const IMAGE_BUTTON =
+  'shrink-0 rounded-lg bg-brand px-2.5 py-1.5 text-xs font-bold text-navy-950 hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50'
+
+type DayMatch = { match: StatLineInput['match']; lines: StatLine[] }
+/** Seçim anahtarı: maç kimliği + satırın maç içindeki sırası */
+const lineKey = (matchId: string, i: number): string => `${matchId}#${i}`
+
+/** Görsel verisi: satır metinleri sekmeden aynen; logo adresi yalnızca logo ayarı açıksa */
+function storyMatches(day: readonly DayMatch[], pick: (matchId: string, i: number) => boolean): StatStoryMatch[] {
+  const logos = readTeamLogos()
+  return day
+    .map(({ match, lines }) => ({
+      id: match.id,
+      time: match.time,
+      league: match.league,
+      home: match.home,
+      away: match.away,
+      homeLogo: logos ? match.teamExtras?.home?.logo : undefined,
+      awayLogo: logos ? match.teamExtras?.away?.logo : undefined,
+      lines: lines.flatMap((line, i) => (pick(match.id, i) ? [line.text] : [])),
+    }))
+    .filter((m) => m.lines.length > 0)
+}
+
+/** Önizleme: her görsel ayrı ayrı indirilir (gollazim-one-cikan-YYYY-MM-DD-N.png) */
+function ImagePreview({ title, images, onClose }: { title: string; images: (StatStoryImage & { url: string })[]; onClose: () => void }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`${title} görseli`} className="fixed inset-0 z-50 overflow-y-auto bg-navy-950 p-4" data-testid="stat-story-preview">
+      <div className="mx-auto flex max-w-6xl flex-col items-center gap-3">
+        <p className="text-center text-xs text-muted">
+          ÖNİZLEME · {STORY.width} × {STORY.height} piksel · Instagram Story{images.length > 1 ? ` · ${images.length} görsel` : ''}
+        </p>
+        <div className="flex flex-wrap justify-center gap-4">
+          {images.map((image) => (
+            <figure key={image.url} className="flex flex-col items-center gap-2" data-testid="stat-story-page">
+              <img
+                src={image.url}
+                alt={`${title}${image.pages > 1 ? ` ${image.page}/${image.pages}` : ''}`}
+                width={STORY.width}
+                height={STORY.height}
+                className="max-h-[68vh] w-auto rounded-xl border border-navy-600"
+              />
+              {image.pages > 1 && (
+                <figcaption className="text-xs font-bold text-muted">
+                  Sayfa {image.page}/{image.pages}
+                </figcaption>
+              )}
+              <a href={image.url} download={image.fileName} className="rounded-xl bg-brand px-5 py-2.5 text-center text-sm font-bold text-navy-950 hover:bg-brand-dark" data-testid="stat-story-download">
+                İndir (PNG)
+              </a>
+            </figure>
+          ))}
+        </div>
+        <button type="button" onClick={onClose} className="rounded-xl border border-navy-500 px-5 py-2.5 text-sm font-bold" data-testid="stat-story-close">
+          Kapat
+        </button>
+      </div>
+    </div>
+  )
+}
 
 function CopyButton({ text, label, testId }: { text: string; label: string; testId: string }) {
   const [copied, setCopied] = useState<boolean | null>(null)
@@ -65,7 +128,14 @@ function SummaryLoader({ summary, onLoaded }: { summary: LeagueSummary | null; o
   )
 }
 
-function MatchBlock({ match, lines }: { match: StatLineInput['match']; lines: StatLine[] }) {
+function MatchBlock({
+  match,
+  lines,
+  selected,
+  onToggle,
+  onImage,
+  busy,
+}: DayMatch & { selected: (i: number) => boolean; onToggle: (i: number) => void; onImage: () => void; busy: boolean }) {
   return (
     <li className="min-w-0 rounded-xl border border-line bg-navy-800 p-3" data-testid="stat-lines-match" data-match={match.id}>
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
@@ -76,12 +146,20 @@ function MatchBlock({ match, lines }: { match: StatLineInput['match']; lines: St
           </p>
           {match.league && <p className="mt-0.5 text-[11px] break-words text-muted">{match.league}</p>}
         </div>
-        <CopyButton text={matchCopyText(match, lines)} label="Maçın satırlarını kopyala" testId="stat-lines-copy-match" />
+        <span className="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={onImage} disabled={busy} className={IMAGE_BUTTON} data-testid="stat-story-match">
+            Bu maçtan görsel oluştur
+          </button>
+          <CopyButton text={matchCopyText(match, lines)} label="Maçın satırlarını kopyala" testId="stat-lines-copy-match" />
+        </span>
       </div>
       <ul className="mt-2 grid grid-cols-1 gap-2">
         {lines.map((line, i) => (
           <li key={`${line.kind}-${i}`} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5" data-testid="stat-lines-line" data-kind={line.kind}>
-            <p className="min-w-0 text-sm leading-snug break-words">{line.text}</p>
+            <label className="flex min-w-0 flex-1 items-start gap-2">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand" checked={selected(i)} onChange={() => onToggle(i)} data-testid="stat-lines-select" />
+              <span className="min-w-0 text-sm leading-snug break-words">{line.text}</span>
+            </label>
             <CopyButton text={lineCopyText(match, line)} label="Kopyala" testId="stat-lines-copy-line" />
           </li>
         ))}
@@ -114,6 +192,36 @@ export default function StatLinesPanel() {
   }, [matches, selectedDate, leagueSnapshots, teamAliases, summary])
   const shown = day.matches.reduce((n, m) => n + m.lines.length, 0)
 
+  // Görsel seçimi: varsayılan boş; gün değişince sıfırlanır. Satır metinleri sekmeden aynen görsele geçer.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const [images, setImages] = useState<(StatStoryImage & { url: string })[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [imageError, setImageError] = useState<string | null>(null)
+  useEffect(() => setPicked(new Set()), [selectedDate])
+  useEffect(() => () => images?.forEach((image) => URL.revokeObjectURL(image.url)), [images])
+  const toggle = (key: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const pickedCount = day.matches.reduce((n, m) => n + m.lines.filter((_, i) => picked.has(lineKey(m.match.id, i))).length, 0)
+
+  const createImages = async (source: StatStoryMatch[]) => {
+    if (!selectedDate || source.length === 0) return
+    setBusy(true)
+    setImageError(null)
+    try {
+      const made = await createStatStoryImages(source, selectedDate)
+      setImages(made.map((image) => ({ ...image, url: URL.createObjectURL(image.blob) })))
+    } catch (e) {
+      setImageError(e instanceof Error ? e.message : 'Görsel oluşturulamadı.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="min-w-0 rounded-2xl border border-line bg-navy-700 p-4" data-testid="stat-lines-panel">
       <h2 className="font-extrabold tracking-wide">GÜNÜN ÖNE ÇIKAN VERİLERİ</h2>
@@ -130,6 +238,28 @@ export default function StatLinesPanel() {
 
       <SummaryLoader summary={summary} onLoaded={setSummary} />
 
+      {day.matches.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="stat-story-bar">
+          <button
+            type="button"
+            onClick={() => void createImages(storyMatches(day.matches, (id, i) => picked.has(lineKey(id, i))))}
+            disabled={busy || pickedCount === 0}
+            className={IMAGE_BUTTON}
+            data-testid="stat-story-selected"
+          >
+            {busy ? 'Hazırlanıyor…' : 'Seçilenlerden görsel oluştur'}
+          </button>
+          <span className="text-xs text-muted" data-testid="stat-story-count">
+            {pickedCount > 0 ? `${pickedCount} satır seçili` : 'Görsel için satır seç'} · görsel başına en çok {STAT_STORY_MAX_MATCHES} maç, {STAT_STORY_MAX_LINES} satır; fazlası ayrı görsele bölünür
+          </span>
+          {imageError && (
+            <span className="text-xs font-semibold text-loss-text" data-testid="stat-story-error">
+              {imageError}
+            </span>
+          )}
+        </div>
+      )}
+
       {day.truncatedFrom !== null && (
         <p className="mt-3 text-xs font-semibold text-warn" data-testid="stat-lines-limit">
           {statLinesLimitNote(shown, day.truncatedFrom)}
@@ -143,10 +273,20 @@ export default function StatLinesPanel() {
       ) : (
         <ul className="mt-3 grid grid-cols-1 gap-3" data-testid="stat-lines-list">
           {day.matches.map((m) => (
-            <MatchBlock key={m.match.id} match={m.match} lines={m.lines} />
+            <MatchBlock
+              key={m.match.id}
+              match={m.match}
+              lines={m.lines}
+              selected={(i) => picked.has(lineKey(m.match.id, i))}
+              onToggle={(i) => toggle(lineKey(m.match.id, i))}
+              onImage={() => void createImages(storyMatches([m], () => true))}
+              busy={busy}
+            />
           ))}
         </ul>
       )}
+
+      {images && selectedDate && <ImagePreview title={statStoryTitle(selectedDate)} images={images} onClose={() => setImages(null)} />}
     </section>
   )
 }
