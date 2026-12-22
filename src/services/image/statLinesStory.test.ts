@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { DISCLAIMER } from '../../config/disclaimer'
+import { footerHeight } from './storyFooter'
 import { SAFE_AREA } from './storyLayout'
 import {
   layoutStatStory,
   STAT_STORY_CONTENT_TOP,
+  STAT_STORY_FOOTER_GAP,
   STAT_STORY_DISCLAIMER,
   STAT_STORY_HANDLE,
   STAT_STORY_MAX_LINES,
@@ -16,6 +18,8 @@ import {
   statStoryPages,
   statStoryTitle,
   statStoryTitleLines,
+  splitStatLine,
+  STAT_STORY_MAX_SCALE,
   wrapLines,
   type MeasureAt,
   type StatStoryMatch,
@@ -23,8 +27,8 @@ import {
 
 // "ÖNE ÇIKAN VERİLER" görseli: bölme kuralı, dosya adı, başlık, satır sarma, güvenli alan, sabit metinler.
 
-/** Tuvalsiz yaklaşık ölçü: her karakter yazı boyutunun 0.6'sı (kalınlıkla biraz artar) */
-const measureAt: MeasureAt = (text, weight, size) => [...text].length * size * (0.5 + weight / 6000)
+/** Tuvalsiz yaklaşık ölçü: her karakter yazı boyutunun ~0.55'i (Inter ortalamasından biraz geniş; kalınlıkla artar) */
+const measureAt: MeasureAt = (text, weight, size) => [...text].length * size * (0.45 + weight / 6000)
 
 const match = (id: string, lines: number, over: Partial<StatStoryMatch> = {}): StatStoryMatch => ({
   id,
@@ -100,6 +104,19 @@ describe('dosya adı ve başlık', () => {
   })
 })
 
+describe('satırı ayraçtan bölme (metin değişmez)', () => {
+  it('ilk " · " ayracından iki parça; birleşince özgün metin', () => {
+    const text = 'Hull City U21: maçlarındaki gollerin %32si 46–60 dk diliminde (12/37) · en yoğun dilim lig ort. %22'
+    const { main, compare } = splitStatLine(text)
+    expect(main).toBe('Hull City U21: maçlarındaki gollerin %32si 46–60 dk diliminde (12/37)')
+    expect(compare).toBe('en yoğun dilim lig ort. %22')
+    expect(`${main} · ${compare}`).toBe(text)
+  })
+  it('ayraç yoksa tek parça', () => {
+    expect(splitStatLine('Sheffield Wednesday U21: 5 maçtır kazanamıyor')).toEqual({ main: 'Sheffield Wednesday U21: 5 maçtır kazanamıyor', compare: null })
+  })
+})
+
 describe('uzun metin sarma', () => {
   const measure = (t: string) => [...t].length * 10
   it('sözcük aralarından bölünür, hiçbir satır taşmaz', () => {
@@ -117,7 +134,8 @@ describe('uzun metin sarma', () => {
 
 describe('düzen: güvenli alan', () => {
   const long = 'Deplasman dışarıda yediği gollerin %47si 76-90 dakikalarında; lig ortalaması %22 (14/30) (lig ort. %22)'
-  const bottom = SAFE_AREA.bottom - 260
+  // Kartların alt sınırı: çizimdeki gibi alt bloğun üstü eksi boşluk
+  const bottom = SAFE_AREA.bottom - footerHeight(statStoryFooter(measureAt)) - STAT_STORY_FOOTER_GAP
   it('3 maç × 3 uzun satır, uzun adlar ve logolar: okunur ölçeğe sığmayan maç ayrı görsele bölünür, her görsel alana sığar', () => {
     const ms = ['a', 'b', 'c'].map((id) =>
       match(id, 0, { home: 'Wolverhampton Wanderers U21 Professional Development', away: 'Brighton & Hove Albion U21', lines: [long, long, long] }),
@@ -136,14 +154,35 @@ describe('düzen: güvenli alan', () => {
     expect(STAT_STORY_CONTENT_TOP).toBeGreaterThanOrEqual(SAFE_AREA.top)
   })
   it('olağan 3 maç × 3 satır tek görselde ve okunur ölçekte', () => {
-    const typical = 'Mansfield evinde 2.5 ÜST: %62 (13/21) (lig ort. %48)'
+    const typical = "Mansfield Town: attığı golün %39'u ilk 30 dk'da (9/23) · lig ort. %28"
     const ms = ['a', 'b', 'c'].map((id) => match(id, 0, { home: 'Mansfield Town', away: 'Leyton Orient', lines: [typical, typical, typical] }))
     const layout = layoutStatStory(ms, measureAt, true, STAT_STORY_CONTENT_TOP, bottom)
     expect(statStoryFits(layout)).toBe(true)
   })
-  it('az içerikte büyük ölçek kullanılır', () => {
-    const layout = layoutStatStory([match('a', 1)], measureAt, false, STAT_STORY_CONTENT_TOP, bottom)
+  it('tek maç ve az satır: en çok 1,25 kat büyür ve alanda dikey ortalanır', () => {
+    expect(STAT_STORY_MAX_SCALE).toEqual({ single: 1.25, multi: 1 })
+    const layout = layoutStatStory([match('a', 3)], measureAt, true, STAT_STORY_CONTENT_TOP, bottom)
+    expect(layout.scale).toBe(1.25)
+    const above = layout.top - STAT_STORY_CONTENT_TOP
+    const below = bottom - (layout.top + layout.total)
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(1)
+  })
+  it('çok maçta ölçek 1 kattan büyümez (sıkı düzen aynı)', () => {
+    const layout = layoutStatStory([match('a', 1), match('b', 1)], measureAt, false, STAT_STORY_CONTENT_TOP, bottom)
     expect(layout.scale).toBe(1)
+  })
+  it('üst bilgi: saat "16:00 TSİ" biçiminde, ligle birlikte', () => {
+    const layout = layoutStatStory([match('a', 1, { time: '16:00' })], measureAt, false, STAT_STORY_CONTENT_TOP, bottom)
+    expect(layout.matches[0].meta.join(' ')).toBe('16:00 TSİ · England League Two')
+  })
+  it('veri satırı: "lig ort." kısmı ayrı, altta çizilir; ana metin tek blok', () => {
+    const text = "Bolton Wanderers U21: yediği golün %44'ü ilk 30 dk'da (7/16) · lig ort. %29"
+    const layout = layoutStatStory([match('a', 0, { lines: [text, 'Sheffield Wednesday U21: 5 maçtır kazanamıyor'] })], measureAt, false, STAT_STORY_CONTENT_TOP, bottom)
+    const [first, second] = layout.matches[0].lines
+    expect(first.compare).toEqual(['lig ort. %29'])
+    expect(first.main.join(' ')).toBe("Bolton Wanderers U21: yediği golün %44'ü ilk 30 dk'da (7/16)")
+    expect(first.main.some((l) => l.includes('·'))).toBe(false)
+    expect(second.compare).toEqual([])
   })
   it('alt blok sabit: bilgi notu + 18+, uyarı, @gollazim; güvenli alana sığar', () => {
     const items = statStoryFooter(measureAt)

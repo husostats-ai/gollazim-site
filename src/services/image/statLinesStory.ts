@@ -1,6 +1,6 @@
 import { theme } from '../../config/theme'
 import { drawFooter, footerHeight, type FooterItem } from './storyFooter'
-import { drawBackground, drawCard, drawLogoBadge, font, loadImage, loadStoryFonts, renderStoryPng, STORY_TIMEZONE_NOTE, type Ctx } from './storyGenerator'
+import { drawBackground, drawCard, drawLogoBadge, font, loadImage, loadStoryFonts, renderStoryPng, type Ctx } from './storyGenerator'
 import { pickFontSize, SAFE_AREA, wrapText, type Measure } from './storyLayout'
 
 // "ÖNE ÇIKAN VERİLER" sekmesinden seçilen satırların Story görseli (yalnızca admin). Mevcut Story altyapısıyla
@@ -105,14 +105,17 @@ export function statStoryTitleLines(title: string, fitsOneLine: boolean): string
 
 export type MeasureAt = (text: string, weight: number, size: number) => number
 
-const SCALES = [1, 0.93, 0.86, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5]
+const SCALES = [1.25, 1.18, 1.12, 1.06, 1, 0.93, 0.86, 0.8, 0.74, 0.68, 0.64, 0.6, 0.56, 0.5]
+/** Tek maçlık görselde yazı ve aralıklar en çok bu kata büyür; çok maçta üst sınır 1 (sıkı düzen aynı) */
+export const STAT_STORY_MAX_SCALE = { single: 1.25, multi: 1 } as const
 /** Görsel bundan daha çok küçülmek zorunda kalırsa (okunurluk) son maç sonraki görsele geçer; tek maçlık görsel her ölçekte kalır */
-export const STAT_STORY_SPLIT_SCALE = 0.68
+export const STAT_STORY_SPLIT_SCALE = 0.6
 const BASE = { meta: 30, team: 46, line: 36, pad: 30, cardGap: 26 }
 const HEADER_BADGE = { top: 262, size: 150 }
-const SUB_BASELINE = 462
-/** Kartların başlayabileceği en üst nokta (başlık ve alt satırın altı) */
-export const STAT_STORY_CONTENT_TOP = 490
+/** Kartların başlayabileceği en üst nokta (logo rozetinin altı) */
+export const STAT_STORY_CONTENT_TOP = 440
+/** Kartlar ile alt blok arasındaki en az boşluk */
+export const STAT_STORY_FOOTER_GAP = 24
 
 interface Sizes {
   meta: number
@@ -123,12 +126,27 @@ interface Sizes {
   cardGap: number
 }
 
+/** Bir veri satırının çizimdeki iki parçası: ana metin ve (varsa) altında küçük, soluk karşılaştırma */
+export interface LineLayout {
+  main: string[]
+  compare: string[]
+}
+
 export interface MatchLayout {
   meta: string[]
   home: string[]
   away: string[]
-  lines: string[][]
+  lines: LineLayout[]
   height: number
+}
+
+/**
+ * Satır metnini DEĞİŞTİRMEDEN ilk " · " ayracından ikiye böler (yalnızca çizim): "X: … (7/16) · lig ort. %29"
+ * → { main: "X: … (7/16)", compare: "lig ort. %29" }. Ayraç yoksa compare null.
+ */
+export function splitStatLine(text: string): { main: string; compare: string | null } {
+  const at = text.indexOf(' · ')
+  return at < 0 ? { main: text, compare: null } : { main: text.slice(0, at), compare: text.slice(at + 3) }
 }
 
 export interface StatStoryLayout {
@@ -151,7 +169,11 @@ const sizesAt = (s: number): Sizes => ({
   cardGap: Math.round(BASE.cardGap * s),
 })
 
-const LH = { meta: 1.3, team: 1.2, line: 1.3 }
+const LH = { meta: 1.3, team: 1.2, line: 1.3, compare: 1.3 }
+/** Karşılaştırma satırı: ana satırın bu oranında yazı boyutu */
+const COMPARE_RATIO = 0.78
+const compareSize = (z: Sizes) => Math.round(z.line * COMPARE_RATIO)
+const COMPARE_GAP = 2
 const RULE_GAP = 18
 const LINE_GAP = 12
 const BULLET_INDENT = 30
@@ -160,7 +182,11 @@ const BULLET_INDENT = 30
 const inner = (z: Sizes) => ({ left: SAFE_AREA.left + z.pad, width: SAFE_AREA.right - SAFE_AREA.left - 2 * z.pad })
 const teamX = (z: Sizes, logos: boolean) => (logos ? z.logo + Math.round(z.pad * 0.6) : 0)
 const teamRowHeight = (z: Sizes, lines: number, logos: boolean) => Math.max(logos ? z.logo : 0, Math.round(lines * z.team * LH.team))
-const metaText = (m: StatStoryMatch): string => [m.time, m.league].filter(Boolean).join('  ·  ')
+/** "16:00 TSİ  ·  England · League Two" */
+const metaText = (m: StatStoryMatch): string => [m.time ? `${m.time} TSİ` : '', m.league ?? ''].filter(Boolean).join('  ·  ')
+
+const lineHeightOf = (l: LineLayout, z: Sizes, k: number): number =>
+  Math.round(l.main.length * z.line * LH.line) + (l.compare.length > 0 ? Math.round(COMPARE_GAP * k) + Math.round(l.compare.length * compareSize(z) * LH.compare) : 0)
 
 function layoutMatch(m: StatStoryMatch, z: Sizes, logos: boolean, measureAt: MeasureAt): MatchLayout {
   const { width } = inner(z)
@@ -169,19 +195,26 @@ function layoutMatch(m: StatStoryMatch, z: Sizes, logos: boolean, measureAt: Mea
   const meta = metaText(m) ? wrapLines(metaText(m), width, at(600, z.meta)) : []
   const home = wrapLines(m.home, teamWidth, at(800, z.team))
   const away = wrapLines(m.away, teamWidth, at(800, z.team))
-  const lines = m.lines.map((l) => wrapLines(l, width - BULLET_INDENT, at(600, z.line)))
   const k = z.pad / BASE.pad
+  const lines = m.lines.map((l): LineLayout => {
+    const { main, compare } = splitStatLine(l)
+    return {
+      main: wrapLines(main, width - BULLET_INDENT, at(600, z.line)),
+      compare: compare ? wrapLines(compare, width - BULLET_INDENT, at(500, compareSize(z))) : [],
+    }
+  })
   const metaH = meta.length > 0 ? Math.round(meta.length * z.meta * LH.meta) + Math.round(10 * k) : 0
   const teamsH = teamRowHeight(z, home.length, logos) + Math.round(8 * k) + teamRowHeight(z, away.length, logos)
   const ruleH = 2 * Math.round(RULE_GAP * k) + 2
-  const linesH = lines.reduce((sum, l) => sum + Math.round(l.length * z.line * LH.line), 0) + Math.round(LINE_GAP * k) * (lines.length - 1)
+  const linesH = lines.reduce((sum, l) => sum + lineHeightOf(l, z, k), 0) + Math.round(LINE_GAP * k) * (lines.length - 1)
   return { meta, home, away, lines, height: z.pad * 2 + metaH + teamsH + ruleH + linesH }
 }
 
 /** Kartları [top, bottom] aralığına sığan en büyük ölçekte yerleştirir; blok dikeyde ortalanır. */
 export function layoutStatStory(matches: readonly StatStoryMatch[], measureAt: MeasureAt, logos: boolean, top: number, bottom: number): StatStoryLayout {
   let last: StatStoryLayout | null = null
-  for (const scale of SCALES) {
+  const max = matches.length === 1 ? STAT_STORY_MAX_SCALE.single : STAT_STORY_MAX_SCALE.multi
+  for (const scale of SCALES.filter((s) => s <= max)) {
     const sizes = sizesAt(scale)
     const laid = matches.map((m) => layoutMatch(m, sizes, logos, measureAt))
     const total = laid.reduce((sum, m) => sum + m.height, 0) + sizes.cardGap * Math.max(0, laid.length - 1)
@@ -202,13 +235,13 @@ export function statStoryFooter(measureAt: MeasureAt): FooterItem[] {
   const width = SAFE_AREA.right - SAFE_AREA.left
   const text = (t: string, weight: number, sizes: number[], color: string, gapBefore: number): FooterItem => {
     const size = pickFontSize(sizes, (s) => measureAt(t, weight, s) <= width)
-    return { kind: 'text', lines: wrapLines(t, width, (x) => measureAt(x, weight, size)), size, weight, color, lineHeight: size + 10, gapBefore }
+    return { kind: 'text', lines: wrapLines(t, width, (x) => measureAt(x, weight, size)), size, weight, color, lineHeight: size + 8, gapBefore }
   }
   return [
     { kind: 'rule', gapBefore: 0 },
-    text(STAT_STORY_NOTE, 700, [30, 28], theme.white, 14),
-    text(STAT_STORY_DISCLAIMER, 600, [28, 26, 24], theme.white, 6),
-    text(STAT_STORY_HANDLE, 800, [36], theme.brand, 10),
+    text(STAT_STORY_NOTE, 700, [30, 28], theme.white, 12),
+    text(STAT_STORY_DISCLAIMER, 600, [28, 26, 24], theme.white, 4),
+    text(STAT_STORY_HANDLE, 800, [36], theme.brand, 6),
   ]
 }
 
@@ -259,8 +292,13 @@ function drawHeader(ctx: Ctx, page: StatStoryPage, date: string, logo: CanvasIma
     ctx.fillText(lines[1], x, HEADER_BADGE.top + 136)
   }
   ctx.font = font(600, 28)
-  ctx.fillStyle = theme.muted
-  ctx.fillText([STORY_TIMEZONE_NOTE, ...(page.pages > 1 ? [`${page.page}/${page.pages}`] : [])].join('  ·  '), left, SUB_BASELINE)
+  if (page.pages > 1) {
+    // Bölünmüş görselde sıra numarası rozetin alt hizasında, sağda
+    ctx.fillStyle = theme.muted
+    ctx.textAlign = 'right'
+    ctx.fillText(`${page.page}/${page.pages}`, right, HEADER_BADGE.top + HEADER_BADGE.size - 6)
+    ctx.textAlign = 'left'
+  }
 }
 
 function drawMatch(ctx: Ctx, m: StatStoryMatch, laid: MatchLayout, z: Sizes, top: number, showLogos: boolean, logos: TeamLogos) {
@@ -311,7 +349,13 @@ function drawMatch(ctx: Ctx, m: StatStoryMatch, laid: MatchLayout, z: Sizes, top
     ctx.fill()
     ctx.font = font(600, z.line)
     ctx.fillStyle = theme.white
-    textLines(line, left + BULLET_INDENT, z.line, LH.line)
+    textLines(line.main, left + BULLET_INDENT, z.line, LH.line)
+    if (line.compare.length > 0) {
+      y += Math.round(COMPARE_GAP * k)
+      ctx.font = font(500, compareSize(z))
+      ctx.fillStyle = theme.muted
+      textLines(line.compare, left + BULLET_INDENT, compareSize(z), LH.compare)
+    }
   })
 }
 
@@ -323,7 +367,7 @@ export function drawStatStory(ctx: Ctx, page: StatStoryPage, date: string, logo:
   const footer = statStoryFooter(measure)
   const footerTop = SAFE_AREA.bottom - footerHeight(footer)
   const showLogos = pageHasLogos(page.matches, logos)
-  const layout = layoutStatStory(page.matches, measure, showLogos, STAT_STORY_CONTENT_TOP, footerTop - 28)
+  const layout = layoutStatStory(page.matches, measure, showLogos, STAT_STORY_CONTENT_TOP, footerTop - STAT_STORY_FOOTER_GAP)
   let y = layout.top
   page.matches.forEach((m, i) => {
     drawMatch(ctx, m, layout.matches[i], layout.sizes, y, showLogos, logos)
@@ -352,7 +396,7 @@ export async function createStatStoryImages(matches: readonly StatStoryMatch[], 
   if (!measureCtx) throw new Error('Tarayıcı görsel oluşturmayı desteklemiyor.')
   const measure = canvasMeasure(measureCtx)
   const footerTop = SAFE_AREA.bottom - footerHeight(statStoryFooter(measure))
-  const fits = (ms: StatStoryMatch[]) => statStoryFits(layoutStatStory(ms, measure, pageHasLogos(ms, logos), STAT_STORY_CONTENT_TOP, footerTop - 28))
+  const fits = (ms: StatStoryMatch[]) => statStoryFits(layoutStatStory(ms, measure, pageHasLogos(ms, logos), STAT_STORY_CONTENT_TOP, footerTop - STAT_STORY_FOOTER_GAP))
   const pages = statStoryPages(matches, fits)
   const out: StatStoryImage[] = []
   for (const page of pages) {
