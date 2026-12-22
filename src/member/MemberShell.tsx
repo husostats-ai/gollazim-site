@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { useEffect, type ReactNode } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
 import { MEMBER_STALE_HOURS } from '../config/member'
 import type { MemberErrorKind } from '../services/member/controller'
-import { MEMBER_ERROR_TEXTS, MEMBER_STREAK_TEXTS, STALE_DATA_TEXT } from '../services/member/labels'
+import { MEMBER_ERROR_TEXTS, MEMBER_STAT_LINES_TEXTS, MEMBER_STREAK_TEXTS, STALE_DATA_TEXT } from '../services/member/labels'
+import { statLineDays } from './MemberStatLines'
 import type { MemberPayload } from '../services/member/payload'
 import { isStale, updatedText } from './view'
 
@@ -44,6 +45,12 @@ interface Props {
 }
 
 export default function MemberShell({ payload, now, today, refreshError, onLogout, basePath = '/uye', children }: Props) {
+  const { pathname } = useLocation()
+  // Dar ekranda dört sekme tek satıra sığmaz (satır yatay kayar): açık sekme satırın ortasına getirilir
+  // (iki yandaki sekmeler kısmen görünür: satırın kaydığı anlaşılır).
+  useEffect(() => {
+    document.querySelector('[data-testid="member-frame"] nav [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [pathname])
   return (
     <MemberFrame
       actions={
@@ -59,6 +66,11 @@ export default function MemberShell({ payload, now, today, refreshError, onLogou
           <NavLink to={`${basePath}/istatistik`} className={tab}>
             İSTATİSTİK
           </NavLink>
+          {statLineDays(payload.days).length > 0 && (
+            <NavLink to={`${basePath}/veriler`} className={tab} data-testid="member-tab-stat-lines">
+              {MEMBER_STAT_LINES_TEXTS.tab}
+            </NavLink>
+          )}
           {payload.streak && (
             <NavLink to={`${basePath}/seri`} className={tab} data-testid="member-tab-streak">
               {MEMBER_STREAK_TEXTS.tab}

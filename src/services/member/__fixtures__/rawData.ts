@@ -14,6 +14,8 @@ import { memberTeamInputs } from '../../teamData/memberTeam'
 import { API_TEAM_LIST_SOURCE } from '../../teamLists/matching'
 import type { TeamList } from '../../teamLists/types'
 import type { MatchTeamExtras } from '../../../types'
+import { statLineInputsOf } from '../../statLines/inputs'
+import type { LeagueSummary } from '../../statLines/leagueSummary'
 
 // Sızıntı testlerinin verisi. Kolon adları gerçek FootyStats dışa aktarımındakiyle
 // aynıdır (107 kolon); takımlar ve tüm sayılar uydurmadır. Ham alanların her hücresi
@@ -469,14 +471,36 @@ export const NOTES: MatchNote[] = [
 ]
 export const dayNotes = (date: string): MatchNote[] => NOTES.filter((n) => dayMatches(date).some((m) => m.id === n.matchId))
 
+// ---------------------------------------------------------------- öne çıkan veriler (paket sürümü 19)
+
+/** Sentetik lig özeti: yalnızca fikstür ligi, ilk 30 dk attığı / yediği gol payı dağılımı */
+export const STAT_LINE_SUMMARY: LeagueSummary = { computedOn: '2026-10-01', leagues: { [LEAGUE]: { matches: 300, metrics: { first30_scored: { mean: 26, p10: 16, p90: 36, teams: 60 }, first30_conceded: { mean: 26, p10: 16, p90: 36, teams: 60 } } } } }
+/**
+ * Öne çıkan veri satırı üreten takım verisi: maç başına 3 satır (ev attığı 13/32, ev yediği 14/30, deplasman attığı
+ * 14/30; hepsi "· lig ort. %26" ile). YALNIZCA öne çıkan veriler girdisinde,
+ * STAT_LINE_HOMES'taki maçlara verilir; maç kaydına, takım bölümüne ve diğer testlere girmez.
+ */
+export const STAT_LINE_EXTRAS: MatchTeamExtras = { at: TEAM_DATA_AT, home: { first30: { scored: { goals: 13, total: 32, percent: 41 }, conceded: { goals: 14, total: 30, percent: 47 } } }, away: { first30: { scored: { goals: 14, total: 30, percent: 47 } } } }
+/** Bu ev sahiplerinin maçlarına STAT_LINE_EXTRAS verilir (listelenen ve listelenmeyen maçlar birlikte) */
+export const STAT_LINE_HOMES: readonly string[] = ['Kuzey Yıldızı']
+/** Günün öne çıkan veriler girdisi: admin'deki yolla (statLineInputsOf), sentetik özet ve satır verisiyle */
+export const statLineInputs = (date: string, homes: readonly string[] = STAT_LINE_HOMES) =>
+  statLineInputsOf(
+    dayMatches(date).map((m) => (homes.includes(m.home) ? { ...m, teamExtras: STAT_LINE_EXTRAS } : m)),
+    LEAGUE_SNAPSHOTS,
+    TEAM_ALIASES,
+    STAT_LINE_SUMMARY,
+  )
+
 /** teamLogos: yayındaki logo şalteri (varsayılan açık; kapalıyken logo adresleri pakete girmez) */
-export const memberInput = ({ teamLogos = true, ...overrides }: Partial<MemberPayloadInput> & { teamLogos?: boolean } = {}): MemberPayloadInput => ({
+/** statLines: "Üyeye öne çıkan veriler gönder" (varsayılan açık; kapalıyken günlerde anahtar yok) */
+export const memberInput = ({ teamLogos = true, statLines = true, ...overrides }: Partial<MemberPayloadInput> & { teamLogos?: boolean; statLines?: boolean } = {}): MemberPayloadInput => ({
   n: 7,
   publishedAt: PUBLISHED_AT,
   texts: { disclaimer: 'Bu bir istatistik taramasıdır; bahis tavsiyesi değildir ve sonuç garantisi vermez. 18+', account: 'Hesap kişiye özeldir, paylaşılamaz.' },
   thresholds: THRESHOLDS,
   marketConflictLimit: MARKET_LIMIT,
-  days: [DAY, PREVIOUS_DAY].map((date) => ({ date, matches: dayMatches(date), results: RESULTS.filter((r) => dayMatches(date).some((m) => m.id === r.matchId)), highlights: dayHighlights(date).map(highlightInputOf), ai: aiInputsOf(dayMatches(date), dayVerdicts(date)).inputs, notes: memberNoteInputs(dayNotes(date)), teams: memberTeamInputs(dayMatches(date), TEAM_LISTS, [], { logos: teamLogos }) })),
+  days: [DAY, PREVIOUS_DAY].map((date) => ({ date, matches: dayMatches(date), results: RESULTS.filter((r) => dayMatches(date).some((m) => m.id === r.matchId)), highlights: dayHighlights(date).map(highlightInputOf), ai: aiInputsOf(dayMatches(date), dayVerdicts(date)).inputs, notes: memberNoteInputs(dayNotes(date)), teams: memberTeamInputs(dayMatches(date), TEAM_LISTS, [], { logos: teamLogos }), ...(statLines && { statLines: statLineInputs(date) }) })),
   leagueTables: LEAGUE_TABLES,
   leagueTableSnapshots: LEAGUE_SNAPSHOTS,
   teamAliases: TEAM_ALIASES,

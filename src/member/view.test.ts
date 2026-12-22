@@ -239,17 +239,17 @@ describe('üye düzeni', () => {
     const links = (markup: string) => [...markup.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])
     const at = (basePath: string | undefined, path: string) =>
       renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(MemberShell, { payload, now: NOW, today: DAY, refreshError: null, onLogout: noop, ...(basePath !== undefined && { basePath }), children: analysis() })))
-    expect(links(at('', '/'))).toEqual(['/', '/istatistik', '/seri'])
-    expect(links(at('/uye', '/uye'))).toEqual(['/uye', '/uye/istatistik', '/uye/seri'])
-    expect(links(at(undefined, '/uye'))).toEqual(['/uye', '/uye/istatistik', '/uye/seri'])
+    expect(links(at('', '/'))).toEqual(['/', '/istatistik', '/veriler', '/seri'])
+    expect(links(at('/uye', '/uye'))).toEqual(['/uye', '/uye/istatistik', '/uye/veriler', '/uye/seri'])
+    expect(links(at(undefined, '/uye'))).toEqual(['/uye', '/uye/istatistik', '/uye/veriler', '/uye/seri'])
     // Etkin sekme doğru işaretlenir.
     expect(/<a [^>]*aria-current="page"[^>]*href="\/"|<a [^>]*href="\/"[^>]*aria-current="page"/.test(at('', '/'))).toBe(true)
     expect(/href="\/istatistik"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/istatistik"/.test(at('', '/istatistik'))).toBe(true)
   })
 
-  it('yalnızca üç sekme ve Çıkış vardır; admin gezinmesi yoktur', () => {
+  it('yalnızca dört sekme (öne çıkan veriler sürüm 19 pakette) ve Çıkış vardır; admin gezinmesi yoktur', () => {
     const markup = shell(analysis())
-    expect([...markup.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(['/uye', '/uye/istatistik', '/uye/seri'])
+    expect([...markup.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(['/uye', '/uye/istatistik', '/uye/veriler', '/uye/seri'])
     expect(markup).toContain('data-testid="member-logout"')
     const text = textOf(markup)
     for (const word of ['ADMİN', 'SKOR GİRİŞİ', 'AI ANALİZİ', 'CSV', 'Yedek', 'Görsele ekle', 'paylaşıldı']) expect(text).not.toContain(word)

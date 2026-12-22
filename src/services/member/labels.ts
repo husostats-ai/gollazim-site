@@ -83,6 +83,16 @@ export const MEMBER_HIGHLIGHT_TEXTS = {
 } as const
 
 /** "Seri takibi" sayfasının sabit metinleri (üye sayfası). Gözlem dilidir: yalnızca adım, seri ve sonuç sözcükleri. */
+/** Sürüm 19: "Öne çıkan veriler" sekmesi (yalnızca paketteki hazır satırlar gösterilir; hesap yok) */
+export const MEMBER_STAT_LINES_TEXTS = {
+  tab: 'ÖNE ÇIKAN VERİLER',
+  title: 'Öne çıkan veriler',
+  disclaimer: 'Bilgi notudur, tahmin değildir. Bu bir istatistik taramasıdır; bahis tavsiyesi değildir ve sonuç garantisi vermez. 18+',
+  intro: 'Günün listelerindeki maçlar için takım verisinden kısa betimleyici satırlar. Maçlar başlama saatine göre. Saatler TSİ.',
+  emptyToday: 'Bugün için kriteri sağlayan veri yok.',
+  emptyDay: 'Bu gün için kriteri sağlayan veri yok.',
+} as const
+
 export const MEMBER_STREAK_TEXTS = {
   tab: 'SERİ TAKİBİ',
   title: 'Seri Takibi',

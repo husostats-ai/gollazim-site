@@ -17,15 +17,18 @@ import { formSha256, GOLDEN_VARIANTS, payloadSha256, tableFlags } from './__fixt
 // Sonra paket sürümü 18 ile değişti: v 17 → 18 ve takım bölümünde en çok asist yapanlar (assists; fikstürde Kuzey
 // Yıldızı – Güney Spor maçında). v 17'ye çevrilip assists çıkarılınca 8 paketin hepsi bir önceki özetle birebir aynıydı
 // (tek seferlik karşılaştırma).
+// Sonra paket sürümü 19 ile değişti: v 18 → 19 ve günlerde öne çıkan veriler (statLines; fikstürde Kuzey Yıldızı
+// – Güney Spor maçında 3 satır, sentetik lig özetiyle). v 18'e çevrilip statLines çıkarılınca 8 paketin hepsi bir önceki
+// özetle birebir aynıydı (tek seferlik karşılaştırma).
 const PAYLOAD: Record<string, string> = {
-  dogrulanmis: '25778948be354aac93924fb79e9e7a7bfbe73e39072ad0c23ea326b4828a53aa',
-  ppgFarkli: 'f73462573cb126541f124fee2b28e7b5bad41ac04683202160c479bab2f31669',
-  ppgYok: 'a3f549376f0975fd1da8815c31d59e506f07a066a0aef865538f76f67e6c4953',
-  eskiGoruntu: 'a3f549376f0975fd1da8815c31d59e506f07a066a0aef865538f76f67e6c4953',
-  golSutunuYok: '4ca8e9027385cab1e1d4a327df988d135b432fb17817128bac8d4c932d3f83ff',
-  formVeCsYok: '69e648f1484dd582924e6214b72d9aabe5f12f9f4d551d38c2db99f20bef2d3d',
-  tablodaYok: '63f9dbd7442360612ff225d1f031dba8de4db1edd81f8532250071109a0af649',
-  gecmisYok: 'a3f549376f0975fd1da8815c31d59e506f07a066a0aef865538f76f67e6c4953',
+  dogrulanmis: '14e0b5f9b9dea6df2e6efc86348e3e26f250782f3fd25925161362d926e0fa6c',
+  ppgFarkli: '8ffafc4306ca7c37d34c2dfd156333619741a6eea423c83fcba48189ba8cc049',
+  ppgYok: 'b9e94f1310e0e49fcf932ac48d583f071bddca6f721ca2a65bd44a0594fa70c3',
+  eskiGoruntu: 'b9e94f1310e0e49fcf932ac48d583f071bddca6f721ca2a65bd44a0594fa70c3',
+  golSutunuYok: 'b82a3576e79f3b4ddb6e3cbc2ae98dbbdb64c12e71d0478ae3faefd7c77a48d5',
+  formVeCsYok: '3afde4b0ae37df599ff88e62ed1a9945bdd2ee96ba985f6bcdff5fdddb8ee789',
+  tablodaYok: 'cec1dd55d75b344d89d4531adcfe418ae52dc047dfc96049d6c33e160c259666',
+  gecmisYok: 'b9e94f1310e0e49fcf932ac48d583f071bddca6f721ca2a65bd44a0594fa70c3',
 }
 
 // Yalnızca form satırlarının özeti; sıra satırı kuralı değişmeden ÖNCEKİ kodla (d15ed57) alınmıştır. Sıra satırı

@@ -11,6 +11,7 @@ import { ASSISTS_MAX, ASSISTS_MIN, teamExtraOf, type ApiTeamEntry } from './apiT
 import { ASSISTS_LABEL, ASSISTS_TITLE, assistText } from './assists'
 import { DAY, dayMatches, memberInput, TEAM_EXTRAS, TEAM_LISTS } from '../member/__fixtures__/rawData'
 import { buildMemberPayload, type MemberPayload } from '../member/payload'
+import { withoutStatLines } from '../member/__fixtures__/oldStats'
 import { assertMemberPayload, MemberPayloadError, readMemberPayload } from '../member/schema'
 import { MEMBER_TEAM_ROWS, memberAssistText } from '../member/labels'
 import { memberTeamInputs, memberTeamOf } from './memberTeam'
@@ -170,7 +171,8 @@ describe('üye paketi (sürüm 18): yalnızca ad ve asist sayısı', () => {
     }
     const home = (p: MemberPayload) => p.days.find((d) => d.date === DAY)!.matches.find((x) => x.home === 'Kuzey Yıldızı')!.team!.home!
     expect(variant(() => {})).not.toThrow()
-    expect(variant((p) => void ((p as { v: number }).v = 17))).toThrow('izinli olmayan alan: assists')
+    // Sürüm 17'ye indirirken sürüm 19'da gelen öne çıkan veriler de çıkarılır (bu testin konusu asist alanı).
+    expect(variant((p) => void (withoutStatLines(p), ((p as { v: number }).v = 17)))).toThrow('izinli olmayan alan: assists')
     expect(variant((p) => void ((home(p).assists![0] as unknown as Record<string, unknown>).apps = 9))).toThrow(MemberPayloadError)
     expect(variant((p) => void (home(p).assists![0].assists = 1))).toThrow(MemberPayloadError)
     expect(variant((p) => void (home(p).assists = []))).toThrow(MemberPayloadError)
@@ -180,6 +182,7 @@ describe('üye paketi (sürüm 18): yalnızca ad ve asist sayısı', () => {
   it('üye okuyucusu: sürüm 17 pakette assists yok sayılır (kartın geri kalanı açılır)', () => {
     const copy = JSON.parse(JSON.stringify(buildMemberPayload(memberInput()))) as MemberPayload
     ;(copy as { v: number }).v = 17
+    withoutStatLines(copy)
     const read = readMemberPayload(copy)
     const m = read.days.find((d) => d.date === DAY)!.matches.find((x) => x.home === 'Kuzey Yıldızı')!
     expect(m.team!.home!.assists).toBeUndefined()

@@ -74,6 +74,7 @@ const ALLOWED = [
   // Android uygulaması tespiti (yalnızca adres, referrer ve sekme deposu; kalıcı depo yok)
   'src/member/appMode.ts',
   'src/member/MemberShell.tsx',
+  'src/member/MemberStatLines.tsx',
   'src/member/MemberStatsPage.tsx',
   'src/member/MemberStreak.tsx',
   'src/member/howToRead.ts',

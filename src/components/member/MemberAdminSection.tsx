@@ -1,3 +1,4 @@
+import { setStatLinesToMembers, useStatLinesToMembers } from '../../state/statLinesToMembers'
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { MEMBER_SITE_URL } from '../../config/member'
 import { memberAdminRepo } from '../../services/data'
@@ -155,6 +156,8 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
   // Varsayılan gün: bugün (verisi varsa), yoksa seçili gün, o da yoksa en yeni gün.
   const publishDay = day && dates.includes(day) ? day : dates.includes(today) ? today : (selectedDate ?? dates[0] ?? null)
   const activeCount = data ? activeMembers(data.members).length : 0
+  // Paket sürümü 19: "Üyeye öne çıkan veriler gönder" (değişince özet yenilenir)
+  const statLinesOn = useStatLinesToMembers()
   const version = data ? `${data.meta.publishCounter}:${data.meta.texts.disclaimer}:${data.meta.texts.account}` : ''
 
   useEffect(() => {
@@ -169,7 +172,7 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
       cancelled = true
     }
     // Öne çıkan seçimler ve maç notları değişince de özet yenilenir.
-  }, [publishDay, version, dataVersion, highlights, aiVerdicts, streak, matchNotes])
+  }, [publishDay, version, dataVersion, highlights, aiVerdicts, streak, matchNotes, statLinesOn])
 
   if (!data) return null
   const existing = data.members.map((m) => m.username)
@@ -347,6 +350,11 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
             <span className="font-extrabold">{activeCount}</span> aktif üye · sıradaki yayın no <span className="font-extrabold">{data.meta.publishCounter + 1}</span>
           </p>
         </div>
+        <label className="mt-3 flex items-center gap-2 text-sm" data-testid="publish-stat-lines-setting">
+          <input type="checkbox" className="h-4 w-4 accent-brand" checked={statLinesOn} onChange={(e) => setStatLinesToMembers(e.target.checked)} disabled={busy} data-testid="publish-stat-lines-toggle" />
+          Üyeye öne çıkan veriler gönder
+          <span className="text-xs text-muted">(yalnızca pakete giren maçların satırları; kapalıyken üye sitesinde sekme çıkmaz)</span>
+        </label>
 
         {siteStatus && siteStatus.level !== 'ok' && (
           <p
@@ -369,7 +377,7 @@ export default function MemberAdminSection({ siteStatus, onAttention }: { siteSt
           <ul className="mt-3 space-y-0.5 text-sm text-muted" data-testid="publish-summary">
             {summary.days.map((d) => (
               <li key={d.date}>
-                <span className="font-semibold text-white">{formatPlainDate(d.date)}:</span> {d.matches} maç · {d.items} öneri · {d.lists} dolu kategori · {d.highlights} öne çıkan · {d.ai} AI satırı
+                <span className="font-semibold text-white">{formatPlainDate(d.date)}:</span> {d.matches} maç · {d.items} öneri · {d.lists} dolu kategori · {d.highlights} öne çıkan · {d.ai} AI satırı{d.statLines !== null && ` · ${d.statLines} öne çıkan veri satırı`}
               </li>
             ))}
             <li data-testid="publish-summary-streak">

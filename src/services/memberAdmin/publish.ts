@@ -12,6 +12,8 @@ import { buildMemberPublication, type MemberAiInput, type MemberHighlightInput, 
 import { buildOpenList, openListText, type OpenListBuild } from '../member/openList'
 import { buildStreak, stepScore, type StreakView } from '../streak/streak'
 import { factsFrom } from '../streak/streakFacts'
+import type { LeagueSummary } from '../statLines/leagueSummary'
+import { statLineInputsOf } from '../statLines/inputs'
 import { scanForLeaks } from './leakScan'
 import { activeKeys } from './registry'
 import type { MemberMeta, MemberRecord, PublicationRecord } from './types'
@@ -55,6 +57,13 @@ export interface PublishSources {
   listTeamListAliases?(): Promise<TeamAlias[]>
   /** Admin'deki "Takım logolarını göster" ayarı; kapalıysa ya da verilmezse logo adresleri pakete girmez */
   teamLogos?(): boolean
+  /**
+   * Paket sürümü 19: "Üyeye öne çıkan veriler gönder" ayarı. Kapalıysa ya da verilmezse günlere öne çıkan veriler
+   * yazılmaz (üye sitesi sekmeyi göstermez).
+   */
+  statLinesToMembers?(): boolean
+  /** Yüklenmiş lig özeti (öne çıkan verilerin lig karşılaştırması); yoksa yalnızca özetsiz satırlar üretilir */
+  getLeagueSummary?(): Promise<LeagueSummary | null>
 }
 
 /** no-members: aktif üye yok. leak: sızıntı denetimi başarısız (ayrıntı problems içinde). */
@@ -167,6 +176,8 @@ export async function draftPublication(sources: PublishSources, options: { day: 
   const dates = Array.from({ length: PUBLISH_DAY_COUNT }, (_, back) => shiftDate(options.day, -back))
   const [teamLists, teamListAliases] = await Promise.all([sources.listTeamLists?.() ?? [], sources.listTeamListAliases?.() ?? []])
   const teamOptions = { logos: sources.teamLogos?.() ?? false }
+  const sendStatLines = sources.statLinesToMembers?.() ?? false
+  const leagueSummary = sendStatLines ? ((await sources.getLeagueSummary?.()) ?? null) : null
   const [dayData, picks, shared, leagueTables, teamAliases, thresholds, marketConflictLimit, streakSteps, leagueTableSnapshots] = await Promise.all([
     Promise.all(
       dates.map(async (date) => {
@@ -197,7 +208,17 @@ export async function draftPublication(sources: PublishSources, options: { day: 
   const streak = streakInputOf(buildStreak(streakSteps, factsFrom({ matches: streakMatches, results: streakResults, picks: picks.filter((p) => streakWanted.has(p.id)) })), streakMatches)
   // "İY 0.5 ÜST tutmadığında 2. yarı" sayımı güne bağlı değildir: o önerilerin skorları, günü pakette olmasa da okunur.
   const htResults = await sources.listResultsByMatchIds([...new Set(picks.filter((p) => p.categoryId === 'ht05').map((p) => p.matchId))])
-  const input: MemberPayloadInput = { n: options.n, publishedAt: options.publishedAt, texts: options.texts, thresholds, marketConflictLimit, days: dayData.map((d) => ({ date: d.date, matches: d.matches, results: d.results, highlights: d.highlights, ai: d.ai.inputs, notes: d.notes, teams: d.teams })), leagueTables, leagueTableSnapshots, teamAliases, picks, results: htResults, shared, streak }
+  const input: MemberPayloadInput = { n: options.n, publishedAt: options.publishedAt, texts: options.texts, thresholds, marketConflictLimit, days: dayData.map((d) => ({
+      date: d.date,
+      matches: d.matches,
+      results: d.results,
+      highlights: d.highlights,
+      ai: d.ai.inputs,
+      notes: d.notes,
+      teams: d.teams,
+      // Sürüm 19: admin sekmesiyle aynı girdi; kurucu yalnızca listelenen maçlarınkini kullanır.
+      ...(sendStatLines && { statLines: statLineInputsOf(d.matches, leagueTableSnapshots, teamAliases, leagueSummary) }),
+    })), leagueTables, leagueTableSnapshots, teamAliases, picks, results: htResults, shared, streak }
   const full = buildMemberPublication(input)
   // Listeler paket kurulurken hesaplandığı için boş günler ancak şimdi bilinir.
   const keep = dayData.map((d, i) => i === 0 || full.payload.days[i].lists.some((list) => list.items.length > 0) || d.highlights.length > 0)
@@ -217,7 +238,7 @@ export async function draftPublication(sources: PublishSources, options: { day: 
 }
 
 export interface PublishSummary {
-  days: { date: string; matches: number; items: number; lists: number; highlights: number; ai: number; notes: number; images: number }[]
+  days: { date: string; matches: number; items: number; lists: number; highlights: number; ai: number; notes: number; images: number; /** Sürüm 19: öne çıkan veri satırı; gönderme kapalıysa null */ statLines: number | null }[]
   /** Seri takibi: aktif serideki adım, bekleyen adım ve pakete giren geçmiş seri sayısı */
   streak: { steps: number; pending: number; past: number }
   /** Paketin düz hâlinin boyutu (bayt) */
@@ -242,7 +263,7 @@ export const estimateFileBytes = (plainBytes: number, slots: number = DEFAULT_SL
 export function summarizePayload(payload: MemberPayload): PublishSummary {
   const plainBytes = byteLength(JSON.stringify(payload))
   return {
-    days: payload.days.map((d) => ({ date: d.date, matches: d.matches.length, items: d.lists.reduce((sum, l) => sum + l.items.length, 0), lists: d.lists.filter((l) => l.items.length > 0).length, highlights: d.highlights?.length ?? 0, ai: d.lists.reduce((sum, l) => sum + l.items.filter((item) => item.ai !== undefined).length, 0), notes: d.matches.filter((m) => m.note !== undefined).length, images: d.matches.filter((m) => m.note?.image !== undefined).length })),
+    days: payload.days.map((d) => ({ date: d.date, matches: d.matches.length, items: d.lists.reduce((sum, l) => sum + l.items.length, 0), lists: d.lists.filter((l) => l.items.length > 0).length, highlights: d.highlights?.length ?? 0, ai: d.lists.reduce((sum, l) => sum + l.items.filter((item) => item.ai !== undefined).length, 0), notes: d.matches.filter((m) => m.note !== undefined).length, images: d.matches.filter((m) => m.note?.image !== undefined).length, statLines: d.statLines ? d.statLines.reduce((sum, m) => sum + m.lines.length, 0) : null })),
     streak: { steps: payload.streak?.steps.length ?? 0, pending: payload.streak?.steps.filter((s) => s.state === 'pending').length ?? 0, past: payload.streak?.past.length ?? 0 },
     plainBytes,
     fileBytes: estimateFileBytes(plainBytes),

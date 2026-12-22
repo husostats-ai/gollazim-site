@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { settingsRepo } from '../services/data'
-import { verifiedTableRows } from '../services/league/standing'
+import { statLineInputsOf } from '../services/statLines/inputs'
 import { parseLeagueSummary, type LeagueSummary } from '../services/statLines/leagueSummary'
 import {
   dayStatLines,
@@ -181,14 +181,8 @@ export default function StatLinesPanel() {
   }, [])
 
   const day = useMemo(() => {
-    const dayMatches = matches.filter((m) => m.date === selectedDate)
-    const inputs: StatLineInput[] = dayMatches.map((match) => {
-      // Son 5 maç: maçtan önceki doğrulanmış lig tablosu satırı (engelliyse kullanılmaz)
-      const rows = verifiedTableRows(match, dayMatches, leagueSnapshots, teamAliases)
-      const last5 = (r: typeof rows.home) => (r && r.blocked === null ? (r.row.last5 ?? null) : null)
-      return { match, last5: { home: last5(rows.home), away: last5(rows.away) }, summary: (match.league && summary?.leagues[match.league]) || null }
-    })
-    return dayStatLines(inputs)
+    // Üye paketiyle aynı girdi (services/statLines/inputs)
+    return dayStatLines(statLineInputsOf(matches.filter((m) => m.date === selectedDate), leagueSnapshots, teamAliases, summary))
   }, [matches, selectedDate, leagueSnapshots, teamAliases, summary])
   const shown = day.matches.reduce((n, m) => n + m.lines.length, 0)
 

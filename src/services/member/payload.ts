@@ -16,6 +16,7 @@ import { categoryRealizedRates } from '../stats/categoryRealized'
 import type { RealizedRates } from '../../config/realized'
 import { toAppDateTime } from '../../utils/date'
 import { sharedPicksOnly } from '../story/shared'
+import { dayStatLines, type StatLineInput } from '../statLines/statLines'
 import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
 
 // Üye sayfasına giden yayın paketi. İZİNLİ ALAN LİSTESİDİR: paket, kayıt nesnelerinden
@@ -61,6 +62,10 @@ import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
  *    veri günü). Her maçta yazılır (boş olabilir); alt alanlar yalnızca doluyken. Üye sitesi bu alanın içindeki
  *    bilinmeyen anahtarları yok sayar ve bozuk takım bölümünü göstermez (readMemberPayload); admin tarafı katıdır.
  *    Takım bölümüne yeni alt alan eklemek paket sürümünü artırmayı GEREKTİRMEZ: eski (17+) üye sitesi onu yok sayar.
+ * 18: takım bölümünde en çok asist yapanlar (assists).
+ * 19: günlerde "öne çıkan veriler" (statLines): admin'in ÖNE ÇIKAN VERİLER satırları, YALNIZCA o günün pakete giren
+ *    (listelenen) maçları için; hazır metin + ayrı karşılaştırma parçası. Admin'deki "Üyeye öne çıkan veriler gönder"
+ *    kapalıysa anahtar hiç yazılmaz (üye sitesi sekmeyi göstermez).
  * Sürüm 1 (others alanı olmayan), sürüm 2 (main alanı olmayan), sürüm 3 (highlights alanı olmayan),
  * sürüm 4 (sample alanı olmayan), sürüm 5 (ai alanı olmayan), sürüm 6 (ai alanı maçta olan) ve
  * sürüm 7 (streak alanı olmayan), sürüm 8 (form alanları olmayan), sürüm 9 (htScoreless alanı olmayan) ve
@@ -70,7 +75,7 @@ import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
  * sıra/form bloğunu gösterir) paketler üye sayfasında hâlâ açılır;
  * sürüm 6'daki maç geneli satır gösterilmez.
  */
-export const MEMBER_PAYLOAD_VERSION = 18
+export const MEMBER_PAYLOAD_VERSION = 19
 
 /** Günlük dökümde pakete giren en fazla gün sayısı (en yeniler) */
 export const MEMBER_DAILY_LIMIT = 90
@@ -386,6 +391,21 @@ export interface MemberHighlight {
   outcome: PickOutcome
 }
 
+/**
+ * Sürüm 19: "öne çıkan veriler" satırı. text: satırın ilk " · " ayracına kadarki hazır metni; cmp: varsa ayracın
+ * sonrası (karşılaştırma, ör. "lig ort. %26"). Metin admin'de üretilir; üye sitesi hesap yapmaz, olduğu gibi gösterir.
+ */
+export interface MemberStatLine {
+  text: string
+  cmp?: string
+}
+
+/** Sürüm 19: bir maçın öne çıkan veri satırları; match, günün matches dizisindeki sıra */
+export interface MemberStatMatch {
+  match: number
+  lines: MemberStatLine[]
+}
+
 export interface MemberDay {
   /** YYYY-MM-DD */
   date: string
@@ -394,6 +414,11 @@ export interface MemberDay {
   lists: MemberList[]
   /** O günün öne çıkan seçimleri, saat sırasıyla (boş olabilir). Sürüm 1-3 paketlerde bu alan yoktur. */
   highlights?: MemberHighlight[]
+  /**
+   * Sürüm 19: öne çıkan veriler, maç saatine göre (boş olabilir). Yalnızca admin'de gönderme açıkken yazılır;
+   * sürüm 1-18 paketlerde ve gönderme kapalıyken anahtar yoktur.
+   */
+  statLines?: MemberStatMatch[]
 }
 
 /**
@@ -469,7 +494,7 @@ export interface MemberStreak {
 export type MemberRealized = RealizedRates
 
 export interface MemberPayload {
-  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | typeof MEMBER_PAYLOAD_VERSION
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | typeof MEMBER_PAYLOAD_VERSION
   /** Yayın numarası */
   n: number
   /** Yayın anı (ISO) */
@@ -549,6 +574,12 @@ export interface MemberDayInput {
    * Yalnızca pakete giren maçınki girer; kurucu alanları yine tek tek kopyalar.
    */
   teams?: MemberTeamInput[]
+  /**
+   * Sürüm 19: günün tüm maçları için ÖNE ÇIKAN VERİLER girdisi (services/statLines/inputs: statLineInputsOf). Kurucu
+   * yalnızca pakete giren (listelenen) maçlarınkini kullanır ve yalnızca üretilen satır METNİNİ yazar. Verilmezse
+   * (gönderme kapalı) günde anahtar yoktur.
+   */
+  statLines?: StatLineInput[]
 }
 
 /** Takım verisinin paket kurucusuna verilen hâli: maç kimliği (pakete girmez) ve kart değerleri */
@@ -782,7 +813,24 @@ function dayOf(input: MemberPayloadInput, day: MemberDayInput, sentAi: SentAiKey
       }
     })
     .sort((a, b) => a.time.localeCompare(b.time) || a.home.localeCompare(b.home, 'tr') || CATEGORIES.findIndex((c) => c.id === a.categoryId) - CATEGORIES.findIndex((c) => c.id === b.categoryId))
-  return { date: day.date, matches, lists, highlights }
+  const out: MemberDay = { date: day.date, matches, lists, highlights }
+  if (day.statLines) out.statLines = statLinesOf(day.statLines, indexById)
+  return out
+}
+
+/** Satırı ilk " · " ayracından ikiye böler (metin değişmez): ana metin ve karşılaştırma */
+export function splitMemberStatLine(text: string): MemberStatLine {
+  const at = text.indexOf(' · ')
+  return at < 0 ? { text } : { text: text.slice(0, at), cmp: text.slice(at + 3) }
+}
+
+/**
+ * Öne çıkan veriler (sürüm 19): admin'in satır üreticisi YALNIZCA listelenen maçlarla çağrılır; böylece günlük sınır
+ * (12) listelenmeyen maçlarca tüketilmez. Maç kimliği yerine sıra numarası, satırdan yalnızca metin yazılır.
+ */
+function statLinesOf(inputs: StatLineInput[], indexById: ReadonlyMap<string, number>): MemberStatMatch[] {
+  const listed = inputs.filter((input) => indexById.has(input.match.id))
+  return dayStatLines(listed).matches.map((m) => ({ match: indexById.get(m.match.id)!, lines: m.lines.map((line) => splitMemberStatLine(line.text)) }))
 }
 
 /** Gerçekleşen oran satırı: alanlar tek tek yazılır. Gün, yayın anının Türkiye saatindeki günüdür. */

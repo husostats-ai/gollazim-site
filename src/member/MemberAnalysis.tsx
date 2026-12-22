@@ -11,8 +11,8 @@ import MemberSortToggle from './MemberSortToggle'
 import { categoryChoices, dayChip, dayTitle, listFor, orderItems, PERCENT_LABELS, PERCENT_NOTE, percentKind, secondPercentLabel, SORT_ANNOUNCE, TIME_SORT_NOTE, type MemberSortMode } from './view'
 import './memberCards.css'
 
-const CHIP = 'shrink-0 rounded-xl border px-3.5 py-2 text-sm font-bold whitespace-nowrap transition-colors'
-const chipTone = (active: boolean) => (active ? 'border-brand bg-navy-700 text-brand' : 'border-navy-600 text-muted hover:border-navy-500 hover:text-white')
+export const CHIP = 'shrink-0 rounded-xl border px-3.5 py-2 text-sm font-bold whitespace-nowrap transition-colors'
+export const chipTone = (active: boolean) => (active ? 'border-brand bg-navy-700 text-brand' : 'border-navy-600 text-muted hover:border-navy-500 hover:text-white')
 
 interface Props {
   payload: MemberPayload

@@ -9,6 +9,7 @@ import { browserAppMode } from './appMode'
 import MemberLogin from './MemberLogin'
 import MemberOpenSection, { MemberHowItWorks } from './MemberOpenSection'
 import MemberShell, { MemberFrame } from './MemberShell'
+import MemberStatLines, { statLineDays } from './MemberStatLines'
 import MemberStatsPage from './MemberStatsPage'
 import MemberStreak from './MemberStreak'
 import { targetDayIndex, type MemberSortMode } from './view'
@@ -114,6 +115,8 @@ export default function MemberApp({ basePath = '/uye' }: { basePath?: string }) 
         <Route path="istatistik" element={<MemberStatsPage payload={state.payload} />} />
         {/* Sürüm 1-7 paketlerde seri takibi yoktur: sekme çıkmaz, adres ana sayfaya döner. */}
         {state.payload.streak && <Route path="seri" element={<MemberStreak streak={state.payload.streak} />} />}
+        {/* Sürüm 19 ve admin'de gönderme açıkken: öne çıkan veriler. Yoksa sekme çıkmaz, adres ana sayfaya döner. */}
+        {statLineDays(state.payload.days).length > 0 && <Route path="veriler" element={<MemberStatLines days={state.payload.days} today={today} />} />}
         <Route path="*" element={<Navigate to={home} replace />} />
       </Routes>
     </MemberShell>

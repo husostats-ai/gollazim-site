@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { aiRepo, aiSharesRepo, highlightsRepo, leagueRepo, matchesRepo, matchNotesRepo, memberAdminRepo, membershipsRepo, picksRepo, resultsRepo, settingsRepo, sharedRepo, streakRepo, teamListsRepo } from '../../services/data'
 import type { PublishSources } from '../../services/memberAdmin/publish'
+import { readStatLinesToMembers } from '../../state/statLinesToMembers'
 import { readTeamLogos } from '../../state/teamLogos'
 import { aiShareId, recordAiShares } from '../../services/ai/memberShare'
 import { MEMBER_SITE_VERSION_URL } from '../../config/member'
@@ -78,6 +79,9 @@ export const publishSources: PublishSources = {
   listTeamLists: () => teamListsRepo.list(),
   listTeamListAliases: () => teamListsRepo.listAliases(),
   teamLogos: () => readTeamLogos(),
+  // Paket sürümü 19: öne çıkan veriler (ayar ve lig özeti)
+  statLinesToMembers: () => readStatLinesToMembers(),
+  getLeagueSummary: () => settingsRepo.getLeagueSummary(),
 }
 
 /** Metni dosya olarak indirir */
