@@ -1,0 +1,10 @@
+/* Admin üst sekme çubuğu, geniş ekran: ÖNE ÇIKAN VERİLER, TARAF & GOL ile aynı satıra sığsın diye boşluklar biraz dar.
+   Tailwind sınıfı değil düz CSS: üye sitesinin CSS'i değişmez. */
+@media (min-width: 1024px) {
+  .gz-admin-nav {
+    gap: 4px;
+  }
+  .gz-admin-nav > a {
+    padding-inline: 11px;
+  }
+}

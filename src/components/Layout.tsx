@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { GROUPS } from '../config/categories'
 import { NAV_ITEMS } from '../config/navigation'
 import { useCardColumns, WIDE_PAGE_MAX } from '../state/cardColumns'
+import './layoutNav.css'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
@@ -28,7 +29,7 @@ export default function Layout() {
             </span>
           </Link>
         </div>
-        <nav className="no-scrollbar mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-4 pb-2.5 lg:flex-wrap" style={wide}>
+        <nav className="gz-admin-nav no-scrollbar mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-4 pb-2.5 lg:flex-wrap" style={wide}>
           {NAV_ITEMS.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navLinkClass}>
               {item.label}

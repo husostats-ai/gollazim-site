@@ -249,6 +249,7 @@ try {
   // ───────── Genişlikler: taşma ve takvimin sığması ─────────
   const pages = [
     ['ana', '/'],
+    ['one-cikan', '/one-cikan-veriler'],
     ['skor', '/skor-girisi'],
     ['ai', '/ai-analizi'],
     ['admin-gunluk', '/admin'],

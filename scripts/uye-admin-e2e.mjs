@@ -200,6 +200,7 @@ const PAGES = [
   ['/korner', 'KORNER'],
   ['/kart', 'KART'],
   ['/taraf-gol', 'TARAF & GOL'],
+  ['/one-cikan-veriler', 'ÖNE ÇIKAN VERİLER'],
   ['/ai-analizi', 'AI ANALİZİ'],
   ['/skor-girisi', 'SKOR GİRİŞİ'],
   ['/istatistik', 'İSTATİSTİK'],

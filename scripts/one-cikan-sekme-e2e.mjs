@@ -1,10 +1,10 @@
-// Geliştirme aracı: ana ekrandaki ÖNE ÇIKAN VERİLER bölümünü DERLENMİŞ admin sitesinde, gerçek tarayıcıda dener.
+// Geliştirme aracı: üst çubuktaki ÖNE ÇIKAN VERİLER sekmesini DERLENMİŞ admin sitesinde, gerçek tarayıcıda dener.
 //
 //   npm run build && OCV_GUN=<günün CSV'si> OCV_TAKIM=<takım verisi JSON'u> OCV_LIG=<lig özeti JSON'u> npm run one-cikan:e2e
 //
-// CSV bugünün maçlarını içermelidir (ana ekran bugünü açar). Girdiler repoya girmez.
+// CSV bugünün maçlarını içermelidir (sekme bugünü açar). Girdiler repoya girmez.
 // Tarayıcı geçici bir profille açılır; kullanıcının tarayıcı verisine dokunulmaz.
-// Çıktı: OCV_OUT (varsayılan samples/one-cikan-ana-ekran): ekran/*.png ve rapor.json
+// Çıktı: OCV_OUT (varsayılan samples/one-cikan-sekme): ekran/*.png ve rapor.json
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -22,7 +22,7 @@ if (!existsSync(join(dist, 'index.html'))) {
   console.error('dist/ yok: önce npm run build.')
   process.exit(1)
 }
-const outDir = resolve(process.env.OCV_OUT ?? 'samples/one-cikan-ana-ekran')
+const outDir = resolve(process.env.OCV_OUT ?? 'samples/one-cikan-sekme')
 const shots = join(outDir, 'ekran')
 mkdirSync(shots, { recursive: true })
 const puppeteer = createRequire(join(resolve(process.env.PUPPETEER_DIR ?? join(homedir(), 'araclar', 'puppeteer-chrome107')), 'x.js'))('puppeteer-core')
@@ -44,6 +44,7 @@ const step = (name, ok, detail = '') => {
   console.log(`${ok ? '✓' : '✗'} ${name}${detail !== '' ? ` — ${detail}` : ''}`)
 }
 const sel = (id) => `[data-testid="${id}"]`
+const TAB = 'ÖNE ÇIKAN VERİLER'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: 'chrome', userDataDir: profile, args: ['--no-sandbox', '--disable-gpu'] })
@@ -61,10 +62,15 @@ try {
   const tap = (id) => page.$eval(sel(id), (el) => el.click())
   const shown = (id) => page.$eval(sel(id), (el) => el.getClientRects().length > 0)
   const home = async () => {
-    await page.goto(`${site}#/`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${site}#/one-cikan-veriler`, { waitUntil: 'domcontentloaded' })
     await page.waitForSelector(sel('stat-lines-panel'), { timeout: 20000 })
     await sleep(400)
   }
+  const clickTab = async (label) => {
+    await page.$$eval('nav a', (as, l) => as.find((el) => el.textContent.trim() === l).click(), label)
+    await sleep(400)
+  }
+  const tabStyle = (label) => page.$$eval('nav a', (as, l) => ['color', 'backgroundColor', 'fontWeight', 'padding'].map((k) => getComputedStyle(as.find((el) => el.textContent.trim() === l))[k]).join(' '), label)
   const makeImage = async (button) => {
     await tap(button)
     await page.waitForSelector(sel('stat-story-preview'), { timeout: 20000 })
@@ -93,20 +99,28 @@ try {
   await page.waitForSelector(sel('upload-row'), { timeout: 30000 })
   await sleep(1500)
   await home()
-  const place = await page.$eval(sel('stat-lines-panel'), (el) => {
-    const grid = el.previousElementSibling
-    const card = grid.querySelector('section')
-    return { cards: [...grid.querySelectorAll('h2')].map((h) => h.textContent.trim()), same: ['backgroundColor', 'borderRadius', 'borderColor', 'padding'].every((k) => getComputedStyle(el)[k] === getComputedStyle(card)[k]) }
-  })
-  step('bölüm kategori kartlarının hemen altında, aynı kart stilinde', place.cards.length === 9 && place.cards[0] === '2.5 ÜST' && place.same, place.cards.join(' · '))
-  step('varsayılan açık (kategoriler gibi)', await shown('stat-lines-body'))
-  step('ana ekranda tek gün seçici', (await n('date-picker')) === 1)
+  const nav = await page.$$eval('nav a', (as) => as.map((el) => ({ label: el.textContent.trim(), top: Math.round(el.getBoundingClientRect().top) })))
+  const at = nav.findIndex((t) => t.label === TAB)
+  step('sekme TARAF & GOL ile AI ANALİZİ arasında', nav[at - 1]?.label === 'TARAF & GOL' && nav[at + 1]?.label === 'AI ANALİZİ', nav.map((t) => t.label).join(' · '))
+  step('1280 px: bütün kategorilerle aynı satırda', nav.slice(0, at + 1).every((t) => t.top === nav[0].top), nav.map((t) => t.top).join())
+  await clickTab('TARAF & GOL')
+  const other = await tabStyle('TARAF & GOL')
+  const idle = [await tabStyle(TAB), await tabStyle('KART')]
+  await clickTab(TAB)
+  const mine = await tabStyle(TAB)
+  step('tıklayınca sekme açılıyor; etkin ve etkin olmayan stil kategorilerle aynı', (await page.evaluate(() => location.hash)) === '#/one-cikan-veriler' && (await page.$eval('h1', (el) => el.textContent.trim())) === TAB && mine === other && idle[0] === idle[1] && idle[0] !== mine, mine)
+  await page.goto(`${site}#/`, { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector(sel('date-picker'))
+  await sleep(300)
+  step('ana sayfada bölüm yok, 9 kategori kartı duruyor', (await n('stat-lines-panel')) === 0 && (await page.$$eval('main .grid > section', (els) => els.length)) === 9)
+  await home()
+  step('sekmede tek gün seçici', (await n('date-picker')) === 1)
   step('lig özeti yüklü değilken mevcut uyarı çıkıyor', (await text('stat-lines-summary-state')).startsWith('Lig özeti yüklenmedi'), await text('stat-lines-badge'))
   await (await page.$(sel('stat-lines-summary-input'))).uploadFile(leagueFile)
   await page.waitForFunction((s) => /^Lig özeti: \d+ lig/.test(document.querySelector(s).textContent), { timeout: 10000 }, sel('stat-lines-summary-state'))
   const lines = await n('stat-lines-line')
   const matches = await n('stat-lines-match')
-  step('lig özeti ana ekrandan yüklendi; rozet satır ve maç sayısıyla aynı', lines > 0 && (await text('stat-lines-badge')) === `${lines} satır · ${matches} maç`, await text('stat-lines-badge'))
+  step('lig özeti sekmeden yüklendi; rozet satır ve maç sayısıyla aynı', lines > 0 && (await text('stat-lines-badge')) === `${lines} satır · ${matches} maç`, await text('stat-lines-badge'))
   const times = await page.$$eval(`${sel('stat-lines-match')} p span:first-child`, (els) => els.map((el) => el.textContent.trim()).filter((t) => /^\d\d:\d\d$/.test(t)))
   step('maçlar saate göre sıralı', times.length === matches && times.join() === [...times].sort().join(), times.join(' '))
 
@@ -118,16 +132,11 @@ try {
   const copied = await page.evaluate(() => window.__copied)
   step('Kopyala (satır ve maç) satır metnini panoya veriyor', copied.length === 2 && copied.every((t) => t.includes(firstLine)) && (await text('stat-lines-copy-line')) === 'Kopyalandı', firstLine)
 
-  // ───────── Seçim, aç/kapa, görsel ─────────
+  // ───────── Seçim, görsel ─────────
   step('seçim yokken "Seçilenlerden görsel oluştur" kapalı', await page.$eval(sel('stat-story-selected'), (el) => el.disabled))
   await page.$$eval(sel('stat-lines-select'), (els) => els.slice(0, 2).forEach((el) => el.click()))
-  await tap('stat-lines-toggle')
-  await sleep(100)
-  const closed = { body: await shown('stat-lines-body'), badge: await shown('stat-lines-badge'), aria: await page.$eval(sel('stat-lines-toggle'), (el) => el.getAttribute('aria-expanded')) }
-  await tap('stat-lines-toggle')
-  await sleep(100)
   const picked = Math.min(2, lines)
-  step('başlığa tıklayınca kapanır (rozet kalır), yeniden açılınca seçim durur', !closed.body && closed.badge && closed.aria === 'false' && (await shown('stat-lines-body')) && (await text('stat-story-count')).startsWith(`${picked} satır seçili`))
+  step('seçilen satır sayısı yazıyor', (await text('stat-story-count')).startsWith(`${picked} satır seçili`))
   const chosen = await makeImage('stat-story-selected')
   step('seçilenlerden görsel oluşuyor, indirme bağlantısı hazır', goodImages(chosen), chosen.map((p) => `${p.name} ${p.w}×${p.h}`).join(', '))
   await page.screenshot({ path: join(shots, 'masaustu-1280-gorsel-onizleme.png') })
@@ -149,14 +158,23 @@ try {
       return { scroll: document.documentElement.scrollWidth, inner: window.innerWidth, out }
     })
     step(`${width} px: yatay taşma yok, bölümden dışarı taşan öğe yok`, size.scroll <= size.inner && size.out === 0, `${size.scroll}/${size.inner} · ${size.out}`)
+    const bar = await page.evaluate(() => {
+      const box = document.querySelector('nav')
+      const link = box.querySelector('a[aria-current="page"]')
+      const scrolls = box.scrollWidth > box.clientWidth
+      link.scrollIntoView({ inline: 'center', block: 'nearest' })
+      const r = link.getBoundingClientRect()
+      return { scrolls, rows: new Set([...box.children].map((el) => el.offsetTop)).size, seen: r.left >= 0 && r.right <= window.innerWidth }
+    })
+    step(`${width} px: sekme çubuğu ${mobile ? 'tek satır, yana kayıyor' : 'iki satır, kaymıyor'}; sekmeye erişiliyor`, bar.seen && (mobile ? bar.scrolls && bar.rows === 1 : !bar.scrolls && bar.rows === 2), JSON.stringify(bar))
     const full = await page.evaluate(() => {
       document.querySelector('header').style.position = 'static'
       return document.documentElement.scrollHeight
     })
     await page.setViewport({ width, height: full, isMobile: mobile, hasTouch: mobile })
     await sleep(300)
-    await page.screenshot({ path: join(shots, `${name}-ana-ekran.png`) })
-    await (await page.$(sel('stat-lines-panel'))).screenshot({ path: join(shots, `${name}-bolum.png`) })
+    await page.screenshot({ path: join(shots, `${name}-sekme.png`) })
+    await (await page.$('header')).screenshot({ path: join(shots, `${name}-cubuk.png`) })
   }
   step('sayfa hatası yok', errors.length === 0, errors.slice(0, 2).join(' | '))
 } catch (error) {
