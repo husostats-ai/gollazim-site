@@ -129,7 +129,7 @@ async function cardShot(page, id, name) {
 }
 /**
  * Giriş yapılmamış ana ekranda yasal uyarı açıksa "kabul ediyorum"a basar; giriş penceresi kapalıysa
- * "Üye girişi" ile açar (açılışta ana ekran gelir, form kategoriye ya da bu düğmeye basınca açılır).
+ * "Üye girişi" ile açar (açılışta ana ekran gelir, form bu düğmeye basınca açılır).
  */
 async function acceptLegal(page) {
   await page.waitForSelector(sel('member-signed-out'))
@@ -263,9 +263,8 @@ try {
   // Fareyle forma tıklama ve doğrudan gönderme denemesi de etkisizdir
   await page.mouse.click(195, 300)
   await page.evaluate(() => {
-    // Açılışta form kapalıdır; ana ekranın düğmeleri (kategori, Üye girişi) de etkisizdir.
+    // Açılışta form kapalıdır; ana ekranın "Üye girişi" düğmesi de etkisizdir.
     document.querySelector('[data-testid="member-open-login"]').click()
-    document.querySelector('[data-testid^="member-locked-"]').click()
     document.querySelector('[data-testid="member-username"]')?.focus()
     document.querySelector('[data-testid="member-submit"]')?.click()
     document.querySelector('[data-testid="member-login"]')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -293,6 +292,13 @@ try {
   await page.reload({ waitUntil: 'networkidle0' })
   await page.waitForSelector(sel('member-signed-out'))
   step('sayfa yenilenince pencere yeniden çıkıyor', (await legalState()).open)
+  // Oturumsuz ana ekran: kilitli kategori kartı yok; giriş düğmesi var, taşma yok
+  await page.$eval(sel('member-legal-accept'), (el) => el.click())
+  await page.waitForFunction(() => !document.querySelector('[data-testid="member-legal"]'))
+  const homeState = await page.evaluate(() => ({ kart: document.querySelectorAll('[data-testid^="member-locked"]').length, metin: /KATEGORİLER|Listeleri görmek için/.test(document.body.innerText), dugme: document.querySelector('[data-testid="member-open-login"]') !== null }))
+  step('oturumsuz ana ekranda kilitli kategori kartı yok, "Üye girişi" var', homeState.kart === 0 && !homeState.metin && homeState.dugme, JSON.stringify(homeState))
+  for (const width of [360, 390, 1280]) step(`oturumsuz ana ekran ${width} px taşma yok`, await shot(page, 'ana-ekran-oturumsuz', width))
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
   await acceptLegal(page)
 
   const attrs = await page.$eval(sel('member-password'), (el) => [el.type, el.autocomplete, el.getAttribute('autocapitalize'), el.getAttribute('autocorrect'), el.spellcheck].join(','))
@@ -303,6 +309,7 @@ try {
   const scriptsBefore = [...new Set(requests.filter((u) => u.endsWith('.js')).map((u) => u.split('/').pop().replace(/-[A-Za-z0-9_-]{8}\.js$/, '.js')))].sort()
   step('üye sayfasında uygulamanın geri kalanı (AdminRoot) yüklenmedi', !scriptsBefore.includes('AdminRoot.js'), scriptsBefore.join(', '))
   step('giriş ekranı 390 px taşma yok', await shot(page, 'giris', 390))
+  step('giriş ekranı 360 px taşma yok', await shot(page, 'giris', 360))
   step('giriş ekranı 320 px taşma yok', await shot(page, 'giris', 320))
   step('giriş öncesi paket istenmedi', !requests.some((u) => u.includes('/gollazim-yayin/paket.json')))
   // Şifresiz açık liste (acik.json) yalnızca yasal uyarı kabul edildikten sonra, önbelleksiz adresle istenir.
@@ -586,6 +593,7 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0))
   step('analizler 390 px taşma yok', await shot(page, 'analiz', 390))
   step('analizler 320 px taşma yok', await shot(page, 'analiz', 320))
+  step('analizler 360 px taşma yok', await shot(page, 'analiz', 360))
   const chips = await page.$$eval('[data-testid^="member-category-"]', (els) => els.map((el) => el.dataset.testid))
   let overflowing = []
   let leaks = []

@@ -45,16 +45,6 @@ export function listFor(day: MemberDay, categoryId: CategoryId | null): MemberLi
 }
 
 /**
- * Girişten sonra açılacak gün: kullanıcının bastığı kategorinin dolu olduğu ilk gün (en yenisinden
- * geriye). Hiçbir günde yoksa ya da hedef yoksa ilk gün (0); o günün ilk dolu listesi açılır.
- */
-export function targetDayIndex(days: readonly Pick<MemberDay, 'lists'>[], target: CategoryId | null): number {
-  if (target === null) return 0
-  const index = days.findIndex((day) => day.lists.some((list) => list.categoryId === target && list.items.length > 0))
-  return index === -1 ? 0 : index
-}
-
-/**
  * Listenin dizilişi. percent: paketteki sıra (yüzdeye göre, varsayılan). time: başlama saatine göre.
  * Yalnızca dizilişi değiştirir; kartlardaki sıra numarası her iki modda da paketteki sıradır.
  */

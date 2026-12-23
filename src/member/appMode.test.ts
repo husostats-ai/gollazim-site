@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_MEMBER_TEXTS } from '../config/memberTexts'
-import { APP_MODE_TEXTS, LOCKED_TEXTS } from '../config/openTexts'
+import { APP_MODE_TEXTS, LOGIN_TEXTS } from '../config/openTexts'
 import { MEMBER_ERROR_TEXTS, MEMBER_NOTICE_TEXTS } from '../services/member/labels'
 import type { OpenList } from '../services/member/openSchema'
 import { APP_MODE_FLAG, detectAppMode, readAppMode } from './appMode'
@@ -111,7 +111,7 @@ describe('uygulama modu tespiti', () => {
 
 describe('uygulama modunda giriş ekranı', () => {
   const list: OpenList = { acikVersion: 1, day: '2026-12-17', items: [{ league: 'England · Premier League', home: 'Ev', away: 'Dep', time: '20:00', category: '2.5 ÜST', percent: 81, stars: 4 }] }
-  /** Giriş yapılmamış ekranın tamamı: ana ekran (açık bölüm, kilitli kategoriler, Nasıl çalışır) ve istenirse giriş penceresi */
+  /** Giriş yapılmamış ekranın tamamı: ana ekran (açık bölüm, Nasıl çalışır) ve istenirse giriş penceresi */
   const page = (appMode: boolean, notice: 'revoked' | 'expired' | null = null, error: keyof typeof MEMBER_ERROR_TEXTS | null = null, loginOpen?: boolean) =>
     renderToStaticMarkup(
       createElement(MemberLogin, {
@@ -123,12 +123,11 @@ describe('uygulama modunda giriş ekranı', () => {
         initialAccepted: true,
         appMode,
         initialLoginOpen: loginOpen,
-        initialTarget: loginOpen ? 'over25' : null,
         intro: createElement(MemberOpenList, { state: { kind: 'list', list } }),
         outro: createElement(MemberHowItWorks),
       }),
     )
-  /** Bütün hâller: açılış (pencere kapalı), kategoriye basılmış (pencere açık), uyarılar ve her hata türü */
+  /** Bütün hâller: açılış (pencere kapalı), "Üye girişi"ne basılmış (pencere açık), uyarılar ve her hata türü */
   const allScreens = (appMode: boolean) => [
     page(appMode),
     page(appMode, null, null, true),
@@ -139,11 +138,12 @@ describe('uygulama modunda giriş ekranı', () => {
 
   it('yalnızca "Bu uygulama GOL LAZIM üyelerine yöneliktir." yazar; yasaklı satın alma / DM / fiyat / üyelik / sosyal medya ifadesi ve dış bağlantı yoktur', () => {
     const screens = allScreens(true)
-    // Kapsam: ana ekran, kilitli liste ve açık giriş penceresi (form) denetlenen sayfalardadır.
-    expect(screens[0]).toContain('data-testid="member-locked"')
+    // Kapsam: ana ekran ve açık giriş penceresi (form) denetlenen sayfalardadır; kilitli kategori kartı yoktur.
+    expect(screens[0]).toContain('data-testid="member-home"')
+    for (const html of screens) expect(html).not.toContain('member-locked')
     expect(screens[0]).not.toContain('member-login-dialog')
     expect(screens[1]).toContain('member-login-dialog')
-    expect(screens[1]).toContain(LOCKED_TEXTS.loginLeadApp)
+    expect(screens[1]).toContain(LOGIN_TEXTS.loginLeadApp)
     for (const html of screens) {
       expect(html).toContain(APP_MODE_TEXTS.loginNote)
       expect(html).not.toContain(DEFAULT_MEMBER_TEXTS.account)
@@ -165,7 +165,7 @@ describe('uygulama modunda giriş ekranı', () => {
       expect(forbiddenIn(html, webWords)).toEqual([])
       expect(html).not.toMatch(/<a\b|href="http/)
     }
-    expect(page(false, null, null, true)).toContain(LOCKED_TEXTS.loginLead)
+    expect(page(false, null, null, true)).toContain(LOGIN_TEXTS.loginLead)
   })
 
   it('web sitesi ve PWA’da mevcut metinler aynen kalır', () => {

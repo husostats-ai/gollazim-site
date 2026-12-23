@@ -1,7 +1,6 @@
 import { useEffect, useReducer, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { CATEGORIES, GROUPS, type CategoryId } from '../config/categories'
 import { DEFAULT_MEMBER_TEXTS } from '../config/memberTexts'
-import { APP_MODE_TEXTS, LOCKED_TEXTS } from '../config/openTexts'
+import { APP_MODE_TEXTS, LOGIN_TEXTS } from '../config/openTexts'
 import type { MemberErrorKind, SignOutReason } from '../services/member/controller'
 import { MEMBER_ERROR_TEXTS, MEMBER_NOTICE_TEXTS } from '../services/member/labels'
 import MemberLegalNotice from './MemberLegalNotice'
@@ -135,8 +134,7 @@ interface Props {
   busy: boolean
   error: MemberErrorKind | null
   notice: SignOutReason | null
-  /** target: kullanıcının bastığı kategori (girişten sonra o liste açılır); "Üye girişi" ile açıldıysa null */
-  onLogin: (username: string, password: string, target: CategoryId | null) => void
+  onLogin: (username: string, password: string) => void
   /** Verilirse hata metninin altında "Yeniden dene" düğmesi çıkar (kayıtlı oturumu şifresiz sürdürür) */
   onRetry?: () => void
   /** Yalnızca testler için: yasal uyarı kabul edilmiş olarak başlar. Uygulama bunu vermez. */
@@ -152,88 +150,39 @@ interface Props {
    * hata (kayıtlı oturum açılamadı) varsa açık, yoksa kapalı başlar.
    */
   initialLoginOpen?: boolean
-  /** Yalnızca testler için: pencere bu kategoriye basılarak açılmış gibi başlar */
-  initialTarget?: CategoryId | null
 }
 
-/** Giriş penceresinin durumu: açık mı, hangi kategoriye basılarak açıldı */
+/** Giriş penceresinin durumu */
 export interface LoginDialogState {
   open: boolean
-  target: CategoryId | null
 }
 
-export type LoginDialogAction = { type: 'open'; target: CategoryId | null } | { type: 'cancel'; busy: boolean }
+export type LoginDialogAction = { type: 'open' } | { type: 'cancel'; busy: boolean }
 
 /**
- * Pencere akışı (saf). Açılış hedefi kaydeder; vazgeçme pencereyi kapatır ve hedefi bırakır (ana ekran
- * olduğu gibi kalır). Giriş sürerken (busy) vazgeçilemez. Başarılı girişte bu ekran hiç kalmaz:
- * MemberApp hedef kategoriyi açar. Başarısız girişte pencere hata metniyle açık kalır.
+ * Pencere akışı (saf). Vazgeçme pencereyi kapatır (ana ekran olduğu gibi kalır). Giriş sürerken (busy)
+ * vazgeçilemez. Başarılı girişte bu ekran hiç kalmaz. Başarısız girişte pencere hata metniyle açık kalır.
  */
 export function loginDialogReducer(state: LoginDialogState, action: LoginDialogAction): LoginDialogState {
-  if (action.type === 'open') return { open: true, target: action.target }
+  if (action.type === 'open') return { open: true }
   if (action.busy) return state
-  return { open: false, target: null }
-}
-
-/** Kilit simgesi (logo ya da görsel dosyası değil; satır içi çizim) */
-const Lock = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" className="shrink-0 fill-current">
-    <path d="M5 7V5a3 3 0 0 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5v-5A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z" />
-  </svg>
-)
-
-/** Kilitli kategori listesi: yalnızca sabit kategori adları (sayı, yüzde ya da veri yok) */
-export function MemberLockedCategories({ onPick, disabled = false }: { onPick: (categoryId: CategoryId) => void; disabled?: boolean }) {
-  const sections: { title: string | null; ids: CategoryId[] }[] = [
-    { title: null, ids: CATEGORIES.filter((c) => !c.group).map((c) => c.id) },
-    ...GROUPS.map((g) => ({ title: g.label, ids: CATEGORIES.filter((c) => c.group === g.id).map((c) => c.id) })),
-  ].filter((s) => s.ids.length > 0)
-  const labelOf = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!.label
-  return (
-    <section className="rounded-2xl border border-line bg-navy-700 p-4" data-testid="member-locked">
-      <h2 className="text-lg font-black tracking-tight">{LOCKED_TEXTS.title}</h2>
-      <p className="mt-1 text-xs text-muted">{LOCKED_TEXTS.intro}</p>
-      {sections.map((section) => (
-        <div key={section.title ?? 'tek'} className="mt-3">
-          {section.title && <h3 className="mb-1.5 text-[11px] font-bold tracking-wide text-muted">{section.title}</h3>}
-          <div className="flex flex-wrap gap-2">
-            {section.ids.map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onPick(id)}
-                disabled={disabled}
-                aria-label={`${labelOf(id)}: ${LOCKED_TEXTS.locked}`}
-                data-testid={`member-locked-${id}`}
-                className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-navy-500 bg-navy-800 px-3 py-2 text-sm font-bold text-white hover:border-brand"
-              >
-                <span className="text-muted">
-                  <Lock />
-                </span>
-                {labelOf(id)}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-    </section>
-  )
+  return { open: false }
 }
 
 /**
  * Giriş yapılmamış ekran. Açılışta önce yasal uyarı penceresi gösterilir; kabul edilene kadar
  * ekranın tamamı etkisizdir (onay yalnızca bu bileşenin belleğindedir). Ana ekran: Günün
- * paylaşılanları, kilitli kategoriler, Nasıl çalışır. Kategoriye ya da "Üye girişi"ne basınca giriş
- * penceresi açılır; vazgeçilince ana ekran olduğu gibi kalır.
+ * paylaşılanları, Nasıl çalışır ve "Üye girişi" düğmesi. Düğmeye basınca giriş penceresi açılır;
+ * vazgeçilince ana ekran olduğu gibi kalır.
  */
-export default function MemberLogin({ busy, error, notice, onLogin, onRetry, initialAccepted = false, intro, outro, appMode = false, initialLoginOpen, initialTarget = null }: Props) {
+export default function MemberLogin({ busy, error, notice, onLogin, onRetry, initialAccepted = false, intro, outro, appMode = false, initialLoginOpen }: Props) {
   const [accepted, setAccepted] = useState(initialAccepted)
-  const [dialog, dispatch] = useReducer(loginDialogReducer, null, (): LoginDialogState => ({ open: initialLoginOpen ?? Boolean(error || notice), target: initialTarget }))
+  const [dialog, dispatch] = useReducer(loginDialogReducer, null, (): LoginDialogState => ({ open: initialLoginOpen ?? Boolean(error || notice) }))
   const opener = useRef<HTMLElement | null>(null)
 
-  const open = (target: CategoryId | null) => {
+  const open = () => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    dispatch({ type: 'open', target })
+    dispatch({ type: 'open' })
   }
   const close = () => {
     if (busy) return
@@ -246,7 +195,6 @@ export default function MemberLogin({ busy, error, notice, onLogin, onRetry, ini
     event.preventDefault()
     close()
   }
-  const targetLabel = dialog.target ? CATEGORIES.find((c) => c.id === dialog.target)?.label : undefined
 
   return (
     <div className="mx-auto w-full max-w-sm" data-testid="member-signed-out">
@@ -256,16 +204,15 @@ export default function MemberLogin({ busy, error, notice, onLogin, onRetry, ini
         <div inert={dialog.open && accepted ? true : undefined} className="space-y-4" data-testid="member-home">
           {/* Açık bölüm (ve acik.json isteği) yalnızca yasal uyarı kabul edildikten sonra: kabulden önce hiçbir istek gitmez. */}
           {accepted && intro}
-          <MemberLockedCategories onPick={open} disabled={!accepted} />
           {outro}
           <button
             type="button"
-            onClick={() => open(null)}
+            onClick={open}
             disabled={!accepted}
             data-testid="member-open-login"
             className="w-full rounded-xl bg-brand px-4 py-3 text-sm font-extrabold text-navy-950 hover:bg-brand-dark"
           >
-            {LOCKED_TEXTS.loginButton}
+            {LOGIN_TEXTS.loginButton}
           </button>
           <div className="space-y-1.5 text-xs text-muted" data-testid="member-fixed-notes">
             <p>{DEFAULT_MEMBER_TEXTS.disclaimer}</p>
@@ -282,26 +229,20 @@ export default function MemberLogin({ busy, error, notice, onLogin, onRetry, ini
               aria-labelledby="member-login-title"
               onKeyDown={onKeyDown}
               data-testid="member-login-dialog"
-              data-target={dialog.target ?? undefined}
               className="mx-auto mt-[8vh] w-full max-w-sm rounded-2xl border border-line bg-navy-900 p-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <h1 id="member-login-title" className="text-2xl font-black tracking-tight">
-                  {LOCKED_TEXTS.dialogTitle}
+                  {LOGIN_TEXTS.dialogTitle}
                 </h1>
                 <button type="button" onClick={close} disabled={busy || !accepted} data-testid="member-login-cancel" className="shrink-0 rounded-xl border border-navy-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-navy-600 disabled:opacity-60">
-                  {LOCKED_TEXTS.cancel}
+                  {LOGIN_TEXTS.cancel}
                 </button>
               </div>
               <p className="mt-1 text-sm text-muted" data-testid="member-login-lead">
-                {appMode ? LOCKED_TEXTS.loginLeadApp : LOCKED_TEXTS.loginLead}
+                {appMode ? LOGIN_TEXTS.loginLeadApp : LOGIN_TEXTS.loginLead}
               </p>
-              {targetLabel && (
-                <p className="mt-1 text-xs text-muted" data-testid="member-login-target">
-                  {LOCKED_TEXTS.target} <span className="font-bold text-brand">{targetLabel}</span>
-                </p>
-              )}
-              <MemberLoginForm busy={busy} error={error} notice={notice} onLogin={(u, p) => onLogin(u, p, dialog.target)} onRetry={onRetry} locked={!accepted} appMode={appMode} autoFocus />
+              <MemberLoginForm busy={busy} error={error} notice={notice} onLogin={onLogin} onRetry={onRetry} locked={!accepted} appMode={appMode} autoFocus />
             </div>
           </div>
         )}

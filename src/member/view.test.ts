@@ -104,7 +104,7 @@ describe('gösterim yardımcıları', () => {
 })
 
 describe('yasal uyarı penceresi', () => {
-  // Form testleri giriş penceresi açıkken çizilir (ana ekrandan kategoriye ya da "Üye girişi"ne basılmış gibi).
+  // Form testleri giriş penceresi açıkken çizilir (ana ekrandan "Üye girişi"ne basılmış gibi).
   const login = (props: Partial<Parameters<typeof MemberLogin>[0]> = {}) => html(createElement(MemberLogin, { busy: false, error: null, notice: null, onLogin: noop, initialLoginOpen: true, ...props }))
   const dialog = (markup: string) => /<div[^>]*role="dialog"[^>]*>/.exec(markup)
 
@@ -136,8 +136,8 @@ describe('yasal uyarı penceresi', () => {
     expect(/<div[^>]*data-testid="member-login-content"[^>]*>/.exec(markup)![0]).toMatch(/inert=""/)
     const content = markup.slice(markup.indexOf('data-testid="member-login-content"'))
     const controls = [...content.matchAll(/<(input|button)\b[^>]*>/g)].map((m) => m[0])
-    // Ana ekranın kilitli kategori düğmeleri ve "Üye girişi", pencerenin "Vazgeç"i ve formun dört denetimi.
-    expect(controls.length).toBe(CATEGORIES.length + 1 + 1 + 4)
+    // Ana ekranın "Üye girişi", pencerenin "Vazgeç"i ve formun dört denetimi (kilitli kategori düğmesi yok).
+    expect(controls.length).toBe(1 + 1 + 4)
     for (const control of controls) expect(control, control).toMatch(/\sdisabled=""/)
     // Hata sonrası "Yeniden dene" düğmesi de pasiftir.
     const retry = /<button[^>]*data-testid="member-retry"[^>]*>/.exec(login({ error: 'network', onRetry: noop }))![0]
@@ -163,7 +163,7 @@ describe('yasal uyarı penceresi', () => {
 })
 
 describe('giriş ekranı', () => {
-  // Form testleri giriş penceresi açıkken çizilir (ana ekrandan kategoriye ya da "Üye girişi"ne basılmış gibi).
+  // Form testleri giriş penceresi açıkken çizilir (ana ekrandan "Üye girişi"ne basılmış gibi).
   const login = (props: Partial<Parameters<typeof MemberLogin>[0]> = {}) => html(createElement(MemberLogin, { busy: false, error: null, notice: null, onLogin: noop, initialLoginOpen: true, ...props }))
 
   it('alanlar şifre yöneticisine uygun; otomatik düzeltme ve büyük harf kapalı', () => {

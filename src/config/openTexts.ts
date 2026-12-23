@@ -40,20 +40,13 @@ export const APP_MODE_TEXTS = {
 } as const
 
 /**
- * Giriş yapmadan görülen ana ekranın kilitli kategori listesi ve giriş penceresi. Kategori adları
- * sabit kayıt defterinden (config/categories.ts) gelir; burada yalnızca çevresindeki metinler vardır.
+ * Giriş yapmadan görülen ana ekranın giriş düğmesi ve giriş penceresi.
  * "Üyelik" sözcüğü uygulama modunda kullanılmaz: orada nötr eşi (loginLeadApp) gösterilir.
  */
-export const LOCKED_TEXTS = {
-  title: 'KATEGORİLER',
-  intro: 'Listeleri görmek için giriş yapın.',
-  /** Kilitli düğmenin ekran okuyucu eki: "<kategori>: giriş gerekli" */
-  locked: 'giriş gerekli',
+export const LOGIN_TEXTS = {
   loginButton: 'ÜYE GİRİŞİ',
   dialogTitle: 'ÜYE GİRİŞİ',
   loginLead: 'Üyelik bilgilerinizle giriş yapın.',
   loginLeadApp: 'Hesap bilgilerinizle giriş yapın.',
-  /** Kategoriye basılarak açıldıysa: "Giriş sonrası açılacak: 2.5 ÜST" */
-  target: 'Giriş sonrası açılacak:',
   cancel: 'Vazgeç',
 } as const
