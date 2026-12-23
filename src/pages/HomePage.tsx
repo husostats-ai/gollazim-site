@@ -9,6 +9,7 @@ import MemberKeyReminder from '../components/member/MemberKeyReminder'
 import NoData from '../components/NoData'
 import PageTitle from '../components/PageTitle'
 import PredictionRow from '../components/PredictionRow'
+import StatLinesPanel from '../components/StatLinesPanel'
 import AdminRealizedLine from '../components/AdminRealizedLine'
 import { categoriesInGroup, GROUPS, HOME_PREVIEW_COUNT, standaloneCategories } from '../config/categories'
 import { comparePredictions } from '../services/analysis/engine'
@@ -100,6 +101,7 @@ export default function HomePage() {
               )
             })}
           </div>
+          <StatLinesPanel />
         </>
       )}
     </>

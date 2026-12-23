@@ -18,9 +18,8 @@ import { useApp } from '../state/AppContext'
 import { readTeamLogos } from '../state/teamLogos'
 import { copyText } from '../utils/clipboard'
 import { formatPlainDate } from '../utils/format'
-import DatePicker from './DatePicker'
 
-// ÖNE ÇIKAN VERİLER sekmesi (yalnızca admin). Seçili günün maçlarında takım verisinden yalnızca betimleyici satırlar.
+// ÖNE ÇIKAN VERİLER bölümü (yalnızca admin; ana ekranda, kategorilerin altında). Seçili günün maçlarında takım verisinden yalnızca betimleyici satırlar.
 // Hesaplara, eşiklere, yıldıza, sıralamaya, elemelere ve üye paketine GİRMEZ. Satırı olmayan maç gösterilmez.
 
 const COPY_BUTTON = 'shrink-0 rounded-lg border border-brand px-2.5 py-1.5 text-xs font-bold text-brand hover:bg-navy-600'
@@ -31,7 +30,7 @@ type DayMatch = { match: StatLineInput['match']; lines: StatLine[] }
 /** Seçim anahtarı: maç kimliği + satırın maç içindeki sırası */
 const lineKey = (matchId: string, i: number): string => `${matchId}#${i}`
 
-/** Görsel verisi: satır metinleri sekmeden aynen; logo adresi yalnızca logo ayarı açıksa */
+/** Görsel verisi: satır metinleri bölümden aynen; logo adresi yalnızca logo ayarı açıksa */
 function storyMatches(day: readonly DayMatch[], pick: (matchId: string, i: number) => boolean): StatStoryMatch[] {
   const logos = readTeamLogos()
   return day
@@ -185,8 +184,10 @@ export default function StatLinesPanel() {
     return dayStatLines(statLineInputsOf(matches.filter((m) => m.date === selectedDate), leagueSnapshots, teamAliases, summary))
   }, [matches, selectedDate, leagueSnapshots, teamAliases, summary])
   const shown = day.matches.reduce((n, m) => n + m.lines.length, 0)
+  // Kategoriler ana ekranda hep açık durduğu için bölüm de açık başlar.
+  const [open, setOpen] = useState(true)
 
-  // Görsel seçimi: varsayılan boş; gün değişince sıfırlanır. Satır metinleri sekmeden aynen görsele geçer.
+  // Görsel seçimi: varsayılan boş; gün değişince sıfırlanır. Satır metinleri bölümden aynen görsele geçer.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [images, setImages] = useState<(StatStoryImage & { url: string })[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -217,68 +218,77 @@ export default function StatLinesPanel() {
   }
 
   return (
-    <section className="min-w-0 rounded-2xl border border-line bg-navy-700 p-4" data-testid="stat-lines-panel">
-      <h2 className="font-extrabold tracking-wide">GÜNÜN ÖNE ÇIKAN VERİLERİ</h2>
-      <p className="mt-1 text-sm font-semibold text-warn" data-testid="stat-lines-disclaimer">
-        {STAT_LINES_DISCLAIMER}
-      </p>
-      <p className="mt-1 text-xs text-muted">
-        {selectedDate ? formatPlainDate(selectedDate) : 'Gün seçili değil'} · Takım verisinden (ev sahibi evinde, deplasman dışarıda) kısa betimleyici satırlar. Maçlar başlama saatine göre, satırlar sabit sırayla; maç başına en çok 3, günde en çok 12 satır.
-      </p>
-
-      <div className="mt-3">
-        <DatePicker />
-      </div>
-
-      <SummaryLoader summary={summary} onLoaded={setSummary} />
-
-      {day.matches.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="stat-story-bar">
-          <button
-            type="button"
-            onClick={() => void createImages(storyMatches(day.matches, (id, i) => picked.has(lineKey(id, i))))}
-            disabled={busy || pickedCount === 0}
-            className={IMAGE_BUTTON}
-            data-testid="stat-story-selected"
-          >
-            {busy ? 'Hazırlanıyor…' : 'Seçilenlerden görsel oluştur'}
-          </button>
-          <span className="text-xs text-muted" data-testid="stat-story-count">
-            {pickedCount > 0 ? `${pickedCount} satır seçili` : 'Görsel için satır seç'} · görsel başına en çok {STAT_STORY_MAX_MATCHES} maç, {STAT_STORY_MAX_LINES} satır; fazlası ayrı görsele bölünür
-          </span>
-          {imageError && (
-            <span className="text-xs font-semibold text-loss-text" data-testid="stat-story-error">
-              {imageError}
+    <section className="mt-4 min-w-0 rounded-2xl border border-line bg-navy-700 p-4" data-testid="stat-lines-panel">
+      <h2>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="stat-lines-body" className="flex w-full items-center justify-between gap-3 text-left" data-testid="stat-lines-toggle">
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="font-extrabold tracking-wide">ÖNE ÇIKAN VERİLER</span>
+            <span className="rounded-full border border-navy-500 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-muted" data-testid="stat-lines-badge">
+              {shown} satır · {day.matches.length} maç
             </span>
-          )}
-        </div>
-      )}
-
-      {day.truncatedFrom !== null && (
-        <p className="mt-3 text-xs font-semibold text-warn" data-testid="stat-lines-limit">
-          {statLinesLimitNote(shown, day.truncatedFrom)}
+          </span>
+          <span className="shrink-0 text-xs font-bold text-brand">{open ? 'Gizle ▲' : 'Göster ▼'}</span>
+        </button>
+      </h2>
+      {/* Kapalıyken içerik gizlenir ama çizili kalır: satır seçimi kaybolmaz. */}
+      <div id="stat-lines-body" hidden={!open} data-testid="stat-lines-body">
+        <p className="mt-1 text-sm font-semibold text-warn" data-testid="stat-lines-disclaimer">
+          {STAT_LINES_DISCLAIMER}
         </p>
-      )}
-
-      {day.matches.length === 0 ? (
-        <p className="mt-3 text-sm text-muted" data-testid="stat-lines-empty">
-          {STAT_LINES_EMPTY}
+        <p className="mt-1 text-xs text-muted">
+          {selectedDate ? formatPlainDate(selectedDate) : 'Gün seçili değil'} · Takım verisinden (ev sahibi evinde, deplasman dışarıda) kısa betimleyici satırlar. Maçlar başlama saatine göre, satırlar sabit sırayla; maç başına en çok 3, günde en çok 12 satır.
         </p>
-      ) : (
-        <ul className="mt-3 grid grid-cols-1 gap-3" data-testid="stat-lines-list">
-          {day.matches.map((m) => (
-            <MatchBlock
-              key={m.match.id}
-              match={m.match}
-              lines={m.lines}
-              selected={(i) => picked.has(lineKey(m.match.id, i))}
-              onToggle={(i) => toggle(lineKey(m.match.id, i))}
-              onImage={() => void createImages(storyMatches([m], () => true))}
-              busy={busy}
-            />
-          ))}
-        </ul>
-      )}
+
+        <SummaryLoader summary={summary} onLoaded={setSummary} />
+
+        {day.matches.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="stat-story-bar">
+            <button
+              type="button"
+              onClick={() => void createImages(storyMatches(day.matches, (id, i) => picked.has(lineKey(id, i))))}
+              disabled={busy || pickedCount === 0}
+              className={IMAGE_BUTTON}
+              data-testid="stat-story-selected"
+            >
+              {busy ? 'Hazırlanıyor…' : 'Seçilenlerden görsel oluştur'}
+            </button>
+            <span className="text-xs text-muted" data-testid="stat-story-count">
+              {pickedCount > 0 ? `${pickedCount} satır seçili` : 'Görsel için satır seç'} · görsel başına en çok {STAT_STORY_MAX_MATCHES} maç, {STAT_STORY_MAX_LINES} satır; fazlası ayrı görsele bölünür
+            </span>
+            {imageError && (
+              <span className="text-xs font-semibold text-loss-text" data-testid="stat-story-error">
+                {imageError}
+              </span>
+            )}
+          </div>
+        )}
+
+        {day.truncatedFrom !== null && (
+          <p className="mt-3 text-xs font-semibold text-warn" data-testid="stat-lines-limit">
+            {statLinesLimitNote(shown, day.truncatedFrom)}
+          </p>
+        )}
+
+        {day.matches.length === 0 ? (
+          <p className="mt-3 text-sm text-muted" data-testid="stat-lines-empty">
+            {STAT_LINES_EMPTY}
+          </p>
+        ) : (
+          <ul className="mt-3 grid grid-cols-1 gap-3" data-testid="stat-lines-list">
+            {day.matches.map((m) => (
+              <MatchBlock
+                key={m.match.id}
+                match={m.match}
+                lines={m.lines}
+                selected={(i) => picked.has(lineKey(m.match.id, i))}
+                onToggle={(i) => toggle(lineKey(m.match.id, i))}
+                onImage={() => void createImages(storyMatches([m], () => true))}
+                busy={busy}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
 
       {images && selectedDate && <ImagePreview title={statStoryTitle(selectedDate)} images={images} onClose={() => setImages(null)} />}
     </section>

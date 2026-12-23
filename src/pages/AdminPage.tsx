@@ -7,7 +7,6 @@ import BackupPanel from '../components/BackupPanel'
 import BackupReminder from '../components/BackupReminder'
 import HighlightsPanel from '../components/HighlightsPanel'
 import StreakPanel from '../components/StreakPanel'
-import StatLinesPanel from '../components/StatLinesPanel'
 import LeagueTablePanel from '../components/LeagueTablePanel'
 import TeamListsPanel from '../components/TeamListsPanel'
 import MarketLimitPanel from '../components/MarketLimitPanel'
@@ -76,7 +75,6 @@ export default function AdminPage() {
     highlights: <HighlightsPanel />,
     streak: <StreakPanel />,
     story: <StoryPanel />,
-    statLines: <StatLinesPanel />,
     publish: <MemberAdminSection siteStatus={siteStatus} onAttention={setMemberAttention} />,
     members: null,
     keyBackup: null,

@@ -1,11 +1,10 @@
 // Admin sayfasının sekmeleri ve her bölümün hangi sekmede durduğu. Yalnızca arayüz düzenidir:
 // veri, analiz ve yayın mantığına dokunmaz.
 
-export type AdminTabId = 'gunluk' | 'veriler' | 'uyeler' | 'ai' | 'veri'
+export type AdminTabId = 'gunluk' | 'uyeler' | 'ai' | 'veri'
 
 export const ADMIN_TABS: { id: AdminTabId; label: string }[] = [
   { id: 'gunluk', label: 'GÜNLÜK' },
-  { id: 'veriler', label: 'ÖNE ÇIKAN VERİLER' },
   { id: 'uyeler', label: 'ÜYELER' },
   { id: 'ai', label: 'AI ARAŞTIRMA' },
   { id: 'veri', label: 'VERİ-YEDEK' },
@@ -21,7 +20,6 @@ export type AdminSectionId =
   | 'teamLists'
   | 'highlights'
   | 'streak'
-  | 'statLines'
   | 'story'
   | 'publish'
   | 'members'
@@ -43,7 +41,6 @@ export const ADMIN_SECTIONS: { id: AdminSectionId; tab: AdminTabId; title: strin
   { id: 'highlights', tab: 'gunluk', title: 'GÜNÜN ÖNE ÇIKANLARI' },
   { id: 'streak', tab: 'gunluk', title: 'SERİ TAKİBİ' },
   { id: 'story', tab: 'gunluk', title: 'GÖRSEL OLUŞTUR' },
-  { id: 'statLines', tab: 'veriler', title: 'GÜNÜN ÖNE ÇIKAN VERİLERİ' },
   // Üç üye kartını tek bileşen çizer (ortak durum); bu yüzden art arda ve aynı sekmededir.
   { id: 'publish', tab: 'uyeler', title: 'ÜYE SAYFASI: YAYINLA' },
   { id: 'members', tab: 'uyeler', title: 'ÜYE SAYFASI: ÜYELER' },
@@ -92,5 +89,5 @@ export function adminTabBadges(input: AdminBadgeInput): Record<AdminTabId, strin
           ? 'Üye anahtar yedeği güncel değil'
           : null
   const data = input.backupLevel === 'warn' || input.backupLevel === 'alert' || input.backupLevel === 'never' ? 'Veri yedeği güncel değil' : null
-  return { gunluk: null, veriler: null, uyeler: members, ai: null, veri: data }
+  return { gunluk: null, uyeler: members, ai: null, veri: data }
 }

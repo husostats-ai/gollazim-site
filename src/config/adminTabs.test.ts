@@ -6,9 +6,9 @@ import { STREAK_TITLE } from '../services/streak/texts'
 import { ADMIN_SECTIONS, ADMIN_TABS, adminTabBadges, adminTabPath, DEFAULT_ADMIN_TAB, parseAdminTab, sectionsOfTab, type AdminBadgeInput, type AdminTabId } from './adminTabs'
 
 describe('admin sekmeleri', () => {
-  it('beş sekme vardır: GÜNLÜK, ÖNE ÇIKAN VERİLER, ÜYELER, AI ARAŞTIRMA, VERİ-YEDEK', () => {
-    expect(ADMIN_TABS.map((tab) => tab.label)).toEqual(['GÜNLÜK', 'ÖNE ÇIKAN VERİLER', 'ÜYELER', 'AI ARAŞTIRMA', 'VERİ-YEDEK'])
-    expect(new Set(ADMIN_TABS.map((tab) => tab.id)).size).toBe(5)
+  it('dört sekme vardır: GÜNLÜK, ÜYELER, AI ARAŞTIRMA, VERİ-YEDEK', () => {
+    expect(ADMIN_TABS.map((tab) => tab.label)).toEqual(['GÜNLÜK', 'ÜYELER', 'AI ARAŞTIRMA', 'VERİ-YEDEK'])
+    expect(new Set(ADMIN_TABS.map((tab) => tab.id)).size).toBe(4)
   })
 
   it('varsayılan sekme GÜNLÜK; boş ya da bilinmeyen değer GÜNLÜK sayılır', () => {
@@ -23,23 +23,27 @@ describe('admin sekmeleri', () => {
     for (const tab of ADMIN_TABS) expect(parseAdminTab(new URLSearchParams(adminTabPath(tab.id).split('?')[1] ?? '').get('sekme'))).toBe(tab.id)
   })
 
-  it('18 bölümün her biri tam bir sekmededir; boş sekme yoktur', () => {
-    expect(ADMIN_SECTIONS).toHaveLength(18)
-    expect(new Set(ADMIN_SECTIONS.map((section) => section.id)).size).toBe(18)
-    expect(new Set(ADMIN_SECTIONS.map((section) => section.title)).size).toBe(18)
+  it('17 bölümün her biri tam bir sekmededir; boş sekme yoktur', () => {
+    expect(ADMIN_SECTIONS).toHaveLength(17)
+    expect(new Set(ADMIN_SECTIONS.map((section) => section.id)).size).toBe(17)
+    expect(new Set(ADMIN_SECTIONS.map((section) => section.title)).size).toBe(17)
     const placed = ADMIN_TABS.flatMap((tab) => sectionsOfTab(tab.id))
     expect([...placed].sort()).toEqual(ADMIN_SECTIONS.map((section) => section.id).sort())
     for (const tab of ADMIN_TABS) expect(sectionsOfTab(tab.id).length).toBeGreaterThan(0)
     for (const section of ADMIN_SECTIONS) expect(ADMIN_TABS.some((tab) => tab.id === section.tab)).toBe(true)
   })
 
-  it('yerleşim: GÜNLÜK 6, ÖNE ÇIKAN VERİLER 1, ÜYELER 5, AI ARAŞTIRMA 1, VERİ-YEDEK 5 kart; lig tablosu GÜNLÜK’te, CSV’nin hemen altında, takım listeleri onun altında', () => {
+  it('yerleşim: GÜNLÜK 6, ÜYELER 5, AI ARAŞTIRMA 1, VERİ-YEDEK 5 kart; lig tablosu GÜNLÜK’te, CSV’nin hemen altında, takım listeleri onun altında', () => {
     expect(sectionsOfTab('gunluk')).toEqual(['upload', 'league', 'teamLists', 'highlights', 'streak', 'story'])
-    expect(sectionsOfTab('veriler')).toEqual(['statLines'])
     expect(sectionsOfTab('uyeler')).toEqual(['publish', 'members', 'keyBackup', 'memberTexts', 'sample'])
     expect(sectionsOfTab('ai')).toEqual(['rawCompare'])
     expect(sectionsOfTab('veri')).toEqual(['backup', 'matchEdit', 'thresholds', 'marketLimit', 'storyTexts'])
     expect(ADMIN_SECTIONS.find((section) => section.id === 'streak')?.title).toBe(STREAK_TITLE)
+  })
+
+  it('ÖNE ÇIKAN VERİLER admin sekmesi değildir; eski adresi GÜNLÜK açar', () => {
+    expect(parseAdminTab('veriler')).toBe('gunluk')
+    expect(ADMIN_SECTIONS.map((section) => section.title).join()).not.toContain('ÖNE ÇIKAN VERİ')
   })
 
   it('üç üye kartı (tek bileşen) art arda ve aynı sekmededir', () => {
@@ -52,7 +56,7 @@ describe('admin sekmeleri', () => {
 
 describe('sekme rozetleri', () => {
   const calm: AdminBadgeInput = { backupLevel: 'ok', keyBackupLevel: 'ok', siteLevel: 'ok', memberAttention: false }
-  const none = { gunluk: null, veriler: null, uyeler: null, ai: null, veri: null }
+  const none = { gunluk: null, uyeler: null, ai: null, veri: null }
 
   it('her şey yolundayken ve veri henüz okunmamışken rozet yok', () => {
     expect(adminTabBadges(calm)).toEqual(none)
@@ -84,14 +88,14 @@ describe('sekme rozetleri', () => {
 })
 
 describe('sekme çubuğu (tarayıcısız çizim)', () => {
-  const none: Record<AdminTabId, string | null> = { gunluk: null, veriler: null, uyeler: null, ai: null, veri: null }
+  const none: Record<AdminTabId, string | null> = { gunluk: null, uyeler: null, ai: null, veri: null }
   const draw = (active: AdminTabId, badges = none) => renderToStaticMarkup(createElement(AdminTabBar, { active, badges, onSelect: () => undefined }))
   const tabs = (markup: string) => markup.match(/<button[^>]*role="tab"[^>]*>/g) ?? []
 
-  it('beş sekme düğmesi çizilir; yalnızca aktif olan seçilidir', () => {
+  it('dört sekme düğmesi çizilir; yalnızca aktif olan seçilidir', () => {
     for (const tab of ADMIN_TABS) {
       const buttons = tabs(draw(tab.id))
-      expect(buttons).toHaveLength(5)
+      expect(buttons).toHaveLength(4)
       const selected = buttons.filter((button) => button.includes('aria-selected="true"'))
       expect(selected).toHaveLength(1)
       expect(selected[0]).toContain(`id="admin-tab-${tab.id}"`)
@@ -102,7 +106,7 @@ describe('sekme çubuğu (tarayıcısız çizim)', () => {
 
   it('etiketler sırayla görünür', () => {
     const text = draw('gunluk').replace(/<[^>]+>/g, '|')
-    expect(text.split('|').filter(Boolean)).toEqual(['GÜNLÜK', 'ÖNE ÇIKAN VERİLER', 'ÜYELER', 'AI ARAŞTIRMA', 'VERİ-YEDEK'])
+    expect(text.split('|').filter(Boolean)).toEqual(['GÜNLÜK', 'ÜYELER', 'AI ARAŞTIRMA', 'VERİ-YEDEK'])
   })
 
   it('rozet yalnızca nedeni olan sekmede çizilir ve nedeni okunur', () => {

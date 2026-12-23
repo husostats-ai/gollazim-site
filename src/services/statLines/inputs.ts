@@ -4,7 +4,7 @@ import type { LeagueSummary } from './leagueSummary'
 import type { StatLineInput } from './statLines'
 
 /**
- * ÖNE ÇIKAN VERİLER satır üreticisinin girdisi: admin sekmesi ve üye paketi AYNI yoldan kurar.
+ * ÖNE ÇIKAN VERİLER satır üreticisinin girdisi: admin bölümü ve üye paketi AYNI yoldan kurar.
  * Son 5 maç: maçtan önceki doğrulanmış lig tablosu satırı (engelliyse kullanılmaz). Lig özeti: maçın ligine ait kayıt.
  */
 export function statLineInputsOf(dayMatches: Match[], snapshots: LeagueTableSnapshot[], aliases: TeamAlias[], summary: LeagueSummary | null): StatLineInput[] {
