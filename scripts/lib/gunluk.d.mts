@@ -19,6 +19,8 @@ export declare function istanbulParts(date: Date): { day: string; time: string }
 export declare function findDailyFiles(dir: string, now?: number, maxAgeMs?: number): Found
 export declare function summarize(found: Found): Row[]
 export declare function dayProblems(rows: Row[], today: string): string[]
+export declare function packageDayWarning(rows: Row[], today: string): string | null
+export declare function isYes(answer: string): boolean
 export declare function archiveTarget(archiveDir: string, name: string, now: number): string
 export declare function archiveFiles(dir: string, paths: string[], day: string, now: number): [string, string][]
 export declare function formatTable(rows: Row[]): string

@@ -172,7 +172,8 @@ try {
 }
 
 // 4b) Gönderilen uyarıların yerel kaydı (ölçüm için; depoya girmez)
-if (uyariFile) {
+if (uyariFile && process.env.UYARI_KAYIT_ATLA === '1') console.log('  Uyarı kaydı: eski günün dosyası yeniden yayınlandı, satır eklenmedi')
+else if (uyariFile) {
   try {
     const added = appendUyariKayit(uyariFile, new Date().toISOString())
     console.log(`✓ Uyarı kaydı: ${added} satır eklendi (yerel)`)

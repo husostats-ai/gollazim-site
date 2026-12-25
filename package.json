@@ -21,6 +21,7 @@
     "gun-secici:e2e": "node scripts/gun-secici-e2e.mjs",
     "yayinla": "node scripts/yayinla.mjs",
     "gunluk": "node scripts/gunluk.mjs",
+    "geri-al": "node scripts/geri-al.mjs",
     "api-gun": "node scripts/api-gun.mjs",
     "sonuc-cek": "node scripts/sonuc-cek.mjs",
     "uye-yayinla": "node scripts/uye-yayinla.mjs",

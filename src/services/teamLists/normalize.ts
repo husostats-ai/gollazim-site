@@ -1,4 +1,6 @@
-import { API_TEAM_LIST_SOURCE, isTeamListLeague } from './matching'
+import type { TeamAlias } from '../../types'
+import { aliasId } from '../league/matching'
+import { API_TEAM_LIST_SOURCE, isTeamListLeague, teamListAliasId } from './matching'
 import { isRateType, teamListId, TEAM_LIST_TYPES, type RateRow, type ShotsRow, type SkippedLine, type TeamList, type TeamListType } from './types'
 
 // Yedekten okunan takım listeleri: biçimi bozuk kayıt ya da satır atlanır, eksik alan uydurulmaz.
@@ -51,4 +53,27 @@ export function normalizeTeamLists(raw: unknown): TeamList[] {
     byId.set(list.id, list)
   }
   return [...byId.values()]
+}
+
+/**
+ * Yedekten okunan takım listesi takma adları. Kayıt bir YAZIM içindir (lig + kaynaktaki yazım); bir CSV takımının birden
+ * çok yazımı olabilir. Bu yüzden lig tablosunun okuyucusu (normalizeAliases, takım başına tek kayıt) burada kullanılmaz.
+ * Aynı yazım iki kez geçerse sonuncusu kalır. Bilinen iki kimlik biçimi korunur; tanınmayan ya da çakışan kimlik yazımdan kurulur.
+ */
+export function normalizeTeamListAliases(raw: unknown): TeamAlias[] {
+  if (!Array.isArray(raw)) return []
+  const bySpelling = new Map<string, TeamAlias>()
+  for (const entry of raw as Partial<TeamAlias>[]) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const { id, league, csvTeam, tableTeam } = entry
+    if (typeof league !== 'string' || typeof csvTeam !== 'string' || typeof tableTeam !== 'string') continue
+    const spellingId = teamListAliasId(league, tableTeam)
+    bySpelling.set(spellingId, { id: id === aliasId(league, csvTeam) ? id : spellingId, league, csvTeam, tableTeam })
+  }
+  const used = new Set<string>()
+  return [...bySpelling].map(([spellingId, alias]) => {
+    const kept = used.has(alias.id) ? { ...alias, id: spellingId } : alias
+    used.add(kept.id)
+    return kept
+  })
 }

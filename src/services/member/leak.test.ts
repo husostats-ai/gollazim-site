@@ -7,12 +7,13 @@ import { shiftDate } from '../../utils/format'
 import { memberNoteInputs } from '../notes/matchNote'
 import { scanForLeaks } from '../memberAdmin/leakScan'
 import { aiInputsOf, highlightInputOf, PUBLISH_DAY_COUNT, streakInputOf } from '../memberAdmin/publish'
-import { analyzeDay } from '../analysis/engine'
+import { analyzeDay, withSampleFloors } from '../analysis/engine'
 import { MARKET_CATEGORY_IDS } from '../analysis/market'
 import { estimateSampleSize, levelForSample, RELIABILITY_LIMITS } from '../analysis/reliability'
 import { CATEGORIES, getCategory } from '../../config/categories'
 import { TEXT_FIELDS } from '../../config/columnAliases'
 import { isBackupFile } from '../data/backupFormat'
+import { verifiedSampleFloor } from '../league/standing'
 import { MEMBER_LOGO_URL } from '../teamData/memberTeam'
 import { AI_REASON_CANARY, AI_RISK_CANARY, AI_SAVED_AT, AI_VERDICTS, dayVerdicts, DAY, dayHighlights, dayMatches, dayNotes, HIGHLIGHT_PERCENT, HIGHLIGHTS, MATCHES, memberInput, NOTE_HIDDEN_CANARY, NOTE_HIDDEN_IMAGE, NOTE_IMAGE, NOTE_UPDATED_AT, NOTES, PICKS, PREVIOUS_DAY, RAW_CANARIES, RAW_HEADERS, RAW_STAT_KEYS, RESULTS, statLineInputs, STREAK_ADDED_AT, STREAK_INPUT, STREAK_STEPS, streakView, TEAM_LOGO, URL_CANARY } from './__fixtures__/rawData'
 import { withOldStats, withoutStreakScore, withoutTeam } from './__fixtures__/oldStats'
@@ -792,18 +793,25 @@ describe.runIf(process.env.UYE_BACKUP)('yayın paketi: gerçek yedekle', () => {
         return { date, matches, results: b.results.filter((r) => matches.some((m) => m.id === r.matchId)) }
       }),
       leagueTables: b.leagueTables ?? [],
+      leagueTableSnapshots: b.leagueTableSnapshots ?? [],
       teamAliases: b.teamAliases ?? [],
       picks: b.picks,
       shared: b.sharedPicks ?? [],
     })
     const realText = JSON.stringify(real)
 
+    // Sıra, yüzde ve yıldız ham analizle aynıdır. Veri seviyesi (Az/Orta/Çok) ise 5 Aralık 2026'dan beri doğrulanmış lig
+    // tablosunun tabanıyla, 20 Aralık'tan beri API'nin kesin maç sayısıyla düzeltilir (withSampleFloors); kart ve paket
+    // aynı kuralı kullanır. Eski beklenti seviyeyi bu düzeltme olmadan hesaplıyordu.
     dates.forEach((date, d) => {
-      const analysis = analyzeDay(b.matches.filter((m) => m.date === date), b.thresholds, 'percent', limit)
+      const dayOf = b.matches.filter((m) => m.date === date)
+      const analysis = analyzeDay(dayOf, b.thresholds, 'percent', limit)
+      const corrected = withSampleFloors(analysis, (m) => verifiedSampleFloor(m, dayOf, b.leagueTableSnapshots ?? [], b.teamAliases ?? []))
       for (const [c, category] of CATEGORIES.entries()) {
-        const expected = analysis[category.id].predictions.map((p) => [p.match.home, p.match.away, p.percent, p.stars, p.reliability.level])
-        const actual = real.days[d].lists[c].items.map((i) => [real.days[d].matches[i.match].home, real.days[d].matches[i.match].away, i.percent, i.stars, i.reliability])
-        expect(actual).toEqual(expected)
+        const items = real.days[d].lists[c].items
+        const names = (i: (typeof items)[number]) => [real.days[d].matches[i.match].home, real.days[d].matches[i.match].away]
+        expect(items.map((i) => [...names(i), i.percent, i.stars])).toEqual(analysis[category.id].predictions.map((p) => [p.match.home, p.match.away, p.percent, p.stars]))
+        expect(items.map((i) => [...names(i), i.reliability])).toEqual(corrected[category.id].predictions.map((p) => [p.match.home, p.match.away, p.reliability.level]))
       }
     })
 

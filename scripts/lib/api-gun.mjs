@@ -114,6 +114,28 @@ export function resolveLeagues(config, chosen) {
   return { active, notChosen, chosenButClosed, unconfigured, chosenCount: chosen.length }
 }
 
+// ---------------------------------------------------------------- maçsız gün
+
+/** Seçili liglerde maç olmayan günün tek satırlık mesajı. closed: API'nin döndürdüğü ama ayarda kapalı liglerin maç sayısı. */
+export function emptyDayMessage(date, today, closed) {
+  const why = closed === 0 ? 'API 0 maç döndürdü' : `API'deki ${closed} maç kapalı liglerde`
+  return `${date === today ? 'Bugün' : `${date} gününde`} seçili liglerde maç yok (${why})`
+}
+
+/** Maçsız günün kısa raporu (rapor-<gün>.md) */
+export function emptyDayReport({ date, message, activeCount, chosenCount, requests }) {
+  return [
+    `# api-gun: ${date} (İstanbul)`,
+    '',
+    `**${message}.**`,
+    '',
+    `- Seçili lig (API): ${chosenCount}; ayarda açık ve seçili: ${activeCount}`,
+    `- İstek: ${requests}`,
+    '- CSV, ek ve takım verisi dosyaları oluşturulmadı: içlerinde yüklenecek maç olmazdı.',
+    '',
+  ].join('\n')
+}
+
 // ---------------------------------------------------------------- CSV biçimi
 
 /** matches_expanded başlıkları, dosyadaki sırasıyla (107 kolon). */

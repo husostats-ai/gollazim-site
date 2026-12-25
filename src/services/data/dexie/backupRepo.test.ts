@@ -205,6 +205,27 @@ describe('takım listeleri: yedek ve depo', () => {
   })
 })
 
+describe('takım listesi takma adları: geri yükleme', () => {
+  const alias = (tableTeam: string, csvTeam = 'Ravenport FC', id = teamListAliasId(PL, tableTeam)) => ({ id, league: PL, csvTeam, tableTeam })
+  const restored = async (teamListAliases: unknown[]) => {
+    await backupRepo.importAll({ ...fullBackup(), teamListAliases } as BackupFile)
+    return (await db.teamListAliases.toArray()).sort((a, b) => a.tableTeam.localeCompare(b.tableTeam))
+  }
+
+  it('aynı takıma bağlı iki yazımın ikisi de geri gelir (eski ve yeni kimlik biçimi birlikte de)', async () => {
+    const two = [alias('Ravenport'), alias('Ravenport Utd')]
+    expect(await restored(two)).toEqual(two)
+    const mixed = [alias('Ravenport', 'Ravenport FC', aliasId(PL, 'Ravenport FC')), alias('Ravenport Utd')]
+    expect(await restored(mixed)).toEqual(mixed)
+  })
+
+  it('kimliği çakışan ya da tanınmayan kayıt kaybolmaz; aynı yazımda sonuncusu kalır; bozuk kayıt alınmaz', async () => {
+    const old = aliasId(PL, 'Ravenport FC')
+    expect(await restored([alias('Ravenport', 'Ravenport FC', old), alias('Ravenport Utd', 'Ravenport FC', old), alias('Zed', 'Ravenport FC', 'x')])).toEqual([alias('Ravenport', 'Ravenport FC', old), alias('Ravenport Utd'), alias('Zed')])
+    expect(await restored([alias('Ravenport', 'Eski FC'), alias('Ravenport'), { id: 'bozuk', league: PL }])).toEqual([alias('Ravenport')])
+  })
+})
+
 describe('maç notu: maç ve yükleme silinince not da silinir', () => {
   const note = (matchId: string) => ({ matchId, text: 'not', image: NOTE_IMAGE, publish: true, updatedAt: '2026-10-15T09:50:00.000Z' })
   const OTHER = `${DAY}|diger|mac`

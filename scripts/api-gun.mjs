@@ -13,7 +13,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
-  ApiError, PRE_MATCH_COLUMNS, PPG_COLUMNS, ODDS_COLUMNS, FIELD_OF, buildRow, classifyValue, compareRows, createClient, differingColumns,
+  ApiError, PRE_MATCH_COLUMNS, PPG_COLUMNS, ODDS_COLUMNS, FIELD_OF, buildRow, classifyValue, compareRows, createClient, differingColumns, emptyDayMessage, emptyDayReport,
   istanbulDate, istanbulTime, maskWith, matchState, resolveLeagues, tableRowsOf, teamStatsOf, toCsv, todayIstanbul, utcDaysCovering,
 } from './lib/api-gun.mjs'
 import { entryChecks, h2hSummary, tableTeamIds, teamEntry, v2Gaps, TEAM_DATA_FILE_TYPE, TEAM_DATA_FILE_VERSION } from './lib/takim.mjs'
@@ -24,6 +24,7 @@ const HELP = `Kullanım: npm run api-gun -- [--tarih YYYY-AA-GG] [--karsilastir 
   --karsilastir  Aynı günün matches_expanded CSV'si: kolon ve motor listesi karşılaştırması yapılır.
   --yedek        Eşikler ve piyasa çelişkisi sınırı bu admin yedeğinden okunur. Verilmezse
                  ~/Masaüstü/SİTE YEDEKLER/ altındaki en yeni gollazim-yedek-*.json; o da yoksa varsayılanlar.
+Seçili liglerde maç yoksa yalnızca rapor-<gün>.md yazılır ve komut başarıyla (0) biter.
 Gerekli: FOOTYSTATS_KEY ortam değişkeni, ~/.gollazim/ligler.json`
 
 const OUT = join(homedir(), 'gollazim-analiz', 'api-csv')
@@ -77,6 +78,18 @@ async function main() {
     }
   }
   const matches = [...seen.values()].sort((a, b) => a.date_unix - b.date_unix || a.id - b.id)
+
+  // Maçsız gün hata değildir: kısa rapor yazılır, CSV / ek / takım verisi üretilmez. Açık lig hiç yoksa sorun ayardadır.
+  if (matches.length === 0) {
+    if (lg.active.length === 0) throw new ApiError(`Açık ve API'de seçili lig yok; ${LEAGUES_FILE} ayarını ve API'deki lig seçimini denetleyin.`)
+    const message = emptyDayMessage(date, todayIstanbul(), closedLeagueMatches)
+    const reportPath = join(OUT, `rapor-${date}.md`)
+    writeFileSync(reportPath, emptyDayReport({ date, message, activeCount: lg.active.length, chosenCount: lg.chosenCount, requests: client.count() }))
+    console.log(`${message}\n  Rapor: ${reportPath}\n  CSV ve takım verisi dosyası oluşturulmadı.`)
+    const older = [`matches_api-${date}.csv`, `matches_api-${date}-ek.json`, `takim-verisi-${date}.json`].filter((f) => existsSync(join(OUT, f)))
+    if (older.length > 0) console.log(`  Bu günün önceki çalıştırmadan kalan dosyalarına dokunulmadı: ${older.join(', ')}`)
+    return
+  }
 
   // 3) Lig başına takım istatistiği ve tablo: başlamamış maçlar için güncel, başlamışlar için max_time = date_unix − 1
   const snapshots = new Map() // `${seasonId}|${maxTime|guncel}` -> { teams: Map, tables }

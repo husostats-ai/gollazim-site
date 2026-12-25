@@ -94,6 +94,19 @@ export function dayProblems(rows, today) {
   return problems
 }
 
+/**
+ * Paketin yayın günü bugün değilse uyarı metni, bugünse null. acik / uyari günü yayını durdurur (dayProblems);
+ * paket için ise onay istenir, --evet verilmiş olsa bile.
+ */
+export function packageDayWarning(rows, today) {
+  const paket = rows.find((r) => r.kind === 'paket' && r.file)
+  if (!paket || paket.day === today) return null
+  return `${paket.file}: paket ${paket.day ?? 'okunamayan bir'} gününde hazırlanmış, bugün ${today}. Eski günün paketi olabilir.`
+}
+
+/** Onay yanıtı mı ("e" ya da "evet"); boş dahil her şey hayırdır */
+export const isYes = (answer) => ['e', 'evet'].includes(answer.trim().toLocaleLowerCase('tr'))
+
 /** Arşivdeki hedef yol: aynı ad varsa adın sonuna saat eklenir (paket-1430.json, yine varsa saniyeli) */
 export function archiveTarget(archiveDir, name, now) {
   const plain = join(archiveDir, name)
@@ -138,6 +151,7 @@ export const HELP = [
   'Günlük akış:',
   '  1) Admin › Üyeler › Yayınla › "Günlük dosyaları indir" (paket.json, acik.json, uyari-ham.json iner)',
   '  2) npm run gunluk   (özeti gösterir, "e" ile onaylayınca yayınlar; sorusuz: npm run gunluk -- --evet)',
+  '     Paket başka bir günün paketiyse --evet ile de uyarı verir ve onay sorar',
   '  3) Başarılıysa üç dosya ~/İndirilenler/yayinlandi/GÜN/ klasörüne taşınır (silinmez)',
 ].join('\n')
 
@@ -158,9 +172,10 @@ export async function runDaily({ dir, now = Date.now(), yes = false, ask, publis
     log(`\n✗ Yayınlanmadı; dosyalara dokunulmadı:\n  - ${problems.join('\n  - ')}`)
     return { status: 'stopped', problems, rows }
   }
-  if (!yes) {
-    const answer = (await ask('\nYayınlansın mı? (e/H) ')).trim().toLocaleLowerCase('tr')
-    if (answer !== 'e' && answer !== 'evet') {
+  const warning = packageDayWarning(rows, today)
+  if (warning) log(`\n⚠ ${warning}`)
+  if (warning || !yes) {
+    if (!isYes(await ask(warning ? '\nBu paket YİNE DE yayınlansın mı? (e/H) ' : '\nYayınlansın mı? (e/H) '))) {
       log('İptal edildi; hiçbir şey yayınlanmadı, dosyalara dokunulmadı.')
       return { status: 'cancelled', rows }
     }

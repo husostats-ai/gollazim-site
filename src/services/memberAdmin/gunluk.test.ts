@@ -14,12 +14,12 @@ const TODAY = '2026-12-19'
 const HOUR = 60 * 60 * 1000
 
 const b64 = (n: number) => randomBytes(n).toString('base64')
-const paketText = (n = 7) =>
+const paketText = (n = 7, publishedAt = '2026-12-19T06:55:00.000Z') =>
   JSON.stringify({
     format: 'gollazim-uye-paket',
     v: 1,
     n,
-    publishedAt: '2026-12-19T06:55:00.000Z',
+    publishedAt,
     kdf: { name: 'PBKDF2-SHA256', iterations: 600_000 },
     siteSalt: b64(16),
     publishNonce: b64(16),
@@ -157,6 +157,43 @@ describe('onay akışı', () => {
       expect(ask).toHaveBeenCalledTimes(yes ? 0 : 1)
       expect(publish).toHaveBeenCalledWith([join(dir, 'paket.json'), join(dir, 'acik.json'), join(dir, 'uyari-ham.json')])
     }
+  })
+})
+
+describe('eski günün paketi', () => {
+  const OLD = '2026-12-18T06:55:00.000Z'
+  const putOld = () => {
+    putAll()
+    put('paket.json', paketText(6, OLD))
+  }
+
+  it('uyarır ve --evet verilse bile onay sorar; onaysız yayınlamaz, dosyalara dokunmaz', async () => {
+    for (const yes of [true, false]) {
+      putOld()
+      const publish = vi.fn(async () => ({ ok: true }))
+      const ask = vi.fn(async () => '')
+      const lines: string[] = []
+      const r = await runDaily({ dir, now: NOW, yes, ask, publish, log: (l) => lines.push(l) })
+      expect(r.status).toBe('cancelled')
+      expect(ask).toHaveBeenCalledTimes(1)
+      expect(ask).toHaveBeenCalledWith('\nBu paket YİNE DE yayınlansın mı? (e/H) ')
+      expect(lines.join('\n')).toContain('paket.json: paket 2026-12-18 gününde hazırlanmış, bugün 2026-12-19')
+      expect(publish).not.toHaveBeenCalled()
+      expect(readdirSync(dir).sort()).toEqual(['acik.json', 'paket.json', 'uyari-ham.json'])
+    }
+  })
+
+  it('"e" ile yayınlar; gün İstanbul saatine göredir', async () => {
+    putOld()
+    const publish = vi.fn(async () => ({ ok: true }))
+    expect((await runDaily({ dir, now: NOW, yes: true, ask: async () => 'e', publish, log: quiet })).status).toBe('published')
+    expect(publish).toHaveBeenCalledTimes(1)
+    // 18 Aralık 22:30 UTC = 19 Aralık 01:30 İstanbul: bugünün paketi
+    putAll()
+    put('paket.json', paketText(7, '2026-12-18T22:30:00.000Z'))
+    const ask = vi.fn(async () => '')
+    expect((await runDaily({ dir, now: NOW, yes: true, ask, publish, log: quiet })).status).toBe('published')
+    expect(ask).not.toHaveBeenCalled()
   })
 })
 

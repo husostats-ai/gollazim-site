@@ -217,8 +217,10 @@ Bütün yayın adımlarının tek listesi; diğer bölümler buraya bağlanır. 
 
 **Günlük akış (kısa yol):**
 1. Admin → Üyeler → Yayınla → "Günlük dosyaları indir" (`paket.json`, `acik.json`, `uyari-ham.json` art arda iner; tarayıcı çoklu indirme izni isterse izin verin).
-2. `npm run gunluk`: `~/İndirilenler`'de son 12 saatin en yeni üç dosyasını bulur, günlerini denetler, özet gösterir, "e" ile onaylanınca `npm run yayinla` akışıyla yayınlar (`--evet` sorusuz; `--help` yardım).
+2. `npm run gunluk`: `~/İndirilenler`'de son 12 saatin en yeni üç dosyasını bulur, günlerini denetler, özet gösterir, "e" ile onaylanınca `npm run yayinla` akışıyla yayınlar (`--evet` sorusuz; `--help` yardım). Paket başka bir günün paketiyse uyarır ve `--evet` ile de onay sorar.
 3. Başarılıysa üç dosya `~/İndirilenler/yayinlandi/GÜN/` klasörüne taşınır (silinmez); başarısızsa dosyalara dokunulmaz.
+
+**Geri alma:** `npm run geri-al` arşivdeki bir önceki yayını (paket, açık liste, uyarı dosyası) yeniden yayınlar; `-- --tarih YYYY-AA-GG` ile o günün son yayını seçilir, `-- --goster` yalnızca ne yapılacağını gösterir. Her zaman onay sorar, sorusuz seçeneği yoktur. Üye erişimi de o paketteki hâline döner. Eski günün uyarıları yerel ölçüm kaydına ikinci kez eklenmez.
 
 Paket biçimi değiştiyse adımlar bu sırayla (1 → 2 → 3 → 4) yapılır: önce üye sitesi, sonra admin sitesi, sonra paket. Üye çıkarma ve şifre yenileme yeni paket yayınlandığında etkili olur.
 

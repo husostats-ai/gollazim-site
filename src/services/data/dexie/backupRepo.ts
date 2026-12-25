@@ -11,7 +11,7 @@ import { normalizeHighlights } from '../../highlights/highlights'
 import { normalizeAiShares } from '../../ai/memberShare'
 import { normalizeStreakSteps } from '../../streak/streak'
 import { normalizeMatchNotes } from '../../notes/matchNote'
-import { normalizeTeamLists } from '../../teamLists/normalize'
+import { normalizeTeamListAliases, normalizeTeamLists } from '../../teamLists/normalize'
 import { normalizeMemberships } from '../../membership/membership'
 import { isLeagueSummary } from '../../statLines/leagueSummary'
 
@@ -101,9 +101,9 @@ export const backupRepo: BackupRepo = {
       await db.streakSteps.bulkPut(normalizeStreakSteps(backup.streakSteps, isCategoryId))
       // Notu olmayan eski yedekte not gelmez; maçı yedekte olmayan not alınmaz.
       await db.matchNotes.bulkPut(normalizeMatchNotes(backup.matchNotes, new Set(backup.matches.map((m) => m.id))))
-      // Listesi olmayan eski yedekte liste gelmez; takma adlar lig tablosununkilerle aynı biçimde okunur.
+      // Listesi olmayan eski yedekte liste gelmez; takma adlar yazım başına okunur (bir takımın birden çok yazımı olabilir).
       await db.teamLists.bulkPut(normalizeTeamLists(backup.teamLists))
-      await db.teamListAliases.bulkPut(normalizeAliases(backup.teamListAliases))
+      await db.teamListAliases.bulkPut(normalizeTeamListAliases(backup.teamListAliases))
       // Üyelik süreleri: alanı olmayan (eski) yedek bu tarayıcıdaki kayıtlara dokunmaz; alan varsa
       // kayıtlar yedektekiyle değiştirilir. Kaydı olmayan üye, oluşturulduğu günden 30 gün sayılır.
       if (backup.memberships !== undefined) {
