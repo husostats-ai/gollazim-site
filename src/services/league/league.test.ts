@@ -117,24 +117,24 @@ describe('parseLeagueTable', () => {
     expect(warnings).toEqual([])
     const values = (r: (typeof rows)[number]) => [r.rank, r.team, r.played, r.points, r.ppg, r.last5, r.cs, r.btts, r.xgf, r.cards, r.corners, r.over15, r.over25, r.avgGoals]
     expect(rows.map(values)).toEqual([
-      [1, 'Celtic FC', 8, 21, 2.63, 'WWWLW', 50, 38, 2.47, 3.38, 13.26, 63, 50, 2.5],
-      [2, 'Rangers FC', 8, 19, 2.38, 'WWWWW', 50, 50, 2.16, 3.38, 11.76, 50, 38, 2],
-      [3, 'Heart of Midlothian FC', 8, 16, 2, 'WWLDW', 25, 75, 1.74, 4.5, 10.63, 100, 88, 3.38],
-      [4, 'Dundee FC', 8, 13, 1.63, 'LDLWW', 25, 63, 1.34, 3.25, 12.01, 88, 50, 2.38],
-      [5, 'Saint Johnstone FC', 8, 11, 1.38, 'DWLDW', 13, 63, 1.18, 2.25, 10.38, 63, 38, 2.5],
-      [6, 'Dundee United FC', 8, 11, 1.38, 'WLDWW', 38, 25, 1.73, 5, 12.13, 88, 50, 2.63],
-      [7, 'Saint Mirren FC', 8, 10, 1.25, 'WLLLL', 38, 25, 1.38, 3.88, 11.5, 63, 50, 2.75],
-      [8, 'Aberdeen FC', 8, 8, 1, 'LDWDL', 25, 25, 1.23, 4.88, 12.63, 63, 38, 2],
-      [9, 'Motherwell FC', 8, 8, 1, 'WLLLL', 25, 38, 1.52, 3.13, 11.13, 75, 63, 2.75],
-      [10, 'Hibernian FC', 8, 7, 0.88, 'LLLDL', 0, 75, 1.75, 3.38, 12.63, 75, 63, 2.5],
-      [11, 'Falkirk FC', 8, 6, 0.75, 'LDWDL', 13, 75, 1.29, 4, 11, 88, 50, 2.25],
-      [12, 'Kilmarnock FC', 8, 5, 0.63, 'LDWDL', 25, 50, 1.2, 4, 11.51, 63, 50, 3.13],
+      [1, 'Glenorrin FC', 9, 22, 2.44, 'WWWWL', 67, 33, 2.5, 4.88, 9.83, 78, 67, 3.11],
+      [2, 'Strathmuir FC', 9, 18, 2, 'LWWLL', 33, 44, 2.11, 4.45, 9.28, 78, 56, 2.78],
+      [3, 'Heart of Corrievale FC', 9, 16, 1.78, 'DWWWD', 33, 56, 1.22, 4.16, 12.34, 78, 11, 1.89],
+      [4, 'Invermoor FC', 9, 16, 1.78, 'DWLWW', 0, 78, 2.39, 3.41, 8.64, 100, 89, 4.11],
+      [5, 'Saint Fergan FC', 9, 13, 1.44, 'WDLWL', 22, 56, 1.67, 3.17, 12.04, 78, 67, 2.67],
+      [6, 'Invermoor United FC', 9, 13, 1.44, 'DLDLW', 22, 56, 1.12, 4.24, 11.53, 78, 56, 2.67],
+      [7, 'Saint Aldric FC', 9, 10, 1.11, 'LLDWD', 22, 78, 1.63, 2.39, 10.31, 78, 56, 3.11],
+      [8, 'Lochbrae FC', 9, 9, 1, 'LLWDW', 0, 78, 2.07, 3.46, 9.13, 89, 67, 3.67],
+      [9, 'Carsewell FC', 9, 9, 1, 'DLLLW', 22, 56, 1.1, 2.88, 10, 78, 44, 3.22],
+      [10, 'Benholm FC', 9, 9, 1, 'WDDDL', 0, 89, 1.68, 4.69, 11.62, 100, 78, 3.56],
+      [11, 'Dunfarrow FC', 9, 8, 0.89, 'DLLLW', 0, 67, 1.14, 2.06, 9.69, 78, 56, 2.67],
+      [12, 'Kilbrannoch FC', 9, 5, 0.56, 'DWDLL', 11, 44, 0.87, 2.38, 11.39, 89, 67, 3.22],
     ])
-    expect(rows.map((r) => [r.won, r.drawn, r.lost, r.goalsFor, r.goalsAgainst, r.goalDiff])[0]).toEqual([7, 0, 1, 16, 4, 12])
+    expect(rows.map((r) => [r.won, r.drawn, r.lost, r.goalsFor, r.goalsAgainst, r.goalDiff])[0]).toEqual([7, 1, 1, 20, 8, 12])
   })
 
   describe('bölünmüş "Last 5" sınır durumları', () => {
-    const VALUES = ['2.63', '50%', '38%', '2.47', '3.38', '13.26', '63%', '50%', '2.50'].join('\t')
+    const VALUES = ['2.63', '50%', '25%', '1.91', '2.75', '9.40', '75%', '38%', '2.50'].join('\t')
     const team = line(1, 'A FC', 8, 7, 0, 1, 16, 4, '+12', 21)
     const next = line(2, 'B FC', 8, 0, 0, 8, 0, 9, '-9', 0)
     const NEXT_VALUES = ['0.00', '0%', '0%', '0.10', '1.00', '5.00', '50%', '13%', '1.13'].join('\t')
@@ -722,7 +722,7 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
     return copy.join('\n')
   }
 
-  it('Championship kopyası: 24 takımın hepsi okunur, hata ve uyarı yok', () => {
+  it('24 takımlı uydurma tablo: 24 takımın hepsi okunur, hata ve uyarı yok', () => {
     const { rows, errors, warnings } = parseLeagueTable(CH)
     expect(errors).toEqual([])
     expect(warnings).toEqual([])
@@ -733,11 +733,11 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
   it('örnek satırlar: sıra değişimi sıraya katılmaz, Proj atlanır, adsız iki sütun kart ve korner olur', () => {
     const { rows } = parseLeagueTable(CH)
     const byTeam = (team: string) => values(rows.find((r) => r.team === team)!)
-    expect(byTeam('Wolverhampton Wanderers')).toEqual([1, 'Wolverhampton Wanderers', 20, 12, 5, 3, 36, 20, 16, 41, 'WWDWW', 2.05, 35, 60, 1.85, 4, 10.8, 70, 60, 2.8])
+    expect(byTeam('Hollowmere Wanderers')).toEqual([1, 'Hollowmere Wanderers', 22, 16, 2, 4, 43, 17, 26, 50, 'WWLWD', 2.27, 36, 50, 1.92, 3.57, 11.21, 64, 50, 2.73])
     // "2" ve altında "▲2": 22. sıra değil, 2. sıra
-    expect(byTeam('Middlesbrough')).toEqual([2, 'Middlesbrough', 20, 11, 6, 3, 37, 23, 14, 39, 'WWLDW', 1.95, 30, 60, 1.99, 3.3, 10.1, 85, 55, 3])
-    expect(byTeam('West Bromwich Albion')).toEqual([3, 'West Bromwich Albion', 20, 11, 6, 3, 32, 19, 13, 39, 'DWWWD', 1.95, 25, 65, 1.51, 3.8, 11.3, 75, 45, 2.55])
-    expect(byTeam('Bolton Wanderers')).toEqual([15, 'Bolton Wanderers', 20, 8, 3, 9, 31, 37, -6, 27, 'DLWWW', 1.35, 20, 70, 1.59, 3.5, 10.7, 75, 70, 3.4])
+    expect(byTeam('Tarnbrook')).toEqual([2, 'Tarnbrook', 22, 15, 2, 5, 57, 27, 30, 47, 'WLDWW', 2.14, 32, 68, 2.64, 3.99, 9.55, 91, 82, 3.82])
+    expect(byTeam('East Calverley Albion')).toEqual([3, 'East Calverley Albion', 22, 12, 6, 4, 35, 23, 12, 42, 'WWWLL', 1.91, 36, 50, 1.81, 3.3, 8.77, 68, 50, 2.64])
+    expect(byTeam('Orrin Wanderers')).toEqual([15, 'Orrin Wanderers', 22, 9, 2, 11, 36, 44, -8, 29, 'LDLWW', 1.32, 14, 68, 1.64, 3.04, 12.12, 77, 68, 3.64])
     for (const row of rows) expect(row).not.toHaveProperty('proj')
   })
 
@@ -749,33 +749,33 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
 
   it('markdown bağlantısı biçimindeki takım adı temizlenir', () => {
     const copy = [...lines]
-    copy[copy.indexOf('Middlesbrough')] = '[Middlesbrough](https://footystats.org/clubs/middlesbrough-fc-147)'
-    expect(parseLeagueTable(copy.join('\n')).rows[1].team).toBe('Middlesbrough')
+    copy[copy.indexOf('Tarnbrook')] = '[Tarnbrook](https://example.org/clubs/tarnbrook-18)'
+    expect(parseLeagueTable(copy.join('\n')).rows[1].team).toBe('Tarnbrook')
   })
 
   it('bozulmuş bir rakam: tablo reddedilir; satır, takım ve sütun bildirilir', () => {
-    // Middlesbrough Pts 39 -> 40
-    const { rows, errors } = parseLeagueTable(withCell('Middlesbrough', 7, '40'))
+    // Tarnbrook Pts 47 -> 48
+    const { rows, errors } = parseLeagueTable(withCell('Tarnbrook', 7, '48'))
     expect(rows).toEqual([])
     expect(errors).toHaveLength(1)
-    expect(errors[0].line).toBe(lines.indexOf('Middlesbrough') - 2)
-    expect(errors[0].message).toBe(`Middlesbrough · Sağlama tutmadı: 3W+D (39) Pts'ye (40) eşit değil. ${TABLE_REJECTED}`)
-    expect(errors[0].text).toContain('Middlesbrough')
+    expect(errors[0].line).toBe(lines.indexOf('Tarnbrook') - 2)
+    expect(errors[0].message).toBe(`Tarnbrook · Sağlama tutmadı: 3W+D (47) Pts'ye (48) eşit değil. ${TABLE_REJECTED}`)
+    expect(errors[0].text).toContain('Tarnbrook')
   })
 
   it('PPG ve AVG de sağlanır: kaymış ya da bozuk değer tabloyu reddeder', () => {
-    expect(parseLeagueTable(withCell('Bolton Wanderers', 14, '1.53')).errors[0].message).toMatch(/^Bolton Wanderers · PPG: 1\.53, Pts\/MP ise 1\.35/)
-    expect(parseLeagueTable(withCell('Bolton Wanderers', 22, '3.10')).errors[0].message).toMatch(/^Bolton Wanderers · AVG: 3\.10, \(GF\+GA\)\/MP ise 3\.40/)
-    expect(parseLeagueTable(withCell('Bolton Wanderers', 15, '20')).errors[0].message).toMatch(/^Bolton Wanderers · CS: “20” yüzde değil/)
-    expect(parseLeagueTable(withCell('Bolton Wanderers', 2, '3.5')).errors[0].message).toMatch(/^Bolton Wanderers · D: “3.5” tam sayı değil/)
+    expect(parseLeagueTable(withCell('Orrin Wanderers', 14, '1.23')).errors[0].message).toMatch(/^Orrin Wanderers · PPG: 1\.23, Pts\/MP ise 1\.32/)
+    expect(parseLeagueTable(withCell('Orrin Wanderers', 22, '3.46')).errors[0].message).toMatch(/^Orrin Wanderers · AVG: 3\.46, \(GF\+GA\)\/MP ise 3\.64/)
+    expect(parseLeagueTable(withCell('Orrin Wanderers', 15, '20')).errors[0].message).toMatch(/^Orrin Wanderers · CS: “20” yüzde değil/)
+    expect(parseLeagueTable(withCell('Orrin Wanderers', 2, '3.5')).errors[0].message).toMatch(/^Orrin Wanderers · D: “3.5” tam sayı değil/)
   })
 
   it('eksik ya da fazla hücre: sütunlar eşlenemez, tablo reddedilir', () => {
     const missing = [...lines]
-    missing.splice(missing.indexOf('Stoke City') + 16, 1) // CS hücresi silinir
+    missing.splice(missing.indexOf('Fennick City') + 16, 1) // CS hücresi silinir
     const result = parseLeagueTable(missing.join('\n'))
     expect(result.rows).toEqual([])
-    expect(result.errors[0].message).toMatch(/^Stoke City · sütun sayısı: başlıkta 17 adlı sütun var \(xGF'den sonra 0–2 adsız sütun olabilir\), bu takımda 18 değer var, tablonun geri kalanında 19/)
+    expect(result.errors[0].message).toMatch(/^Fennick City · sütun sayısı: başlıkta 17 adlı sütun var \(xGF'den sonra 0–2 adsız sütun olabilir\), bu takımda 18 değer var, tablonun geri kalanında 19/)
   })
 
   describe('xGF ile 1.5+ arasındaki adsız sütun sayısı (0, 1 ya da 2) lige göre değişir', () => {
@@ -806,7 +806,7 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
       while (!/^\d+$/.test(out.pop()!));
       return out
     }
-    /** Professional Development League (U21) düzeni: 17 takım, xGF'den sonra tek adsız sütun (18 değer) */
+    /** U21 ligi düzeni: 17 takım, xGF'den sonra tek adsız sütun (18 değer) */
     const U21 = firstTeams(dropCells(lines, [UNNAMED_1]), 17)
 
     it('tek adsız sütun (18 değer, 17 takım): tablo kabul edilir, adsız sütun hiçbir alana yazılmaz', () => {
@@ -815,15 +815,15 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
       expect(warnings).toEqual([])
       expect(rows).toHaveLength(17)
       expect(rows.map((r) => r.rank)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1))
-      const wolves = rows[0]
-      expect(values(wolves)).toEqual([1, 'Wolverhampton Wanderers', 20, 12, 5, 3, 36, 20, 16, 41, 'WWDWW', 2.05, 35, 60, 1.85, undefined, undefined, 70, 60, 2.8])
+      const leader = rows[0]
+      expect(values(leader)).toEqual([1, 'Hollowmere Wanderers', 22, 16, 2, 4, 43, 17, 26, 50, 'WWLWD', 2.27, 36, 50, 1.92, undefined, undefined, 64, 50, 2.73])
       for (const row of rows) {
         expect(row).not.toHaveProperty('cards')
         expect(row).not.toHaveProperty('corners')
       }
     })
 
-    it('gerçek Professional Development League (U21) kopyası: 17 takımın hepsi okunur, adsız sütun yazılmaz', () => {
+    it('U21 düzeninde uydurma tablo (maç sayıları farklı): 17 takımın hepsi okunur, adsız sütun yazılmaz', () => {
       const text = DEVELOPMENT_LEAGUE_CELL_PER_LINE
       const { rows, errors, warnings } = parseLeagueTable(text)
       expect(errors).toEqual([])
@@ -831,8 +831,8 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
       expect(rows).toHaveLength(17)
       expect(rows.map((r) => r.rank)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1))
       const byTeam = (team: string) => values(rows.find((r) => r.team === team)!)
-      expect(byTeam('Swansea City U21')).toEqual([1, 'Swansea City U21', 12, 8, 0, 4, 28, 17, 11, 24, 'LWWWW', 2, 25, 58, 1.59, undefined, undefined, 100, 67, 3.75])
-      expect(byTeam('Millwall U21')).toEqual([17, 'Millwall U21', 7, 2, 0, 5, 10, 15, -5, 6, 'LLWWL', 0.86, 14, 43, 1.61, undefined, undefined, 71, 71, 3.57])
+      expect(byTeam('Quarrybank U21')).toEqual([1, 'Quarrybank U21', 8, 8, 0, 0, 22, 7, 15, 24, 'WWWWW', 3, 38, 63, 2.92, undefined, undefined, 88, 75, 3.63])
+      expect(byTeam('Zeal Harbour U21')).toEqual([17, 'Zeal Harbour U21', 9, 0, 0, 9, 8, 36, -28, 0, 'LLLLL', 0, 0, 67, 0.67, undefined, undefined, 89, 78, 4.89])
       for (const row of rows) {
         expect(row).not.toHaveProperty('cards')
         expect(row).not.toHaveProperty('corners')
@@ -840,12 +840,12 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
       }
       expect(teamCountWarning(teamCountCheck('England · Professional Development League', rows.length, null))).toBeNull()
 
-      // Bir satırda eksik hücre (Bolton'un BTTS'i): tablo bütünüyle reddedilir
+      // Bir satırda eksik hücre (Orrin'in BTTS'i): tablo bütünüyle reddedilir
       const u21Lines = text.split('\n')
-      u21Lines.splice(u21Lines.indexOf('Bolton Wanderers U21') + 1 + BTTS, 1)
+      u21Lines.splice(u21Lines.indexOf('Orrin Wanderers U21') + 1 + BTTS, 1)
       const broken = parseLeagueTable(u21Lines.join('\n'))
       expect(broken.rows).toEqual([])
-      expect(broken.errors[0].message).toMatch(/^Bolton Wanderers U21 · sütun sayısı: .*bu takımda 17 değer var, tablonun geri kalanında 18; sütunlar eşlenemedi\. Tablo kabul edilmedi/)
+      expect(broken.errors[0].message).toMatch(/^Orrin Wanderers U21 · sütun sayısı: .*bu takımda 17 değer var, tablonun geri kalanında 18; sütunlar eşlenemedi\. Tablo kabul edilmedi/)
     })
 
     it('17, 18 ve 19 değerli tablolar kabul edilir; kart ve korner yalnızca 19 değerde okunur', () => {
@@ -855,18 +855,18 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
       for (const result of [v17, v18, v19]) {
         expect(result.errors).toEqual([])
         expect(result.rows).toHaveLength(24)
-        expect(result.rows[0]).toMatchObject({ xgf: 1.85, over15: 70, over25: 60, avgGoals: 2.8 })
+        expect(result.rows[0]).toMatchObject({ xgf: 1.92, over15: 64, over25: 50, avgGoals: 2.73 })
       }
       expect(v17.rows[0]).not.toHaveProperty('cards')
       expect(v18.rows[0]).not.toHaveProperty('cards')
       expect(v18.rows[0]).not.toHaveProperty('corners')
-      expect(v19.rows[0]).toMatchObject({ cards: 4, corners: 10.8 })
+      expect(v19.rows[0]).toMatchObject({ cards: 3.57, corners: 11.21 })
     })
 
     it('16 ve 20 değerli tablolar reddedilir', () => {
       const v16 = parseLeagueTable(dropCells(lines, [BTTS, UNNAMED_1, UNNAMED_2]).join('\n'))
       expect(v16.rows).toEqual([])
-      expect(v16.errors[0].message).toMatch(/^Wolverhampton Wanderers · sütun sayısı: başlıkta 17 adlı sütun var \(xGF'den sonra 0–2 adsız sütun olabilir\), bu takımda 16 değer var; sütunlar eşlenemedi\. Tablo kabul edilmedi/)
+      expect(v16.errors[0].message).toMatch(/^Hollowmere Wanderers · sütun sayısı: başlıkta 17 adlı sütun var \(xGF'den sonra 0–2 adsız sütun olabilir\), bu takımda 16 değer var; sütunlar eşlenemedi\. Tablo kabul edilmedi/)
       expect(v16.errors).toHaveLength(24)
       const v20 = parseLeagueTable(addAfterXgf(lines, '7.50').join('\n'))
       expect(v20.rows).toEqual([])
@@ -874,16 +874,16 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
     })
 
     it('tek adsız sütunlu tabloda bir satırda eksik ya da fazla hücre: tablo bütünüyle reddedilir', () => {
-      const missing = parseLeagueTable(dropCells(U21, [BTTS], 'Stoke City').join('\n'))
+      const missing = parseLeagueTable(dropCells(U21, [BTTS], 'Fennick City').join('\n'))
       expect(missing.rows).toEqual([])
       expect(missing.errors).toHaveLength(1)
-      expect(missing.errors[0].message).toMatch(/^Stoke City · sütun sayısı: .*bu takımda 17 değer var, tablonun geri kalanında 18; sütunlar eşlenemedi\. Tablo kabul edilmedi/)
+      expect(missing.errors[0].message).toMatch(/^Fennick City · sütun sayısı: .*bu takımda 17 değer var, tablonun geri kalanında 18; sütunlar eşlenemedi\. Tablo kabul edilmedi/)
 
       const extra = [...U21]
-      extra.splice(extra.indexOf('Stoke City') + 1 + XGF + 1, 0, '4.10')
+      extra.splice(extra.indexOf('Fennick City') + 1 + XGF + 1, 0, '4.10')
       const result = parseLeagueTable(extra.join('\n'))
       expect(result.rows).toEqual([])
-      expect(result.errors[0].message).toMatch(/^Stoke City · sütun sayısı: .*bu takımda 19 değer var, tablonun geri kalanında 18/)
+      expect(result.errors[0].message).toMatch(/^Fennick City · sütun sayısı: .*bu takımda 19 değer var, tablonun geri kalanında 18/)
     })
 
     it('sağdaki ve soldaki sabit sütunlar yine denetlenir; tek adsız sütun sayı olmalı', () => {
@@ -893,17 +893,17 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
         return parseLeagueTable(copy.join('\n'))
       }
       // U21 düzeninde: 17 xGF, 18 adsız, 19 1.5+, 20 2.5+, 21 AVG
-      expect(at('Stoke City', 21, '3.10')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Stoke City · AVG: 3\.10, \(GF\+GA\)\/MP ise 2\.50/) }] })
-      expect(at('Stoke City', 19, '1.20')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Stoke City · 1\.5\+: “1\.20” yüzde değil/) }] })
-      expect(at('Stoke City', 17, '70%')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Stoke City · xGF: “70%” sayı değil/) }] })
-      expect(at('Stoke City', 18, '70%')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Stoke City · xGF'den sonraki adsız sütun: “70%” sayı değil/) }] })
+      expect(at('Fennick City', 21, '3.10')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Fennick City · AVG: 3\.10, \(GF\+GA\)\/MP ise 2\.18/) }] })
+      expect(at('Fennick City', 19, '1.20')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Fennick City · 1\.5\+: “1\.20” yüzde değil/) }] })
+      expect(at('Fennick City', 17, '70%')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Fennick City · xGF: “70%” sayı değil/) }] })
+      expect(at('Fennick City', 18, '70%')).toMatchObject({ rows: [], errors: [{ message: expect.stringMatching(/^Fennick City · xGF'den sonraki adsız sütun: “70%” sayı değil/) }] })
     })
   })
 
   it('sıra hücresi eksik ya da sıra atlıyorsa tablo reddedilir', () => {
-    const { rows, errors } = parseLeagueTable(withCell('Stoke City', -3, '5'))
+    const { rows, errors } = parseLeagueTable(withCell('Fennick City', -3, '5'))
     expect(rows).toEqual([])
-    expect(errors.map((e) => e.message)).toContainEqual(expect.stringMatching(/^Stoke City · sıra: 5, beklenen 4/))
+    expect(errors.map((e) => e.message)).toContainEqual(expect.stringMatching(/^Fennick City · sıra: 5, beklenen 4/))
   })
 
   it('başlıkta zorunlu sütun yoksa ya da başlık hiç yoksa tablo okunmaz', () => {
@@ -929,13 +929,13 @@ describe('Aralık 2026 FootyStats görünümü: her hücre ayrı satırda', () =
   it('sohbetten gelen bitişik biçim sessizce boş dönmez: neden bildirilir', () => {
     const glued = [
       'Team MP W D L GF GA GD Pts Last 5 Proj PPG CS BTTS xGF 1.5+ 2.5+ AVG',
-      '1[Wolverhampton Wanderers](https://footystats.org/clubs/wolverhampton-wanderers-fc-223)2012533620+1641WWDWW872.0535%60%1.854.0010.8070%60%2.80',
-      '2▲2[Middlesbrough](https://footystats.org/clubs/middlesbrough-fc-147)2011633723+1439WWLDW851.9530%60%1.993.3010.1085%55%3.00',
+      '1[Hollowmere Wanderers](https://example.org/clubs/hollowmere-wanderers-11)2216244317+2650WWLWD1052.2736%50%1.923.5711.2164%50%2.73',
+      '2▲2[Tarnbrook](https://example.org/clubs/tarnbrook-18)2215255727+3047WLDWW982.1432%68%2.643.999.5591%82%3.82',
     ].join('\n')
     const { rows, errors } = parseLeagueTable(glued)
     expect(rows).toEqual([])
     expect(errors.map((e) => e.line)).toEqual([1, 2, 3])
-    expect(errors[2].message).toMatch(/^Middlesbrough · sütunlar ayrılmamış/)
+    expect(errors[2].message).toMatch(/^Tarnbrook · sütunlar ayrılmamış/)
   })
 })
 

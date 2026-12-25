@@ -8,7 +8,7 @@ import { collectAiMatches } from './collect'
 import { askedMap, numberMap, PARSE_ERROR_CAUSE_LABELS, parseAiResponse, parseAiResponseDetailed, parseLineDetailed } from './parser'
 import { buildPrompts } from './prompt'
 
-describe('gerçek ChatGPT cevabı: bütün maçlar tek satırda (13 Ekim 2026)', () => {
+describe('ChatGPT cevabının biçimi: bütün maçlar tek satırda (sayılar uydurma)', () => {
   const numbers = numberMap(CHATGPT_TEK_SATIR_SORULAN.map((_, i) => `m${i + 1}`))
   const asked = askedMap(CHATGPT_TEK_SATIR_SORULAN)
 
@@ -52,7 +52,7 @@ describe('gerçek ChatGPT cevabı: bütün maçlar tek satırda (13 Ekim 2026)',
     const r = parseAiResponse(`${CHATGPT_TEK_SATIR_1} ${CHATGPT_TEK_SATIR_2}`, numbers, asked)
     const of = (n: number) => r.verdicts.find((v) => v.number === n)!
     expect(of(1)).toMatchObject({ decisions: { ht05: 'medium', btts: 'reject' }, risk: 'Çok küçük örneklem, model ve piyasa çelişkisi', score: { home: 1, away: 2 } })
-    expect(of(1).reason).toMatch(/^İlk yarı golü için piyasa olasılığı %71; .* bilgileri bilinmiyor\.$/)
+    expect(of(1).reason).toMatch(/^İlk yarı golü için piyasa olasılığı %78; .* bilgileri bilinmiyor\.$/)
     expect(of(13)).toMatchObject({ decisions: { over25: 'medium', ht05: 'medium', over25btts: 'medium' }, score: { home: 2, away: 2 } })
     expect(of(20)).toMatchObject({ decisions: { ht05: 'medium' }, risk: 'İlk yarı modeli yok', score: { home: 1, away: 1 } })
     expect(of(21)).toMatchObject({ decisions: { over25: 'reject' }, score: { home: 1, away: 0 } })

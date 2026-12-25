@@ -501,7 +501,7 @@ function readCellBlock(
 // ---------------------------------------------------------------------------------------------
 // Okunamayan biçimler: sessizce boş dönmek yerine nedeni bildirilir.
 
-/** Sohbet ya da not uygulamasından gelen bitişik satır: "2▲2[Middlesbrough](https://…)2011633…" */
+/** Sohbet ya da not uygulamasından gelen bitişik satır: "2▲2[Takım A](https://…)2215252…" */
 const GLUED_TEAM_LINE = /^\d+(?:\s*[▲▼]\s*\d+)?\s*\[([^\]]+)\]\([^)]*\)\s*[+−–-]?\d/
 /** Tek satırda, sekmesiz başlık: "Team MP W D L GF GA GD Pts …" */
 const GLUED_HEADER = /^Team\s+MP\s+W\s+D\s+L\s+GF\s+GA\s+GD\s+Pts\b/

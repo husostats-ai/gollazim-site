@@ -26,7 +26,7 @@ import { LAST_BACKUP_KEY } from './settingsRepo'
 
 const DAY = '2026-10-15'
 const NOTE_IMAGE = { dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQqzgBRww4OQA4KhBpUsYmbgAAAABJRU5ErkJggg==', w: 4, h: 3 }
-const MATCH = `${DAY}|aston-villa|viking`
+const MATCH = `${DAY}|linden-villa|fjordvik`
 const LEAGUE = 'Europe · UEFA Champions League'
 const PL = 'England · Premier League'
 const LIST_AT = '2026-10-14T08:00:00.000Z'
@@ -37,7 +37,7 @@ function fullBackup(): BackupFile {
   return assembleBackup(
     {
       uploads: [{ id: 'u1', fileName: 'gun.csv', uploadedAt: '2026-10-15T05:00:00.000Z', matchCount: 1 }],
-      matches: [{ id: MATCH, uploadId: 'u1', date: DAY, time: '22:00', league: LEAGUE, home: 'Aston Villa', away: 'Viking', stats: { over25Pct: 100, homeXg: 2.26, awayXg: 1.14, link: 'x' }, oddsHistory: [{ at: '2026-10-15T04:00:00.000Z', odds: { home: 1.5, draw: 4.2, away: 6, over25: 1.8, under25: 2, bttsYes: 1.75, bttsNo: 2.05, ht05Over: null, ht05Under: null } }], teamGoalInfoAtFreeze: { poolCutoff: '2026-10-15T16:30:00.000Z', tablePastedAt: '2026-10-14T08:00:00.000Z', home2: { source: 'table', value: 1.83, binLo: 1.67, binHi: 2, hits: 140, n: 230, baseHits: 560, baseN: 1050 } }, uyariAtFreeze: { day: DAY, iyListe: true, lines: [{ categoryId: 'sh05', category: '2Y 0.5 ÜST', hit: 22, n: 24, percent: 91.7 }], frozenAt: '2026-10-15T06:55:50.729Z' } }],
+      matches: [{ id: MATCH, uploadId: 'u1', date: DAY, time: '22:00', league: LEAGUE, home: 'Linden Villa', away: 'Fjordvik', stats: { over25Pct: 100, homeXg: 1.73, awayXg: 0.92, link: 'x' }, oddsHistory: [{ at: '2026-10-15T04:00:00.000Z', odds: { home: 1.5, draw: 4.2, away: 6, over25: 1.8, under25: 2, bttsYes: 1.75, bttsNo: 2.05, ht05Over: null, ht05Under: null } }], teamGoalInfoAtFreeze: { poolCutoff: '2026-10-15T16:30:00.000Z', tablePastedAt: '2026-10-14T08:00:00.000Z', home2: { source: 'table', value: 1.83, binLo: 1.67, binHi: 2, hits: 140, n: 230, baseHits: 560, baseN: 1050 } }, uyariAtFreeze: { day: DAY, iyListe: true, lines: [{ categoryId: 'sh05', category: '2Y 0.5 ÜST', hit: 22, n: 24, percent: 91.7 }], frozenAt: '2026-10-15T06:55:50.729Z' } }],
       results: [{ matchId: MATCH, status: 'completed', htHome: 1, htAway: 0, ftHome: 3, ftAway: 1, cornersHome: 7, cornersAway: 2, cardsHome: 1, cardsAway: 3, updatedAt: '2026-10-15T21:00:00.000Z' }],
       picks: [{ id: `${MATCH}|over25`, matchId: MATCH, categoryId: 'over25', date: DAY, percent: 100, threshold: 75, outcome: 'won', frozenAt: '2026-10-15T21:00:00.000Z', reliability: 'low', conflict: true, secondPercent: 66, modelSource: 'xg', marketPercent: 'none', marketConflict: 'none', stars: 3, modelDrift: 'none', sampleAtFreeze: 5, rankAtFreeze: 2, appCommit: 'abc1234', statsUploadedAt: '2026-10-15T05:00:00.000Z' }],
       thresholds,
@@ -54,19 +54,19 @@ function fullBackup(): BackupFile {
       marketConflictLimit: 20,
       storySelections: [{ id: selectionId(DAY, 'over25'), date: DAY, categoryId: 'over25', matchIds: [MATCH] }],
       sharedPicks: [{ id: sharedId(DAY, 'over25', MATCH, '2026-10-15T09:00:00.000Z'), date: DAY, categoryId: 'over25', matchId: MATCH, sharedAt: '2026-10-15T09:00:00.000Z', afterKickoff: false }],
-      leagueTables: [{ id: LEAGUE, league: LEAGUE, pastedAt: '2026-10-14T04:25:00.000Z', rows: [row('Aston Villa', 1), row('Viking', 2)] }],
-      teamAliases: [{ id: aliasId(LEAGUE, 'Viking'), league: LEAGUE, csvTeam: 'Viking', tableTeam: 'Viking FK' }],
-      leagueTableSnapshots: [{ id: `${LEAGUE}|2026-10-14T04:25:00.000Z`, league: LEAGUE, pastedAt: '2026-10-14T04:25:00.000Z', lastSeenAt: '2026-10-15T04:00:00.000Z', rows: [row('Aston Villa', 1), row('Viking', 2)] }],
-      highlights: [{ id: highlightId(DAY, MATCH, 'over25'), date: DAY, matchId: MATCH, categoryId: 'over25', addedAt: '2026-10-15T09:30:00.000Z', home: 'Aston Villa', away: 'Viking', time: '22:00', league: LEAGUE, percent: 100, reliability: 'low', publishedAt: '2026-10-15T10:00:00.000Z' }],
+      leagueTables: [{ id: LEAGUE, league: LEAGUE, pastedAt: '2026-10-14T04:25:00.000Z', rows: [row('Linden Villa', 1), row('Fjordvik', 2)] }],
+      teamAliases: [{ id: aliasId(LEAGUE, 'Fjordvik'), league: LEAGUE, csvTeam: 'Fjordvik', tableTeam: 'Fjordvik FK' }],
+      leagueTableSnapshots: [{ id: `${LEAGUE}|2026-10-14T04:25:00.000Z`, league: LEAGUE, pastedAt: '2026-10-14T04:25:00.000Z', lastSeenAt: '2026-10-15T04:00:00.000Z', rows: [row('Linden Villa', 1), row('Fjordvik', 2)] }],
+      highlights: [{ id: highlightId(DAY, MATCH, 'over25'), date: DAY, matchId: MATCH, categoryId: 'over25', addedAt: '2026-10-15T09:30:00.000Z', home: 'Linden Villa', away: 'Fjordvik', time: '22:00', league: LEAGUE, percent: 100, reliability: 'low', publishedAt: '2026-10-15T10:00:00.000Z' }],
       aiShares: [{ id: MATCH, matchId: MATCH, date: DAY, firstN: 1, firstAt: '2026-10-15T10:00:00.000Z', lastN: 2, lastAt: '2026-10-15T12:00:00.000Z', votes: AI_PROVIDERS.map((p) => ({ provider: p.id, decision: 'strong' as const })), count: AI_PROVIDERS.length, decision: 'strong' }],
       matchNotes: [{ matchId: MATCH, text: 'Kadro açıklandı.\nİki oyuncu yok.', image: NOTE_IMAGE, publish: false, updatedAt: '2026-10-15T09:50:00.000Z' }],
       teamLists: [
-        { id: teamListId('cleanSheet', PL, LIST_AT), type: 'cleanSheet', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [{ line: 3, text: 'Bozuk satır', message: 'yüzde okunamadı' }], rows: [{ team: 'Arsenal FC', played: 13, hits: 7, percent: 54 }] },
-        { id: teamListId('shots', PL, LIST_AT), type: 'shots', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [], rows: [{ team: 'Arsenal', played: 13, shots: 124, goals: 20 }] },
+        { id: teamListId('cleanSheet', PL, LIST_AT), type: 'cleanSheet', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [{ line: 3, text: 'Bozuk satır', message: 'yüzde okunamadı' }], rows: [{ team: 'Ravenport FC', played: 15, hits: 8, percent: 53 }] },
+        { id: teamListId('shots', PL, LIST_AT), type: 'shots', league: PL, source: 'kaynak', pastedAt: LIST_AT, skipped: [], rows: [{ team: 'Ravenport', played: 15, shots: 183, goals: 22 }] },
       ],
-      teamListAliases: [{ id: aliasId(PL, 'Arsenal FC'), league: PL, csvTeam: 'Arsenal FC', tableTeam: 'Arsenal' }],
+      teamListAliases: [{ id: aliasId(PL, 'Ravenport FC'), league: PL, csvTeam: 'Ravenport FC', tableTeam: 'Ravenport' }],
       memberships: [{ username: 'ali', baslangicTarihi: '2026-10-01', sureGun: 60, yenilemeler: [{ tarih: '2026-10-28T09:00:00.000Z', oncekiBitis: '2026-10-31', yeniBitis: '2026-11-30' }] }],
-      streakSteps: [{ id: streakStepId(MATCH, 'over25'), matchId: MATCH, categoryId: 'over25', seq: 1, addedAt: '2026-10-15T09:45:00.000Z', date: DAY, home: 'Aston Villa', away: 'Viking', time: '22:00', league: LEAGUE, publishedAt: '2026-10-15T10:00:00.000Z', lastOutcome: 'won' }],
+      streakSteps: [{ id: streakStepId(MATCH, 'over25'), matchId: MATCH, categoryId: 'over25', seq: 1, addedAt: '2026-10-15T09:45:00.000Z', date: DAY, home: 'Linden Villa', away: 'Fjordvik', time: '22:00', league: LEAGUE, publishedAt: '2026-10-15T10:00:00.000Z', lastOutcome: 'won' }],
     },
     new Date('2026-10-16T06:00:00.000Z'),
   )
@@ -171,7 +171,7 @@ describe('takım listeleri: yedek ve depo', () => {
     })
     const lists = await db.teamLists.toArray()
     expect(lists.map((l) => l.pastedAt).sort()).toEqual(['2026-10-13T08:00:00.000Z', LIST_AT, LIST_AT])
-    expect(lists.find((l) => l.pastedAt === '2026-10-13T08:00:00.000Z')!.rows.map((r) => r.team)).toEqual(['Arsenal FC'])
+    expect(lists.find((l) => l.pastedAt === '2026-10-13T08:00:00.000Z')!.rows.map((r) => r.team)).toEqual(['Ravenport FC'])
   })
 
   it('yeni yapıştırma eskisini silmez; takma adlar lig tablosununkilerden ayrıdır', async () => {
@@ -179,7 +179,7 @@ describe('takım listeleri: yedek ve depo', () => {
     await teamListsRepo.save(list)
     await teamListsRepo.save({ ...list, id: teamListId(list.type, PL, '2026-10-15T08:00:00.000Z'), pastedAt: '2026-10-15T08:00:00.000Z' })
     expect(await teamListsRepo.list()).toHaveLength(2)
-    const alias = { id: aliasId(PL, 'Arsenal FC'), league: PL, csvTeam: 'Arsenal FC', tableTeam: 'The Gunners' }
+    const alias = { id: aliasId(PL, 'Ravenport FC'), league: PL, csvTeam: 'Ravenport FC', tableTeam: 'The Ravens' }
     await teamListsRepo.saveAliases([alias])
     expect(await teamListsRepo.listAliases()).toEqual([alias])
     expect(await db.teamAliases.count()).toBe(0)

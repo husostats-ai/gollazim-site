@@ -80,11 +80,11 @@ describe('kart: Roma – Lazio', () => {
     const names = BIG3_NAMES[SA]
     const match = makeMatch({}, { id: 'rl', date: '2026-12-06', time: '20:45', league: SA, home: 'Roma', away: 'Lazio' })
     const lists = [
-      list('cleanSheet', SA, names.cleanSheet.map((t) => (t === 'AS Roma' ? rate(t, 7) : rate(t)))),
-      list('shots', SA, names.shots.map((t) => (t === 'Roma' ? shot(t, 187) : t === 'Lazio' ? shot(t, 130) : shot(t)))),
+      list('cleanSheet', SA, names.cleanSheet.map((t) => (t === 'AS Roma' ? rate(t, 9) : rate(t)))),
+      list('shots', SA, names.shots.map((t) => (t === 'Roma' ? shot(t, 169) : t === 'Lazio' ? shot(t, 130) : shot(t)))),
     ]
     const { notes } = matchTeamNotes('over25', match, [match], lists, oldAliases(SA), new Date('2026-12-06T10:00:00.000Z'))
-    expect(notes.map(noteLine)).toEqual(['Çelişki: Ev Roma · Kalesini gole kapattığı maç: 7/13 (%54)', 'Ev Roma · Maç başı şut: 14,4 (13 maç)', 'Dep Lazio · Maç başı şut: 10,0 (13 maç)'])
+    expect(notes.map(noteLine)).toEqual(['Çelişki: Ev Roma · Kalesini gole kapattığı maç: 9/13 (%69)', 'Ev Roma · Maç başı şut: 13,0 (13 maç)', 'Dep Lazio · Maç başı şut: 10,0 (13 maç)'])
     // Dondurma aynı eşleşmeyi kullanır (matchListing)
     expect(matchListing(match, [match], lists, oldAliases(SA)).listed.map((l) => [l.side, l.list.type, l.row.team])).toEqual([
       ['home', 'cleanSheet', 'AS Roma'],
@@ -93,7 +93,7 @@ describe('kart: Roma – Lazio', () => {
       ['away', 'shots', 'Lazio'],
     ])
     const frozen = frozenTeamNotes('over25', match, [match], lists, oldAliases(SA), new Date('2026-12-06T22:00:00.000Z'))!
-    expect(frozen.teamListsAtFreeze.find((l) => l.type === 'shots')).toEqual({ type: 'shots', pastedAt: AT, home: { played: 13, shots: 187 }, away: { played: 13, shots: 130 } })
+    expect(frozen.teamListsAtFreeze.find((l) => l.type === 'shots')).toEqual({ type: 'shots', pastedAt: AT, home: { played: 13, shots: 169 }, away: { played: 13, shots: 130 } })
   })
 })
 
@@ -103,14 +103,14 @@ describe('kart: takım adı her zaman maç verisindeki (CSV) yazımdır', () => 
     const names = BIG3_NAMES[BL]
     const match = makeMatch({}, { id: 'bd', date: '2026-12-06', time: '18:30', league: BL, home: 'Bayern München', away: 'Borussia Dortmund' })
     const lists = [
-      list('cleanSheet', BL, names.cleanSheet.map((t) => (t === 'FC Bayern München' ? rate(t, 8) : t === 'BVB 09 Borussia Dortmund' ? rate(t, 7) : rate(t)))),
+      list('cleanSheet', BL, names.cleanSheet.map((t) => (t === 'FC Bayern München' ? rate(t, 8) : t === 'BVB 09 Borussia Dortmund' ? rate(t, 10) : rate(t)))),
       list('shots', BL, names.shots.map((t) => shot(t))),
     ]
     const teamNotes = matchTeamNotes('over25', match, [match], lists, oldAliases(BL), new Date('2026-12-06T10:00:00.000Z'))
     const { notes } = teamNotes
     expect(notes.map(noteLine)).toEqual([
       'Çelişki: Ev Bayern München · Kalesini gole kapattığı maç: 8/13 (%62)',
-      'Çelişki: Dep Borussia Dortmund · Kalesini gole kapattığı maç: 7/13 (%54)',
+      'Çelişki: Dep Borussia Dortmund · Kalesini gole kapattığı maç: 10/13 (%77)',
       'Ev Bayern München · Maç başı şut: 11,5 (13 maç)',
       'Dep Borussia Dortmund · Maç başı şut: 11,5 (13 maç)',
     ])

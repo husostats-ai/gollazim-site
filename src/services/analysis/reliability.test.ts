@@ -61,26 +61,26 @@ describe('fitsPpg', () => {
   })
 })
 
-describe('estimateSampleSize: gerçek CSV örnekleri', () => {
+describe('estimateSampleSize: CSV biçiminde uydurma örnekler', () => {
   const stats = (percents: number[], homePpg: number, awayPpg: number) => {
     const [bttsPct, over05Pct, over15Pct, over25Pct, over35Pct, over45Pct, ht05Pct, ht15Pct, sh05Pct, sh15Pct] = percents
     return { bttsPct, over05Pct, over15Pct, over25Pct, over35Pct, over45Pct, ht05Pct, ht15Pct, sh05Pct, sh15Pct, homePpg, awayPpg }
   }
 
-  it('QPR U21 – Coventry City U21: 1 maçta 2 puan elendiği için 3 yerine 4', () => {
-    // İç saha PPG 2,00 (2 maçta 4 puan), dış saha PPG 0,50 (2 maçta 1 puan)
-    const match = makeMatch(stats([100, 100, 100, 100, 100, 50, 100, 75, 100, 100], 2, 0.5))
+  it('Vexley Town U21 – Wexcombe U21: 1 maçta 2 puan elendiği için 3 yerine 4', () => {
+    // İç saha PPG 0,50 (2 maçta 1 puan), dış saha PPG 2,00 (2 maçta 4 puan)
+    const match = makeMatch(stats([100, 100, 100, 100, 75, 50, 100, 50, 100, 75], 0.5, 2))
     expect(estimateSampleSize(match)).toBe(4)
     expect(assessReliability(match)).toEqual({ level: 'low', sampleSize: 4 })
   })
 
-  it('Bristol City U21 – Charlton Athletic U21: değişmez (4)', () => {
-    // İç saha PPG 2,33 (3 maçta 7 puan), dış saha PPG 1,00 (en az 1 maç)
-    expect(estimateSampleSize(makeMatch(stats([100, 100, 100, 100, 100, 17, 100, 67, 100, 84], 2.33, 1)))).toBe(4)
+  it('Yarrowdale U21 – Zeal Harbour U21: değişmez (4)', () => {
+    // İç saha PPG 1,33 (3 maçta 4 puan), dış saha PPG 3,00 (en az 1 maç)
+    expect(estimateSampleSize(makeMatch(stats([84, 100, 100, 100, 84, 50, 100, 17, 100, 67], 1.33, 3)))).toBe(4)
   })
 
   it('puan sütunu yoksa yalnızca yüzdelere bakılır', () => {
-    const { homePpg: _h, awayPpg: _a, ...onlyPercents } = stats([100, 100, 100, 100, 100, 50, 100, 75, 100, 100], 2, 0.5)
+    const { homePpg: _h, awayPpg: _a, ...onlyPercents } = stats([100, 100, 100, 100, 75, 50, 100, 50, 100, 75], 0.5, 2)
     expect(estimateSampleSize(makeMatch(onlyPercents))).toBe(3)
   })
 
@@ -99,7 +99,7 @@ describe('etiket', () => {
     )
   })
 
-  const match = makeMatch({ bttsPct: 100, over05Pct: 100, over15Pct: 100, over25Pct: 100, over35Pct: 100, over45Pct: 50, ht05Pct: 100, ht15Pct: 75, sh05Pct: 100, sh15Pct: 100, homePpg: 2, awayPpg: 0.5 })
+  const match = makeMatch({ bttsPct: 100, over05Pct: 100, over15Pct: 100, over25Pct: 100, over35Pct: 75, over45Pct: 50, ht05Pct: 100, ht15Pct: 50, sh05Pct: 100, sh15Pct: 75, homePpg: 0.5, awayPpg: 2 })
 
   it('AI prompt aynı ifadeyi kullanır ve açıklar', () => {
     const items = collectAiMatches(analyzeDay([match], defaultThresholds()))
@@ -122,7 +122,7 @@ describe('dondurulmuş öneriler değişmez', () => {
 
   it('kayıtlı seviye ve yıldız, skor yeniden kaydedilse de aynen kalır', () => {
     // Eski hesapla "Orta" ve 4 yıldız olarak dondurulmuş bir öneri; bugünkü hesap bu maça "Düşük" der
-    const match = makeMatch({ bttsPct: 100, over05Pct: 100, over15Pct: 100, over25Pct: 100, over35Pct: 100, over45Pct: 50, ht05Pct: 100, ht15Pct: 75, sh05Pct: 100, sh15Pct: 100, homePpg: 2, awayPpg: 0.5 })
+    const match = makeMatch({ bttsPct: 100, over05Pct: 100, over15Pct: 100, over25Pct: 100, over35Pct: 75, over45Pct: 50, ht05Pct: 100, ht15Pct: 50, sh05Pct: 100, sh15Pct: 75, homePpg: 0.5, awayPpg: 2 })
     expect(assessReliability(match).level).toBe('low')
     const existing = [{ id: `${match.id}|over25`, matchId: match.id, categoryId: 'over25' as const, date: match.date, percent: 100, threshold: 75, outcome: 'won' as const, frozenAt: '2026-10-01T00:00:00Z', reliability: 'medium' as const, stars: 4 }]
     const again = buildPicksForResult({ match, dayMatches: [match], thresholds: defaultThresholds(), result: { ...result, ftHome: 0, ftAway: 0 }, existing, now: '2026-10-06T00:00:00Z' })

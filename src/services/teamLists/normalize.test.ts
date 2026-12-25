@@ -13,20 +13,20 @@ describe('yedekten takım listesi: resim alt metnindeki ikinci yazım (altTeam)'
         source: 'FootyStats',
         pastedAt: AT,
         rows: [
-          { team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 15, hits: 11, percent: 73 },
-          { team: 'Real Betis', altTeam: '  ', played: 14, hits: 6, percent: 43 },
-          { team: 'Getafe CF', altTeam: 7, played: 14, hits: 6, percent: 43 },
-          { team: 'Villarreal CF', played: 14, hits: 6, percent: 43 },
+          { team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 16, hits: 5, percent: 31 },
+          { team: 'Real Betis', altTeam: '  ', played: 17, hits: 8, percent: 47 },
+          { team: 'Getafe CF', altTeam: 7, played: 17, hits: 8, percent: 47 },
+          { team: 'Villarreal CF', played: 17, hits: 8, percent: 47 },
         ],
       },
     ])
     expect(list.rows).toEqual([
-      { team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 15, hits: 11, percent: 73 },
-      { team: 'Real Betis', played: 14, hits: 6, percent: 43 },
-      { team: 'Getafe CF', played: 14, hits: 6, percent: 43 },
-      { team: 'Villarreal CF', played: 14, hits: 6, percent: 43 },
+      { team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 16, hits: 5, percent: 31 },
+      { team: 'Real Betis', played: 17, hits: 8, percent: 47 },
+      { team: 'Getafe CF', played: 17, hits: 8, percent: 47 },
+      { team: 'Villarreal CF', played: 17, hits: 8, percent: 47 },
     ])
-    const [shots] = normalizeTeamLists([{ type: 'shots', league: LL, pastedAt: AT, rows: [{ team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 15, shots: 177, goals: 25 }] }])
-    expect(shots.rows[0]).toEqual({ team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 15, shots: 177, goals: 25 })
+    const [shots] = normalizeTeamLists([{ type: 'shots', league: LL, pastedAt: AT, rows: [{ team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 16, shots: 163, goals: 19 }] }])
+    expect(shots.rows[0]).toEqual({ team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 16, shots: 163, goals: 19 })
   })
 })

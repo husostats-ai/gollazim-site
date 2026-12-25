@@ -13,18 +13,18 @@ const BEFORE = '2026-12-06T09:00:00.000Z' // maç 17:00 TSİ = 14:00 UTC
 const AFTER = '2026-12-06T16:00:00.000Z'
 
 const rate = (team: string, hits: number, played = 13): RateRow => ({ team, played, hits, percent: Math.round((hits / played) * 100) })
-const shots = (team: string): ShotsRow => ({ team, played: 13, shots: 171, goals: 26 })
+const shots = (team: string): ShotsRow => ({ team, played: 13, shots: 182, goals: 24 })
 const list = (type: TeamListType, rows: (RateRow | ShotsRow)[], pastedAt = BEFORE): TeamList =>
   ({ id: teamListId(type, PL, pastedAt), type, league: PL, source: 'kaynak', pastedAt, skipped: [], rows }) as TeamList
 
 // 2.5 ÜST %80, KG VAR %85, İY 0.5 ÜST %90: önerilir; korner 8.5 %90 (kapsam dışı kategori)
-const match = makeMatch({ over25Pct: 80, bttsPct: 85, ht05Pct: 90, corners85Pct: 90 }, { date: DAY, time: '17:00', league: PL, home: 'Arsenal', away: 'Chelsea' })
+const match = makeMatch({ over25Pct: 80, bttsPct: 85, ht05Pct: 90, corners85Pct: 90 }, { date: DAY, time: '17:00', league: PL, home: 'Ravenport', away: 'Quillford' })
 // Ev: kalesini kapatma 7/13 (%54, çelişki); Dep: 2.5 ÜST 9/13 (%69, aynı yönde), Ev: 2.5 ÜST 6/13 (%46, eşik altı)
 const LISTS = [
-  list('cleanSheet', [rate('Arsenal FC', 7), rate('Chelsea FC', 2)]),
-  list('over25', [rate('Arsenal FC', 6), rate('Chelsea FC', 9)]),
-  list('shots', [shots('Arsenal')]),
-  list('cleanSheet', [rate('Arsenal FC', 2), rate('Chelsea FC', 2)], AFTER),
+  list('cleanSheet', [rate('Ravenport FC', 7), rate('Quillford FC', 2)]),
+  list('over25', [rate('Ravenport FC', 6), rate('Quillford FC', 9)]),
+  list('shots', [shots('Ravenport')]),
+  list('cleanSheet', [rate('Ravenport FC', 2), rate('Quillford FC', 2)], AFTER),
 ]
 
 const result: MatchResult = { matchId: match.id, status: 'completed', htHome: 1, htAway: 0, ftHome: 2, ftAway: 1, cornersHome: 6, cornersAway: 4, cardsHome: 1, cardsAway: 2, updatedAt: NOW }
@@ -46,12 +46,12 @@ describe('dondurma: takım notlarının ham kaydı', () => {
     expect(over.teamListsAtFreeze).toEqual([
       { type: 'cleanSheet', pastedAt: BEFORE, home: { played: 13, hits: 7, percent: 54 }, away: { played: 13, hits: 2, percent: 15 } },
       { type: 'over25', pastedAt: BEFORE, home: { played: 13, hits: 6, percent: 46 }, away: { played: 13, hits: 9, percent: 69 } },
-      { type: 'shots', pastedAt: BEFORE, home: { played: 13, shots: 171 } },
+      { type: 'shots', pastedAt: BEFORE, home: { played: 13, shots: 182 } },
     ])
     expect(over.teamNotesAtFreeze).toEqual([
-      { rule: 'cleanSheetHigh', side: 'home', team: 'Arsenal FC', played: 13, hits: 7, percent: 54, listPastedAt: BEFORE, signal: 'conflict' },
-      { rule: 'overHigh', side: 'away', team: 'Chelsea FC', played: 13, hits: 9, percent: 69, listPastedAt: BEFORE, signal: 'support' },
-      { rule: 'shots', side: 'home', team: 'Arsenal', played: 13, shots: 171, listPastedAt: BEFORE, signal: 'neutral' },
+      { rule: 'cleanSheetHigh', side: 'home', team: 'Ravenport FC', played: 13, hits: 7, percent: 54, listPastedAt: BEFORE, signal: 'conflict' },
+      { rule: 'overHigh', side: 'away', team: 'Quillford FC', played: 13, hits: 9, percent: 69, listPastedAt: BEFORE, signal: 'support' },
+      { rule: 'shots', side: 'home', team: 'Ravenport', played: 13, shots: 182, listPastedAt: BEFORE, signal: 'neutral' },
     ])
     expect(over.teamNoteConflict).toBe(true)
   })
@@ -80,9 +80,9 @@ describe('dondurma: takım notlarının ham kaydı', () => {
   })
 
   it('eşik altı ya da takım listede yok: kapsam yazılır, notlar boş, çelişki yok', () => {
-    const below = byCat(freeze([list('cleanSheet', [rate('Arsenal FC', 5)])]), 'over25')
+    const below = byCat(freeze([list('cleanSheet', [rate('Ravenport FC', 5)])]), 'over25')
     expect(below).toMatchObject({ teamListsAtFreeze: [{ type: 'cleanSheet', pastedAt: BEFORE, home: { played: 13, hits: 5, percent: 38 } }], teamNotesAtFreeze: [], teamNoteConflict: false })
-    const absent = byCat(freeze([list('cleanSheet', [rate('Liverpool FC', 9)])]), 'over25')
+    const absent = byCat(freeze([list('cleanSheet', [rate('Thornmouth FC', 9)])]), 'over25')
     expect(absent).toMatchObject({ teamListsAtFreeze: [{ type: 'cleanSheet', pastedAt: BEFORE }], teamNotesAtFreeze: [], teamNoteConflict: false })
     expect('home' in absent.teamListsAtFreeze![0]).toBe(false)
   })
@@ -90,7 +90,7 @@ describe('dondurma: takım notlarının ham kaydı', () => {
   it('hiç liste yoksa, yalnızca maçtan sonra liste varsa, saat bilinmiyorsa ya da lig kapsam dışıysa alan yok', () => {
     const none = (picks: Pick[]) => picks.every((p) => !('teamListsAtFreeze' in p) && !('teamNotesAtFreeze' in p) && !('teamNoteConflict' in p))
     expect(none(freeze([]))).toBe(true)
-    expect(none(freeze([list('cleanSheet', [rate('Chelsea FC', 9)], AFTER)]))).toBe(true)
+    expect(none(freeze([list('cleanSheet', [rate('Quillford FC', 9)], AFTER)]))).toBe(true)
     expect(none(freeze(LISTS, [], { ...match, time: undefined }))).toBe(true)
     expect(none(freeze(LISTS, [], { ...match, league: 'Wales · Premier League' }))).toBe(true)
   })
@@ -104,7 +104,7 @@ describe('dondurma: takım notlarının ham kaydı', () => {
 
   it('tekrar kaydetmede (dondurulmuş öneri varken) eski kayıt aynen korunur; yeni liste yazılmaz', () => {
     const first = freeze(LISTS)
-    const again = freeze([list('over25', [rate('Arsenal FC', 2)])], first)
+    const again = freeze([list('over25', [rate('Ravenport FC', 2)])], first)
     expect(again.map((p) => p.teamNotesAtFreeze)).toEqual(first.map((p) => p.teamNotesAtFreeze))
   })
 })

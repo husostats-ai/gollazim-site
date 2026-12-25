@@ -99,9 +99,9 @@ describe('doğrulama kuralları', () => {
     expect(parseOne({ htHome: 0, ftHome: 3, ftAway: 0 }).uyari).toEqual([])
   })
 
-  it('elle girilmiş İY skoru gol dakikalarıyla uyuşmuyorsa işaretler (Amed – Göztepe örneği)', () => {
-    const m = matchOf('Amed', 'Göztepe')
-    const api = row('Amed', 'Göztepe', { htHome: 3, htAway: 0, ftHome: 3, ftAway: 0, golDakikalari: { home: ['4', '10', '14'], away: [] } })
+  it('elle girilmiş İY skoru gol dakikalarıyla uyuşmuyorsa işaretler', () => {
+    const m = matchOf('Ova Belediye', 'Liman İdman')
+    const api = row('Ova Belediye', 'Liman İdman', { htHome: 3, htAway: 0, ftHome: 3, ftAway: 0, golDakikalari: { home: ['7', '19', '33'], away: [] } })
     const plan = planAll(parseApiResultFile(fileText([api])), [m], { [m.id]: manual(m.id, { htHome: 2, ftHome: 3 }) })
     expect(plan.items[0]).toMatchObject({ kind: 'conflict', manualHtMismatch: true })
     expect(plan.items[0].api.uyari).toEqual([])

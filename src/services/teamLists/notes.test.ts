@@ -24,11 +24,11 @@ const PASTED = '2026-12-05T09:00:00.000Z'
 const NOW = new Date('2026-12-06T10:00:00.000Z')
 
 const rate = (team: string, hits: number, played = 13, percent = Math.round((hits / played) * 100)): RateRow => ({ team, played, hits, percent })
-const shots = (team: string, s = 171, played = 13): ShotsRow => ({ team, played, shots: s, goals: 26 })
+const shots = (team: string, s = 182, played = 13): ShotsRow => ({ team, played, shots: s, goals: 24 })
 const list = (type: TeamListType, rows: (RateRow | ShotsRow)[], pastedAt = PASTED): TeamList =>
   ({ id: teamListId(type, PL, pastedAt), type, league: PL, source: 'kaynak', pastedAt, skipped: [], rows }) as TeamList
 
-const match = makeMatch({}, { date: DAY, time: '17:00', league: PL, home: 'Arsenal', away: 'Chelsea' })
+const match = makeMatch({}, { date: DAY, time: '17:00', league: PL, home: 'Ravenport', away: 'Quillford' })
 const notesFor = (categoryId: CategoryId, lists: TeamList[], now = NOW) => teamNotes(categoryId, matchListing(match, [match], lists, []), now)
 
 describe('eşikler (sabit): O ≥ 8', () => {
@@ -69,7 +69,7 @@ describe('işaret kuralları', () => {
 
   it('kapsam dışı kartlarda hiç not yok (şut dahil)', () => {
     expect(TEAM_NOTE_CATEGORIES).toEqual(['over25', 'btts', 'over25btts', 'ht05'])
-    const lists = [list('cleanSheet', [rate('Arsenal', 8)]), list('shots', [shots('Arsenal')])]
+    const lists = [list('cleanSheet', [rate('Ravenport', 8)]), list('shots', [shots('Ravenport')])]
     for (const c of CATEGORIES) {
       expect(notesFor(c.id, lists).length > 0, c.id).toBe(TEAM_NOTE_CATEGORIES.includes(c.id))
       for (const rule of ['cleanSheetHigh', 'overLow', 'overHigh', 'shots'] as const) if (!TEAM_NOTE_CATEGORIES.includes(c.id)) expect(signalFor(c.id, rule)).toBeNull()
@@ -78,9 +78,9 @@ describe('işaret kuralları', () => {
 
   it('sıra: çelişki, aynı yönde, şut; aynı düzeyde ev önce', () => {
     const lists = [
-      list('cleanSheet', [rate('Chelsea', 7), rate('Arsenal', 8)]),
-      list('over25', [rate('Arsenal', 9), rate('Chelsea', 4)]),
-      list('shots', [shots('Chelsea', 132), shots('Arsenal', 124)]),
+      list('cleanSheet', [rate('Quillford', 7), rate('Ravenport', 8)]),
+      list('over25', [rate('Ravenport', 9), rate('Quillford', 4)]),
+      list('shots', [shots('Quillford', 139), shots('Ravenport', 117)]),
     ]
     expect(notesFor('over25', lists).map((n) => [n.signal, n.rule, n.side])).toEqual([
       ['conflict', 'cleanSheetHigh', 'home'],
@@ -104,35 +104,35 @@ describe('işaret kuralları', () => {
   })
 
   it('eşik altındaki takım için oran notu yok; şut yine var', () => {
-    const lists = [list('cleanSheet', [rate('Arsenal', 5)]), list('over25', [rate('Arsenal', 7)]), list('shots', [shots('Arsenal')])]
+    const lists = [list('cleanSheet', [rate('Ravenport', 5)]), list('over25', [rate('Ravenport', 7)]), list('shots', [shots('Ravenport')])]
     expect(notesFor('over25', lists).map((n) => n.rule)).toEqual(['shots'])
   })
 })
 
 describe('metinler: ham sayı önce, yüzde ikinci plan', () => {
   it('kalesini kapatma, 2.5 ÜST ve türetilmiş 2.5 ALT', () => {
-    const [cs] = notesFor('btts', [list('cleanSheet', [rate('Arsenal', 7)])])
+    const [cs] = notesFor('btts', [list('cleanSheet', [rate('Ravenport', 7)])])
     expect(noteParts(cs)).toEqual({ label: 'Kalesini gole kapattığı maç', value: '7/13', detail: '%54' })
-    expect(noteLine(cs)).toBe('Çelişki: Ev Arsenal · Kalesini gole kapattığı maç: 7/13 (%54)')
-    const [hi] = notesFor('over25', [list('over25', [rate('Chelsea', 9)])])
-    expect(noteLine(hi)).toBe('Aynı yönde: Dep Chelsea · 2.5 ÜST biten maç: 9/13 (%69)')
+    expect(noteLine(cs)).toBe('Çelişki: Ev Ravenport · Kalesini gole kapattığı maç: 7/13 (%54)')
+    const [hi] = notesFor('over25', [list('over25', [rate('Quillford', 9)])])
+    expect(noteLine(hi)).toBe('Aynı yönde: Dep Quillford · 2.5 ÜST biten maç: 9/13 (%69)')
     // 2.5 ALT = O − 2.5 ÜST: 13 − 4 = 9; yüzde 100 − 31
-    const [lo] = notesFor('over25btts', [list('over25', [rate('Arsenal', 4)])])
-    expect(noteLine(lo)).toBe('Çelişki: Ev Arsenal · 2.5 ALT biten maç: 9/13 (%69)')
-    const [ht] = notesFor('ht05', [list('over25', [rate('Arsenal', 4)])])
-    expect(noteLine(ht)).toBe('Ev Arsenal · 2.5 ALT biten maç: 9/13 (%69)')
+    const [lo] = notesFor('over25btts', [list('over25', [rate('Ravenport', 4)])])
+    expect(noteLine(lo)).toBe('Çelişki: Ev Ravenport · 2.5 ALT biten maç: 9/13 (%69)')
+    const [ht] = notesFor('ht05', [list('over25', [rate('Ravenport', 4)])])
+    expect(noteLine(ht)).toBe('Ev Ravenport · 2.5 ALT biten maç: 9/13 (%69)')
   })
 
   it('şut: "Maç başı şut", Şutlar ÷ O tek ondalık + maç sayısı; ham toplam ve gol yok', () => {
-    const [n] = notesFor('over25', [list('shots', [shots('Arsenal', 171)])])
-    expect(n).toMatchObject({ rule: 'shots', shots: 171, played: 13, signal: 'neutral' })
-    expect(noteLine(n)).toBe('Ev Arsenal · Maç başı şut: 13,2 (13 maç)')
-    expect(noteLine(n)).not.toMatch(/171|26|kaleyi/i)
+    const [n] = notesFor('over25', [list('shots', [shots('Ravenport', 182)])])
+    expect(n).toMatchObject({ rule: 'shots', shots: 182, played: 13, signal: 'neutral' })
+    expect(noteLine(n)).toBe('Ev Ravenport · Maç başı şut: 14,0 (13 maç)')
+    expect(noteLine(n)).not.toMatch(/182|24|kaleyi/i)
   })
 
   it('liste 14 günden eskiyse "güncel olmayabilir" (14 gün dahil değil), her türde', () => {
     for (const type of ['cleanSheet', 'shots'] as const) {
-      const rows = type === 'shots' ? [shots('Arsenal')] : [rate('Arsenal', 8)]
+      const rows = type === 'shots' ? [shots('Ravenport')] : [rate('Ravenport', 8)]
       const at = (days: number) => notesFor('ht05', [list(type, rows)], new Date(Date.parse(PASTED) + days * 86_400_000))[0]
       expect(at(14).stale, type).toBeUndefined()
       expect(at(14.01).stale, type).toBe(true)
@@ -148,8 +148,8 @@ describe('metinler: ham sayı önce, yüzde ikinci plan', () => {
 })
 
 describe('matchTeamNotes: kart ve dondurmanın ortak kuralı', () => {
-  const before = list('cleanSheet', [rate('Arsenal', 8)], '2026-12-06T10:00:00.000Z')
-  const after = list('cleanSheet', [rate('Arsenal', 9)], '2026-12-06T16:00:00.000Z')
+  const before = list('cleanSheet', [rate('Ravenport', 8)], '2026-12-06T10:00:00.000Z')
+  const after = list('cleanSheet', [rate('Ravenport', 9)], '2026-12-06T16:00:00.000Z')
 
   it('maçtan sonra yapıştırılan liste kullanılmaz (maç 17:00 TSİ = 14:00 UTC)', () => {
     const { notes, listing } = matchTeamNotes('btts', match, [match], [before, after], [], new Date('2026-12-06T20:00:00.000Z'))
@@ -163,9 +163,9 @@ describe('matchTeamNotes: kart ve dondurmanın ortak kuralı', () => {
   })
 
   it('eskilik maç başlamışsa başlama anına göre', () => {
-    const s = list('shots', [shots('Arsenal')], '2026-11-22T09:00:00.000Z') // maçtan ~14,2 gün önce
+    const s = list('shots', [shots('Ravenport')], '2026-11-22T09:00:00.000Z') // maçtan ~14,2 gün önce
     expect(matchTeamNotes('ht05', match, [match], [s], [], new Date('2026-12-30T00:00:00.000Z')).notes[0].stale).toBe(true)
-    const fresh = list('shots', [shots('Arsenal')], '2026-11-23T09:00:00.000Z') // ~13,2 gün
+    const fresh = list('shots', [shots('Ravenport')], '2026-11-23T09:00:00.000Z') // ~13,2 gün
     expect(matchTeamNotes('ht05', match, [match], [fresh], [], new Date('2026-12-30T00:00:00.000Z')).notes[0].stale).toBeUndefined()
   })
 

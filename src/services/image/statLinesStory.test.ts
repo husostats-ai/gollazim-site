@@ -154,8 +154,8 @@ describe('düzen: güvenli alan', () => {
     expect(STAT_STORY_CONTENT_TOP).toBeGreaterThanOrEqual(SAFE_AREA.top)
   })
   it('olağan 3 maç × 3 satır tek görselde ve okunur ölçekte', () => {
-    const typical = "Mansfield Town: attığı golün %39'u ilk 30 dk'da (9/23) · lig ort. %28"
-    const ms = ['a', 'b', 'c'].map((id) => match(id, 0, { home: 'Mansfield Town', away: 'Leyton Orient', lines: [typical, typical, typical] }))
+    const typical = "Mistlebay City: attığı golün %41'i ilk 30 dk'da (7/17) · lig ort. %26"
+    const ms = ['a', 'b', 'c'].map((id) => match(id, 0, { home: 'Mistlebay City', away: 'Larkspur Vale', lines: [typical, typical, typical] }))
     const layout = layoutStatStory(ms, measureAt, true, STAT_STORY_CONTENT_TOP, bottom)
     expect(statStoryFits(layout)).toBe(true)
   })

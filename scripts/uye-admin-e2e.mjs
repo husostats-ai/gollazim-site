@@ -318,10 +318,15 @@ try {
   await page.setViewport({ width: 1280, height: 900 })
   await smoke(page, 'yedek yüklü')
 
-  // A2) TAKIM LİSTELERİ: Premier Lig örnekleri yapıştırılır, önizlenir, kaydedilir; kartta notlar dar ekranda taşmaz.
+  // A2) TAKIM LİSTELERİ: 20 takımlık örnekler yapıştırılır, önizlenir, kaydedilir; kartta notlar dar ekranda taşmaz.
+  // Fixture'daki takımlar uydurmadır; eşleşme denensin diye adlar yüklenen yedekteki Premier Lig adlarıyla değiştirilir.
   {
     const fixtures = Object.fromEntries([...readFileSync('src/services/teamLists/__fixtures__/premierLeague.ts', 'utf8').matchAll(/export const (\w+) = `([\s\S]*?)`/g)].map((m) => [m[1], m[2]]))
     const PL = 'England · Premier League'
+    const fixtureSource = readFileSync('src/services/teamLists/__fixtures__/premierLeague.ts', 'utf8')
+    const fixtureTeams = [.../PL_CSV_TEAMS = \[([\s\S]*?)\]/.exec(fixtureSource)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+    const plTeams = [...new Set(JSON.parse(readFileSync(backupFile, 'utf8')).matches.filter((m) => m.league === PL).flatMap((m) => [m.home, m.away]))].sort()
+    const withBackupNames = (text) => fixtureTeams.reduce((out, name, i) => out.replaceAll(name, plTeams[i] ?? name), text)
     await go(page, '/admin')
     await page.waitForSelector(sel('teamlists-panel'))
     const fillText = (value) =>
@@ -336,7 +341,7 @@ try {
     for (const [type, name] of [['cleanSheet', 'CLEAN_SHEET_PL'], ['over25', 'OVER25_PL'], ['shots', 'SHOTS_PL']]) {
       await page.select(sel('teamlists-type'), type)
       await page.select(sel('teamlists-league'), PL)
-      await fillText(fixtures[name])
+      await fillText(withBackupNames(fixtures[name]))
       await tap(page, 'teamlists-preview')
       await page.waitForSelector(sel('teamlists-preview-summary'))
       const summary = await text(page, 'teamlists-preview-summary')
@@ -347,7 +352,7 @@ try {
       step(`takım listeleri (${type}): kaydedildi`, (await text(page, 'teamlists-message')).startsWith('20 satırlık liste kaydedildi'))
     }
     await page.select(sel('teamlists-type'), 'cleanSheet')
-    await fillText(['#    Takım    O    Gol yememeden    GYM%', '1    Arsenal FC    13    7    54%', '2    Chelsea FC    13    15    54%', '3    Bilinmeyen Kulüp FC    13    2    15%'].join('\n'))
+    await fillText(['#    Takım    O    Gol yememeden    GYM%', `1    ${plTeams[0]}    15    8    53%`, `2    ${plTeams[1]}    15    17    53%`, '3    Bilinmeyen Kulüp FC    15    3    20%'].join('\n'))
     await tap(page, 'teamlists-preview')
     await page.waitForSelector(sel('teamlists-skipped'))
     const skippedText = await text(page, 'teamlists-skipped')
@@ -378,7 +383,7 @@ try {
       return [
         { ...base('cleanSheet'), rows: teams.map((team) => ({ team, played: 13, hits: 9, percent: 69 })) },
         { ...base('over25'), rows: teams.map((team) => ({ team, played: 13, hits: 3, percent: 23 })) },
-        { ...base('shots'), rows: teams.map((team) => ({ team, played: 13, shots: 171, goals: 26 })) },
+        { ...base('shots'), rows: teams.map((team) => ({ team, played: 13, shots: 182, goals: 24 })) },
       ]
     })
     await page.evaluate(

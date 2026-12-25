@@ -45,7 +45,7 @@ describe('oran geçmişi (saf)', () => {
 
 describe('oran geçmişi: CSV yeniden yüklenince (bellekte IndexedDB)', () => {
   const HEADER = 'date_unix,Home Team,Away Team,Over25 Average,Odds_Home_Win,Odds_Draw,Odds_Away_Win,Odds_Over25,Odds_Under25,Odds_BTTS_Yes,Odds_BTTS_No'
-  const csv = (over: string, btts = '1.75') => new File([`${HEADER}\n1792609200,Aston Villa,Viking,80,1.5,4.2,6.0,${over},2.0,${btts},2.05\n`], 'gun.csv', { type: 'text/csv' })
+  const csv = (over: string, btts = '1.75') => new File([`${HEADER}\n1792609200,Linden Villa,Fjordvik,80,1.5,4.2,6.0,${over},2.0,${btts},2.05\n`], 'gun.csv', { type: 'text/csv' })
 
   beforeEach(async () => {
     await db.open()

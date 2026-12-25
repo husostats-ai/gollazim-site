@@ -35,9 +35,9 @@ describe('örnek 1: kalesini gole kapattığı maç (Premier Lig, sohbet kopyas�
   })
 
   it('O, sayı ve yüzde; bağlantı ve ad tekrarı temizlendi; ev/dep yüzdeleri saklanmadı', () => {
-    expect(rows[0]).toEqual({ team: 'Brighton & Hove Albion FC', played: 13, hits: 8, percent: 62 })
-    expect(rows[2]).toEqual({ team: 'Tottenham Hotspur FC', played: 12, hits: 6, percent: 50 })
-    expect(rows[19]).toEqual({ team: 'Ipswich Town FC', played: 13, hits: 0, percent: 0 })
+    expect(rows[0]).toEqual({ team: 'Dunmere Rovers FC', played: 14, hits: 8, percent: 57 })
+    expect(rows[3]).toEqual({ team: 'Pellham FC', played: 14, hits: 5, percent: 36 })
+    expect(rows[19]).toEqual({ team: 'Wyrmdale City AFC', played: 15, hits: 0, percent: 0 })
     for (const r of rows) expect(r.team).not.toMatch(/\[|\]|http|footystats/)
   })
 })
@@ -48,8 +48,8 @@ describe('örnek 2: 2.5 ÜST (başlık boşlukla başlıyor)', () => {
     expect(parsed.rows).toHaveLength(20)
     expect(parsed.skipped).toEqual([])
     expect(parsed.headerLine).toBe(1)
-    expect(parsed.rows[0]).toEqual({ team: 'Crystal Palace FC', played: 13, hits: 9, percent: 69 })
-    expect(parsed.rows[16]).toEqual({ team: 'Fulham FC', played: 12, hits: 4, percent: 33 })
+    expect(parsed.rows[0]).toEqual({ team: 'Stonewick AFC', played: 15, hits: 12, percent: 80 })
+    expect(parsed.rows[15]).toEqual({ team: 'Pellham FC', played: 14, hits: 5, percent: 36 })
   })
 })
 
@@ -60,8 +60,8 @@ describe('örnek 3: şut (Takımlar sekmesi, "Oyuncu" başlığı, Logo tekrarı
   it('20 satır; "Ad LogoAd" temizlendi; ev/dep saklanmadı (Ev + Dep = Şutlar denetlendi)', () => {
     expect(rows).toHaveLength(20)
     expect(parsed.skipped).toEqual([])
-    expect(rows[0]).toEqual({ team: 'Brighton & Hove Albion', played: 13, shots: 171, goals: 26 })
-    expect(rows[6]).toEqual({ team: 'Tottenham Hotspur', played: 12, shots: 128, goals: 14 })
+    expect(rows[0]).toEqual({ team: 'Wyrmdale City', played: 15, shots: 202, goals: 14 })
+    expect(rows[14]).toEqual({ team: 'Dunmere Rovers', played: 14, shots: 145, goals: 14 })
     for (const r of rows) expect(r.team).not.toMatch(/Logo|\[|http/)
   })
 
@@ -102,39 +102,39 @@ describe('eşleşme: FC/AFC farkı mevcut normalizasyonla tolere edilir', () => 
 
   it('örnek eşleşmeler', () => {
     const byTeam = Object.fromEntries(rowMatches(toList('cleanSheet', CLEAN_SHEET_PL), PL_CSV_TEAMS, []).map((m) => [m.team, m.csvTeam]))
-    expect(byTeam['Hull City AFC']).toBe('Hull City')
-    expect(byTeam['AFC Bournemouth']).toBe('AFC Bournemouth')
-    expect(byTeam['Brighton & Hove Albion FC']).toBe('Brighton & Hove Albion')
+    expect(byTeam['Wyrmdale City AFC']).toBe('Wyrmdale City')
+    expect(byTeam['AFC Saltcliffe']).toBe('AFC Saltcliffe')
+    expect(byTeam['Marlow & Fenwick Athletic FC']).toBe('Marlow & Fenwick Athletic')
   })
 })
 
 describe('bozuk satırlar atlanır ve raporlanır', () => {
   const broken = [
     '#    Takım    O    Gol yememeden    GYM%',
-    '1    Arsenal FC    13    7    54%',
-    '2    Chelsea FC    13    15    54%', // sayı > O
-    '3    Fulham FC    12    3    40%', // yüzde tutmuyor
-    '4    Everton FC    13    4', // yüzde eksik
-    '5    Leeds United FC    13    yok    31%', // sayılar arasında metin
-    '6    Arsenal    13    7    54%', // aynı takım (FC farkı)
-    '7    13    4    31%', // ad yok
+    '1    Ravenport FC    15    8    53%',
+    '2    Quillford FC    15    17    53%', // sayı > O
+    '3    Pellham FC    14    4    45%', // yüzde tutmuyor
+    '4    Eastermoor FC    15    6', // yüzde eksik
+    '5    Oakhollow United FC    15    yok    33%', // sayılar arasında metin
+    '6    Ravenport    15    8    53%', // aynı takım (FC farkı)
+    '7    15    5    33%', // ad yok
     'Ara başlık',
-    '8    Liverpool FC    13    5    38%    43%    33%',
+    '8    Thornmouth FC    15    7    47%    50%    43%',
   ].join('\n')
 
   it('satır numarası, ham metin ve neden', () => {
     const parsed = parseTeamList(broken, 'cleanSheet')
-    expect(parsed.rows.map((r) => r.team)).toEqual(['Arsenal FC', 'Liverpool FC'])
+    expect(parsed.rows.map((r) => r.team)).toEqual(['Ravenport FC', 'Thornmouth FC'])
     expect(parsed.skipped.map((s) => [s.line, s.message])).toEqual([
-      [3, 'sayı geçersiz: 15 / 13'],
-      [4, 'yüzde tutmuyor: 3/12 ≠ %40'],
+      [3, 'sayı geçersiz: 17 / 15'],
+      [4, 'yüzde tutmuyor: 4/14 ≠ %45'],
       [5, 'O, sayı ve yüzde sütunları eksik'],
       [6, 'sayı sütunları arasında metin var'],
       [7, 'aynı takım ikinci kez'],
       [8, 'takım adı yok'],
       [9, 'sayı sütunu yok'],
     ])
-    expect(parsed.skipped[0].text).toBe('2    Chelsea FC    13    15    54%')
+    expect(parsed.skipped[0].text).toBe('2    Quillford FC    15    17    53%')
   })
 
   it('yanlış tür seçilirse satırlar atlanır (uydurulmaz)', () => {
@@ -147,8 +147,8 @@ describe('bozuk satırlar atlanır ve raporlanır', () => {
   })
 
   it('şut: Ev + Deplasman ≠ Şutlar ise satır atlanır', () => {
-    const parsed = parseTeamList('1    Arsenal    13    124    20    67    50', 'shots')
-    expect(parsed.skipped[0].message).toBe('Ev + Deplasman (67 + 50) Şutlar (124) ile tutmuyor')
+    const parsed = parseTeamList('1    Ravenport    15    183    22    113    60', 'shots')
+    expect(parsed.skipped[0].message).toBe('Ev + Deplasman (113 + 60) Şutlar (183) ile tutmuyor')
   })
 
   it('boş metin', () => {
@@ -158,52 +158,51 @@ describe('bozuk satırlar atlanır ve raporlanır', () => {
 
 describe('takım adı temizliği', () => {
   it('bağlantı, Logo tekrarı', () => {
-    expect(cleanTeamName('[Arsenal LogoArsenal](https://footystats.org/clubs/arsenal-fc-59)')).toBe('Arsenal')
-    expect(cleanTeamName('Arsenal Logo Arsenal')).toBe('Arsenal')
-    expect(cleanTeamName('Arsenal Logo')).toBe('Arsenal')
-    expect(cleanTeamName('AFC Bournemouth LogoAFC Bournemouth')).toBe('AFC Bournemouth')
-    expect(cleanTeamName('  Hull City   AFC ')).toBe('Hull City AFC')
+    expect(cleanTeamName('[Ravenport LogoRavenport](https://example.org/clubs/ravenport-fc-18)')).toBe('Ravenport')
+    expect(cleanTeamName('Ravenport Logo Ravenport')).toBe('Ravenport')
+    expect(cleanTeamName('Ravenport Logo')).toBe('Ravenport')
+    expect(cleanTeamName('AFC Saltcliffe LogoAFC Saltcliffe')).toBe('AFC Saltcliffe')
+    expect(cleanTeamName('  Wyrmdale City   AFC ')).toBe('Wyrmdale City AFC')
   })
 })
 
-describe('uçtan uca: örnek listelerle kart notları (Arsenal – Chelsea, 2.5 ÜST kartı)', () => {
+describe('uçtan uca: örnek listelerle kart notları (Ravenport – Quillford, 2.5 ÜST kartı)', () => {
   it('kalesini kapatma çelişkisi, 2.5 ÜST aynı yönde, şut', () => {
-    const match = makeMatch({}, { date: '2026-12-06', time: '17:00', league: PL, home: 'Arsenal', away: 'Chelsea' })
+    const match = makeMatch({}, { date: '2026-12-06', time: '17:00', league: PL, home: 'Ravenport', away: 'Quillford' })
     const lists = [toList('cleanSheet', CLEAN_SHEET_PL), toList('over25', OVER25_PL), toList('shots', SHOTS_PL)]
     const notes = teamNotes('over25', matchListing(match, [match], lists, []), new Date('2026-12-06T10:00:00.000Z'))
     expect(notes.map(noteLine)).toEqual([
-      'Çelişki: Ev Arsenal · Kalesini gole kapattığı maç: 7/13 (%54)',
-      'Aynı yönde: Dep Chelsea · 2.5 ÜST biten maç: 9/13 (%69)',
-      'Ev Arsenal · Maç başı şut: 9,5 (13 maç)',
-      'Dep Chelsea · Maç başı şut: 10,2 (13 maç)',
+      'Çelişki: Ev Ravenport · Kalesini gole kapattığı maç: 8/15 (%53)',
+      'Aynı yönde: Dep Quillford · 2.5 ÜST biten maç: 11/15 (%73)',
+      'Ev Ravenport · Maç başı şut: 12,2 (15 maç)',
+      'Dep Quillford · Maç başı şut: 11,9 (15 maç)',
     ])
   })
 
-  it('Fulham (O = 12, 2.5 ÜST %33) – Tottenham (kalesini kapatma 6/12): iki çelişki', () => {
-    const match = makeMatch({}, { date: '2026-12-06', time: '17:00', league: PL, home: 'Fulham', away: 'Tottenham Hotspur' })
+  it('Pellham (O = 14, 2.5 ÜST %36) – Dunmere (kalesini kapatma 8/14): iki çelişki', () => {
+    const match = makeMatch({}, { date: '2026-12-06', time: '17:00', league: PL, home: 'Pellham', away: 'Dunmere Rovers' })
     const lists = [toList('cleanSheet', CLEAN_SHEET_PL), toList('over25', OVER25_PL)]
     const notes = teamNotes('over25btts', matchListing(match, [match], lists, []), new Date('2026-12-06T10:00:00.000Z'))
     expect(notes.map(noteLine)).toEqual([
-      'Çelişki: Dep Tottenham Hotspur · Kalesini gole kapattığı maç: 6/12 (%50)',
-      'Çelişki: Ev Fulham · 2.5 ALT biten maç: 8/12 (%67)',
-      'Çelişki: Dep Tottenham Hotspur · 2.5 ALT biten maç: 9/12 (%75)',
+      'Çelişki: Dep Dunmere Rovers · Kalesini gole kapattığı maç: 8/14 (%57)',
+      'Çelişki: Ev Pellham · 2.5 ALT biten maç: 9/14 (%64)',
+      'Çelişki: Dep Dunmere Rovers · 2.5 ALT biten maç: 11/14 (%79)',
     ])
   })
 })
 
-describe('gerçek sayfa kopyası (İngilizce, "Ad Badge" + bağlantı)', () => {
-  it('kullanıcının verdiği 7 satır: hepsi okunur, "birden çok ad" yok, başlık geçilir', () => {
+describe('sayfa kopyasının biçimi (İngilizce, "Ad Badge" + bağlantı)', () => {
+  it('6 satır: hepsi okunur, "birden çok ad" yok, başlık geçilir', () => {
     const parsed = parseTeamList(CLEAN_SHEET_PL_EN_REAL, 'cleanSheet')
     expect(parsed.skipped).toEqual([])
     expect(parsed.headerLine).toBe(1)
     expect(parsed.rows).toEqual([
-      { team: 'Brighton & Hove Albion FC', played: 13, hits: 8, percent: 62 },
-      { team: 'Arsenal FC', played: 13, hits: 7, percent: 54 },
-      { team: 'Tottenham Hotspur FC', played: 12, hits: 6, percent: 50 },
-      { team: 'AFC Bournemouth', played: 13, hits: 5, percent: 38 },
-      { team: 'Liverpool FC', played: 13, hits: 5, percent: 38 },
-      { team: 'Hull City AFC', played: 13, hits: 4, percent: 31 },
-      { team: 'Ipswich Town FC', played: 13, hits: 0, percent: 0 },
+      { team: 'Dunmere Rovers FC', played: 14, hits: 8, percent: 57 },
+      { team: 'Ravenport FC', played: 15, hits: 8, percent: 53 },
+      { team: 'Marlow & Fenwick Athletic FC', played: 15, hits: 6, percent: 40 },
+      { team: 'Thornmouth FC', played: 15, hits: 4, percent: 27 },
+      { team: 'AFC Saltcliffe', played: 15, hits: 3, percent: 20 },
+      { team: 'Wyrmdale City AFC', played: 15, hits: 0, percent: 0 },
     ])
   })
 
@@ -228,46 +227,46 @@ describe('gerçek sayfa kopyası (İngilizce, "Ad Badge" + bağlantı)', () => {
 
   it('diğer ekler de (büyük/küçük harf duyarsız): Crest, Rozet, Amblem, logo, BADGE', () => {
     for (const alt of ['Crest', 'Rozet', 'Amblem', 'logo', 'BADGE', 'Emblem']) {
-      const text = `1    Arsenal FC ${alt}    [Arsenal FC](https://footystats.org/clubs/arsenal-fc-59)    13    7    54%    50%    57%`
+      const text = `1    Ravenport FC ${alt}    [Ravenport FC](https://example.org/clubs/ravenport-fc-18)    15    8    53%    50%    57%`
       const parsed = parseTeamList(text, 'cleanSheet')
       expect(parsed.skipped, alt).toEqual([])
-      expect(parsed.rows[0].team, alt).toBe('Arsenal FC')
+      expect(parsed.rows[0].team, alt).toBe('Ravenport FC')
     }
     expect(IMAGE_ALT_WORDS).toEqual(expect.arrayContaining(['logo', 'badge', 'crest', 'rozet', 'amblem']))
   })
 
   it('şut tablosu İngilizce sayfadan: "Team/MP/Shots/Goals" başlığı ve "Ad Badge" bağlantısı', () => {
-    const text = ['#    Team    MP    Shots    Goals    Home    Away', '1    [Brighton & Hove Albion Badge Brighton & Hove Albion](https://footystats.org/clubs/brighton-hove-albion-fc-209)    13    171    26    92    79'].join('\n')
+    const text = ['#    Team    MP    Shots    Goals    Home    Away', '1    [Marlow & Fenwick Athletic Badge Marlow & Fenwick Athletic](https://example.org/clubs/marlow-fenwick-athletic-fc-25)    15    153    19    78    75'].join('\n')
     const parsed = parseTeamList(text, 'shots')
-    expect(parsed).toMatchObject({ headerLine: 1, skipped: [], rows: [{ team: 'Brighton & Hove Albion', played: 13, shots: 171, goals: 26 }] })
+    expect(parsed).toMatchObject({ headerLine: 1, skipped: [], rows: [{ team: 'Marlow & Fenwick Athletic', played: 15, shots: 153, goals: 19 }] })
   })
 })
 
 describe('ad temizliği ve aynı takım kuralı', () => {
   it('sondaki ek sözcük silinir; ad içindeki benzer harf dizileri dokunulmaz', () => {
-    expect(cleanTeamName('Arsenal FC Badge')).toBe('Arsenal FC')
-    expect(cleanTeamName('Arsenal FC badge')).toBe('Arsenal FC')
-    expect(cleanTeamName('Arsenal Crest Arsenal')).toBe('Arsenal')
+    expect(cleanTeamName('Ravenport FC Badge')).toBe('Ravenport FC')
+    expect(cleanTeamName('Ravenport FC badge')).toBe('Ravenport FC')
+    expect(cleanTeamName('Ravenport Crest Ravenport')).toBe('Ravenport')
     expect(cleanTeamName('FC Armavir')).toBe('FC Armavir')
     expect(cleanTeamName('Logroñés')).toBe('Logroñés')
     expect(cleanTeamName('Crestwood United')).toBe('Crestwood United')
   })
 
   it('eşit ya da ön ek: tek takım; gerçekten farklı iki ad: "birden çok ad"', () => {
-    expect(sameTeamName('Arsenal FC', 'Arsenal')).toBe(true)
-    expect(sameTeamName('Brighton & Hove Albion FC', 'Brighton and Hove Albion')).toBe(true)
-    expect(sameTeamName('Tottenham Hotspur FC', 'Tottenham')).toBe(true)
-    expect(sameTeamName('Arsenal', 'Chelsea')).toBe(false)
-    expect(sameTeamName('Manchester City', 'Manchester United')).toBe(false)
-    const one = parseTeamList('1    Tottenham    [Tottenham Hotspur FC](https://x/y)    12    6    50%', 'cleanSheet')
-    expect(one.rows).toEqual([{ team: 'Tottenham Hotspur FC', played: 12, hits: 6, percent: 50 }])
+    expect(sameTeamName('Ravenport FC', 'Ravenport')).toBe(true)
+    expect(sameTeamName('Marlow & Fenwick Athletic FC', 'Marlow and Fenwick Athletic')).toBe(true)
+    expect(sameTeamName('Dunmere Rovers FC', 'Dunmere')).toBe(true)
+    expect(sameTeamName('Ravenport', 'Quillford')).toBe(false)
+    expect(sameTeamName('Northvale City', 'Northvale United')).toBe(false)
+    const one = parseTeamList('1    Dunmere    [Dunmere Rovers FC](https://x/y)    14    8    57%', 'cleanSheet')
+    expect(one.rows).toEqual([{ team: 'Dunmere Rovers FC', played: 14, hits: 8, percent: 57 }])
     // Ek sözcük olmadan iki farklı ad: "birden çok ad"
-    const two = parseTeamList('1    Arsenal FC    [Chelsea FC](https://x/y)    13    7    54%', 'cleanSheet')
-    expect(two.skipped[0].message).toBe('birden çok ad: Arsenal FC / Chelsea FC')
+    const two = parseTeamList('1    Ravenport FC    [Quillford FC](https://x/y)    15    8    53%', 'cleanSheet')
+    expect(two.skipped[0].message).toBe('birden çok ad: Ravenport FC / Quillford FC')
     // Ek sözcüklü hücre: alt metin + görünen ad tek takımın iki yazımı; farklı takımlara uyarsa eşleşmede belirsiz
-    const marked = parseTeamList('1    Arsenal FC Badge    [Chelsea FC](https://x/y)    13    7    54%', 'cleanSheet')
-    expect(marked).toMatchObject({ skipped: [], rows: [{ team: 'Chelsea FC', altTeam: 'Arsenal FC' }] })
-    expect(rowMatches(toList('cleanSheet', '1    Arsenal FC Badge    [Chelsea FC](https://x/y)    13    7    54%'), ['Arsenal', 'Chelsea'], [])).toEqual([{ team: 'Chelsea FC', csvTeam: null, reason: 'ambiguous' }])
+    const marked = parseTeamList('1    Ravenport FC Badge    [Quillford FC](https://x/y)    15    8    53%', 'cleanSheet')
+    expect(marked).toMatchObject({ skipped: [], rows: [{ team: 'Quillford FC', altTeam: 'Ravenport FC' }] })
+    expect(rowMatches(toList('cleanSheet', '1    Ravenport FC Badge    [Quillford FC](https://x/y)    15    8    53%'), ['Ravenport', 'Quillford'], [])).toEqual([{ team: 'Quillford FC', csvTeam: null, reason: 'ambiguous' }])
   })
 })
 
@@ -282,11 +281,11 @@ describe('başlık satırı: Türkçe ve İngilizce tanınır, tür tahmini yap�
     'Oyuncu    O    Şutlar    Goller    Ev Sahibi    Deplasman',
   ])('%s', (line) => {
     expect(isHeaderLine(line)).toBe(true)
-    expect(parseTeamList(`${line}\n1    Arsenal    13    7    54%`, 'cleanSheet')).toMatchObject({ headerLine: 1, skipped: [] })
+    expect(parseTeamList(`${line}\n1    Ravenport    15    8    53%`, 'cleanSheet')).toMatchObject({ headerLine: 1, skipped: [] })
   })
 
   it('veri satırı ya da takım adı başlık sayılmaz', () => {
-    expect(isHeaderLine('1    Arsenal FC    13    7    54%')).toBe(false)
+    expect(isHeaderLine('1    Ravenport FC    15    8    53%')).toBe(false)
     expect(isHeaderLine('Ara başlık')).toBe(false)
     expect(isHeaderLine('#')).toBe(false)
   })
@@ -298,21 +297,21 @@ describe('başlık satırı: Türkçe ve İngilizce tanınır, tür tahmini yap�
   })
 
   it('tür başlıktan çıkarılmaz: şut başlığıyla gelen oran satırları "cleanSheet" seçilince oran olarak okunur', () => {
-    const parsed = parseTeamList('#    Team    MP    Shots    Goals\n1    Arsenal    13    7    54%', 'cleanSheet')
-    expect(parsed.rows).toEqual([{ team: 'Arsenal', played: 13, hits: 7, percent: 54 }])
+    const parsed = parseTeamList('#    Team    MP    Shots    Goals\n1    Ravenport    15    8    53%', 'cleanSheet')
+    expect(parsed.rows).toEqual([{ team: 'Ravenport', played: 15, hits: 8, percent: 53 }])
   })
 })
 
 describe('La Liga: alt metin uzun resmî ad, görünen ad kısa ad ("Real Racing Club de Santander Badge Racing Santander")', () => {
   const LL = 'Spain · La Liga'
   const names = BIG3_NAMES[LL]
-  /** Kullanıcının verdiği 5 satır, aynen (tek boşluklu kopya) */
+  /** 5 satır (tek boşluklu kopya); ad yazımları gerçek, sayılar uydurma */
   const FIVE = [
-    'Real Racing Club de Santander Badge Racing Santander 14 12 86% 100% 71%',
-    'Club Atlético de Madrid Badge Atlético Madrid 15 11 73% 67% 78%',
-    'Reial Club Deportiu Espanyol Badge RCD Espanyol 14 6 43% 43% 43%',
-    'Real Club Celta de Vigo Badge Celta de Vigo 14 6 43% 50% 33%',
-    'Real Club Deportivo de La Coruña Badge Deportivo La Coruña 14 6 43% 43% 43%',
+    'Real Racing Club de Santander Badge Racing Santander 17 6 35% 44% 25%',
+    'Club Atlético de Madrid Badge Atlético Madrid 16 5 31% 25% 38%',
+    'Reial Club Deportiu Espanyol Badge RCD Espanyol 17 9 53% 63% 44%',
+    'Real Club Celta de Vigo Badge Celta de Vigo 17 8 47% 50% 44%',
+    'Real Club Deportivo de La Coruña Badge Deportivo La Coruña 17 3 18% 22% 13%',
   ]
   const split = (line: string) => /^(.+?) Badge (.+?) (\d+ .*)$/.exec(line)!
   /** Sekmeli düz kopya ("Uzun Ad Badge<TAB>Kısa Ad<TAB>…") */
@@ -323,14 +322,14 @@ describe('La Liga: alt metin uzun resmî ad, görünen ad kısa ad ("Real Racing
   /** Markdown kopya ("Uzun Ad Badge    [Kısa Ad](bağlantı)    …") */
   const markdown = FIVE.map((l, i) => {
     const [, alt, visible, rest] = split(l)
-    return [String(i + 1), `${alt} Badge`, `[${visible}](https://footystats.org/clubs/x-${i})`, ...rest.split(' ')].join('    ')
+    return [String(i + 1), `${alt} Badge`, `[${visible}](https://example.org/clubs/x-${i})`, ...rest.split(' ')].join('    ')
   })
   const expected = [
-    { team: 'Racing Santander', altTeam: 'Real Racing Club de Santander', played: 14, hits: 12, percent: 86 },
-    { team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 15, hits: 11, percent: 73 },
-    { team: 'RCD Espanyol', altTeam: 'Reial Club Deportiu Espanyol', played: 14, hits: 6, percent: 43 },
-    { team: 'Celta de Vigo', altTeam: 'Real Club Celta de Vigo', played: 14, hits: 6, percent: 43 },
-    { team: 'Deportivo La Coruña', altTeam: 'Real Club Deportivo de La Coruña', played: 14, hits: 6, percent: 43 },
+    { team: 'Racing Santander', altTeam: 'Real Racing Club de Santander', played: 17, hits: 6, percent: 35 },
+    { team: 'Atlético Madrid', altTeam: 'Club Atlético de Madrid', played: 16, hits: 5, percent: 31 },
+    { team: 'RCD Espanyol', altTeam: 'Reial Club Deportiu Espanyol', played: 17, hits: 9, percent: 53 },
+    { team: 'Celta de Vigo', altTeam: 'Real Club Celta de Vigo', played: 17, hits: 8, percent: 47 },
+    { team: 'Deportivo La Coruña', altTeam: 'Real Club Deportivo de La Coruña', played: 17, hits: 3, percent: 18 },
   ]
 
   for (const [label, lines] of [['tek boşluklu', FIVE], ['sekmeli', tabbed], ['markdown bağlantılı', markdown]] as const) {
@@ -347,7 +346,7 @@ describe('La Liga: alt metin uzun resmî ad, görünen ad kısa ad ("Real Racing
   }
 
   it('görünen ad eşleşmezse alt metin adı denenir; ikisi de eşleşmezse "takım adı bulunamadı"', () => {
-    const rows = parseTeamList(['Club Atlético de Madrid Badge Atleti 15 11 73%', 'Kulüp Yok Badge Hiç Yok 15 11 73%'].join('\n'), 'cleanSheet').rows
+    const rows = parseTeamList(['Club Atlético de Madrid Badge Atleti 16 5 31%', 'Kulüp Yok Badge Hiç Yok 16 5 31%'].join('\n'), 'cleanSheet').rows
     const aliases = [{ id: `${LL}|Atlético Madrid`, league: LL, csvTeam: 'Atlético Madrid', tableTeam: 'Club Atlético de Madrid' }]
     expect(rowMatches({ league: LL, rows }, names.csv, aliases)).toEqual([
       { team: 'Atleti', csvTeam: 'Atlético Madrid', kind: 'alias' },
@@ -370,16 +369,16 @@ describe('La Liga: alt metin uzun resmî ad, görünen ad kısa ad ("Real Racing
 
 describe('Ligue 1: ek sözcüğü kesilmiş alt metin ("OGC Nice Côte d" / "Nice")', () => {
   const L1 = 'France · Ligue 1'
-  /** Yedekteki Ligue 1 takımları (3 Aralık; Lens, Auxerre ve Angers'ın veride maçı yok) */
+  /** Ligue 1 takım adları (Lens, Auxerre ve Angers bilerek yok) */
   const L1_CSV = ['Brest', 'Le Havre', 'Le Mans', 'Lille', 'Lorient', 'Monaco', 'Nice', 'Olympique Lyonnais', 'Olympique Marseille', 'PSG', 'Paris', 'Rennes', 'Strasbourg', 'Toulouse', 'Troyes']
-  /** Yedekte atlanan satırların ham metni, aynen (sekmeli): alt metin kesme işaretinde kesik, "Badge" yok */
-  const RAW = ['5\tOGC Nice Côte d\tNice\t12\t8\t67%\t71%\t60%', '12\tAngers Sporting Club de l\tAngers SCO\t12\t6\t50%\t43%\t60%']
+  /** Atlanan satırların biçimi (sekmeli; sayılar uydurma): alt metin kesme işaretinde kesik, "Badge" yok */
+  const RAW = ['5\tOGC Nice Côte d\tNice\t15\t4\t27%\t14%\t38%', '12\tAngers Sporting Club de l\tAngers SCO\t15\t11\t73%\t88%\t57%']
   const expected = [
-    { team: 'Nice', altTeam: 'OGC Nice Côte d', played: 12, hits: 8, percent: 67 },
-    { team: 'Angers SCO', altTeam: 'Angers Sporting Club de l', played: 12, hits: 6, percent: 50 },
+    { team: 'Nice', altTeam: 'OGC Nice Côte d', played: 15, hits: 4, percent: 27 },
+    { team: 'Angers SCO', altTeam: 'Angers Sporting Club de l', played: 15, hits: 11, percent: 73 },
   ]
 
-  for (const [label, text] of [['sekmeli (ham)', RAW.join('\n')], ['dört boşluklu', RAW.join('\n').replace(/\t/g, '    ')], ['markdown', RAW.map((l) => l.replace(/\t(Nice|Angers SCO)\t/, '\t[$1](https://footystats.org/clubs/x)\t')).join('\n')]] as const) {
+  for (const [label, text] of [['sekmeli (ham)', RAW.join('\n')], ['dört boşluklu', RAW.join('\n').replace(/\t/g, '    ')], ['markdown', RAW.map((l) => l.replace(/\t(Nice|Angers SCO)\t/, '\t[$1](https://example.org/clubs/x)\t')).join('\n')]] as const) {
     it(`${label}: iki satır okunur, uyarı yok; Nice verideki "Nice"a eşleşir`, () => {
       const parsed = parseTeamList(text, 'over25')
       expect(parsed.skipped).toEqual([])
@@ -405,7 +404,7 @@ describe('Ligue 1: ek sözcüğü kesilmiş alt metin ("OGC Nice Côte d" / "Nic
   })
 
   it('kesme işaretli tam alt metin ayrıştırıcıda kesilmez', () => {
-    for (const text of ["5\tOGC Nice Côte d'Azur Badge\tNice\t12\t8\t67%", '5 OGC Nice Côte d’Azur Badge Nice 12 8 67%']) {
+    for (const text of ["5\tOGC Nice Côte d'Azur Badge\tNice\t15\t4\t27%", '5 OGC Nice Côte d’Azur Badge Nice 15 4 27%']) {
       expect(parseTeamList(text, 'over25').rows[0]).toMatchObject({ team: 'Nice', altTeam: expect.stringMatching(/^OGC Nice Côte d['’]Azur$/) })
     }
   })
@@ -415,21 +414,21 @@ describe('ek sözcüksüz iki ad: yalnızca ayırt edici ortak sözcük varsa te
   it('ayırt edici sözcük kuralı', () => {
     expect(shareDistinctiveWord('OGC Nice Côte d', 'Nice')).toBe(true)
     expect(shareDistinctiveWord('Angers Sporting Club de l', 'Angers SCO')).toBe(true)
-    expect(shareDistinctiveWord('Arsenal FC', 'Chelsea FC')).toBe(false)
+    expect(shareDistinctiveWord('Ravenport FC', 'Quillford FC')).toBe(false)
     expect(shareDistinctiveWord('Real Madrid', 'Real Betis')).toBe(false)
     expect(shareDistinctiveWord('Olympique Lyonnais', 'Olympique Marseille')).toBe(false)
     expect(shareDistinctiveWord('Sporting Club de l', 'Club de Foot')).toBe(false)
   })
 
   it('gerçekten farklı adlar yine "birden çok ad"', () => {
-    for (const [a, b] of [['Arsenal FC', 'Chelsea FC'], ['Real Madrid', 'Real Betis'], ['Olympique Lyonnais', 'Olympique Marseille']]) {
-      expect(parseTeamList(`1\t${a}\t${b}\t13\t7\t54%`, 'cleanSheet').skipped[0].message, `${a}/${b}`).toBe(`birden çok ad: ${a} / ${b}`)
+    for (const [a, b] of [['Ravenport FC', 'Quillford FC'], ['Real Madrid', 'Real Betis'], ['Olympique Lyonnais', 'Olympique Marseille']]) {
+      expect(parseTeamList(`1\t${a}\t${b}\t15\t8\t53%`, 'cleanSheet').skipped[0].message, `${a}/${b}`).toBe(`birden çok ad: ${a} / ${b}`)
     }
   })
 
   it('ortak sözcük var ama iki ad verideki iki AYRI takıma uyuyor: okunur, eşleşmede belirsiz', () => {
-    const parsed = parseTeamList('1\tManchester City\tManchester United\t13\t7\t54%', 'cleanSheet')
-    expect(parsed.rows).toEqual([{ team: 'Manchester United', altTeam: 'Manchester City', played: 13, hits: 7, percent: 54 }])
-    expect(rowMatches({ league: 'England · Premier League', rows: parsed.rows }, PL_CSV_TEAMS, [])).toEqual([{ team: 'Manchester United', csvTeam: null, reason: 'ambiguous' }])
+    const parsed = parseTeamList('1\tNorthvale City\tNorthvale United\t15\t8\t53%', 'cleanSheet')
+    expect(parsed.rows).toEqual([{ team: 'Northvale United', altTeam: 'Northvale City', played: 15, hits: 8, percent: 53 }])
+    expect(rowMatches({ league: 'England · Premier League', rows: parsed.rows }, PL_CSV_TEAMS, [])).toEqual([{ team: 'Northvale United', csvTeam: null, reason: 'ambiguous' }])
   })
 })

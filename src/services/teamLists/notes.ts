@@ -121,7 +121,7 @@ export function noteParts(note: FrozenTeamNote): { label: string; value: string;
 }
 
 /**
- * Satırın tam metni (ekran okuyucu ve testler için): "Çelişki: Ev Arsenal · Kalesini gole kapattığı maç: 7/13 (%54)".
+ * Satırın tam metni (ekran okuyucu ve testler için): "Çelişki: Ev Takım A · Kalesini gole kapattığı maç: 8/15 (%53)".
  * Takım adı maç verisindeki (CSV) yazımdır; kaynak listenin yazımı ("Bayern München") kartta görünmez.
  */
 export function noteLine(note: TeamNote): string {
