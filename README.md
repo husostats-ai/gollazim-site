@@ -97,6 +97,7 @@ Genişletme noktaları:
 
 - **Yeni kategori:** `src/config/categories.ts`'e bir kayıt, `src/services/analysis/calculators/` altına bir hesaplayıcı, `src/services/results/evaluator.ts`'e kazanma kuralı. Menü, eşik ayarı, görsel ve istatistik kendiliğinden gelir.
 - **Yeni CSV kolonu veya farklı kolon adı:** `src/config/columnAliases.ts`.
+- **Gizli AI ARAŞTIRMA sekmesi:** Admin'deki AI ARAŞTIRMA sekmesi (HAM VERİ KARŞILAŞTIRMA ve prompt üreticisi) 25 Aralık 2026'da gizlendi; kodu ve testleri duruyor. Geri açmak için `src/config/adminTabs.ts`'teki `SHOW_AI_RESEARCH_TAB` sabitini `true` yapın ve admin sitesini yeniden yayınlayın (`src/config/adminTabs.test.ts` görünen sekmeleri de sınar, birlikte güncellenir). AI ANALİZİ sayfası bundan bağımsızdır.
 - **Sunucuya (ör. Supabase) geçiş:** `src/services/data/types.ts`'teki arayüzleri uygulayan yeni dosyalar yazıp `src/services/data/index.ts`'teki import'ları değiştirmek yeterlidir.
 
 ## Ortam değişkenleri

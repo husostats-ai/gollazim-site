@@ -4,7 +4,7 @@
 //
 // Denenenler: varsayılan sekme, sekme geçişi, adresteki ?sekme=…, yenilemede sekme, her bölümün
 // tam bir sekmede olması, gizli sekmede durumun korunması (yapıştırma alanları, lig tablosu
-// önizlemesi, AI cevap kutusu, bir kez gösterilen şifre), "yüklenen dosyalar" son 3 ve
+// önizlemesi, sekme açıksa AI cevap kutusu, bir kez gösterilen şifre), "yüklenen dosyalar" son 3 ve
 // "yayın geçmişi" son 5 sınırı (veri silinmeden), sekme rozetleri, üstteki yayın durumu satırı
 // ve yatay taşma (390, 360 ve 1280 px).
 // Tarayıcı geçici bir profille açılır; kullanıcının tarayıcı verisine dokunulmaz. Test üyesinin
@@ -35,12 +35,17 @@ const shots = join(outDir, 'ekran')
 mkdirSync(shots, { recursive: true })
 const puppeteer = createRequire(join(resolve(process.env.PUPPETEER_DIR ?? join(homedir(), 'araclar', 'puppeteer-chrome107')), 'x.js'))('puppeteer-core')
 
+// AI ARAŞTIRMA sekmesi bayrakla gizlidir (adminTabs.ts, SHOW_AI_RESEARCH_TAB); deneme bayrağın kaynaktaki değerine uyar.
+const flag = /SHOW_AI_RESEARCH_TAB: boolean = (true|false)/.exec(readFileSync(new URL('../src/config/adminTabs.ts', import.meta.url), 'utf8'))
+if (!flag) throw new Error('src/config/adminTabs.ts içinde SHOW_AI_RESEARCH_TAB bulunamadı.')
+const AI_TAB = flag[1] === 'true'
+
 // Bölüm başlıkları ve sekmeleri (src/config/adminTabs.ts ile aynı olmalı; fark bu denemeyi düşürür).
 const TABS = {
   gunluk: { label: 'GÜNLÜK', titles: ['CSV YÜKLE', 'LİG TABLOSU YAPIŞTIR', 'TAKIM LİSTELERİ YAPIŞTIR', 'GÜNÜN ÖNE ÇIKANLARI', 'SERİ TAKİBİ', 'GÖRSEL OLUŞTUR'] },
-  uyeler: { label: 'ÜYELER', titles: ['ÜYE SAYFASI: YAYINLA', 'ÜYE SAYFASI: ÜYELER', 'ÜYE SAYFASI: ÜYE ANAHTAR YEDEĞİ', 'AYARLAR: ÜYE SAYFASI METİNLERİ'] },
-  ai: { label: 'AI ARAŞTIRMA', titles: ['HAM VERİ KARŞILAŞTIRMA'] },
-  veri: { label: 'VERİ-YEDEK', titles: ['VERİ YEDEĞİ', 'MAÇLARI DÜZENLE', 'EŞİK DEĞERLERİ', 'AYARLAR: PİYASA ÇELİŞKİSİ SINIRI', 'AYARLAR: GÖRSEL VE AÇIKLAMA METİNLERİ'] },
+  uyeler: { label: 'ÜYELER', titles: ['ÜYE SAYFASI: YAYINLA', 'ÜYE SAYFASI: ÜYELER', 'ÜYE SAYFASI: ÜYE ANAHTAR YEDEĞİ', 'AYARLAR: ÜYE SAYFASI METİNLERİ', 'ÖRNEK SAYFA (HERKESE AÇIK)'] },
+  ...(AI_TAB && { ai: { label: 'AI ARAŞTIRMA', titles: ['HAM VERİ KARŞILAŞTIRMA'] } }),
+  veri: { label: 'VERİ-YEDEK', titles: ['VERİ YEDEĞİ', 'MAÇLARI DÜZENLE', 'EŞİK DEĞERLERİ', 'AYARLAR: PİYASA ÇELİŞKİSİ SINIRI', 'team-logo-setting', 'AYARLAR: GÖRSEL VE AÇIKLAMA METİNLERİ'] },
 }
 const TAB_IDS = Object.keys(TABS)
 
@@ -165,11 +170,12 @@ try {
   await go('/admin')
   await page.waitForSelector(sel('admin-tabs'))
   const initial = await tabState()
-  step('varsayılan sekme GÜNLÜK; diğer üç panel gizli', onlyTab(initial, 'gunluk'), initial.displays)
-  step('gizli panelde hidden, "grid" sınıfına rağmen display:none (Chrome 107); açık panel grid', initial.displays === 'grid,none,none,none', initial.displays)
+  step('varsayılan sekme GÜNLÜK; diğer paneller gizli', onlyTab(initial, 'gunluk'), initial.displays)
+  step('gizli panelde hidden, "grid" sınıfına rağmen display:none (Chrome 107); açık panel grid', initial.displays === TAB_IDS.map((_, i) => (i === 0 ? 'grid' : 'none')).join(), initial.displays)
   const labels = await page.$$eval(`${sel('admin-tabs')} [role=tab]`, (els) => els.map((el) => el.textContent.trim()))
-  step('dört sekme: GÜNLÜK / ÜYELER / AI ARAŞTIRMA / VERİ-YEDEK', labels.join(' / ') === TAB_IDS.map((id) => TABS[id].label).join(' / '), labels.join(' / '))
-  for (const id of ['uyeler', 'ai', 'veri', 'gunluk']) {
+  step(`${TAB_IDS.length} sekme: ${TAB_IDS.map((id) => TABS[id].label).join(' / ')}`, labels.join(' / ') === TAB_IDS.map((id) => TABS[id].label).join(' / '), labels.join(' / '))
+  if (!AI_TAB) step('AI ARAŞTIRMA gizli: sekmesi, paneli ve HAM VERİ KARŞILAŞTIRMA sayfada yok', await page.evaluate(() => !document.querySelector('[data-testid="admin-tab-ai"], [data-testid="admin-panel-ai"], [data-testid="raw-compare"]')))
+  for (const id of [...TAB_IDS.slice(1), 'gunluk']) {
     await openTab(id)
     const state = await tabState()
     const wanted = id === 'gunluk' ? '#/admin' : `#/admin?sekme=${id}`
@@ -179,18 +185,18 @@ try {
   await openTab('uyeler')
   step('sekme açıkken üst menüde ADMİN aktif kalıyor (HashRouter ile çakışma yok)', (await menuActive()) === 'ADMİN', await menuActive())
   const historyBefore = await page.evaluate(() => history.length)
-  await openTab('ai')
+  await openTab('gunluk')
   await openTab('veri')
   step('sekme değişimi tarayıcı geçmişine kayıt eklemiyor (geri tuşu sekmelerde dolaşmaz)', (await page.evaluate(() => history.length)) === historyBefore, `${historyBefore}`)
   await page.reload({ waitUntil: 'networkidle0' })
   await page.waitForSelector(sel('admin-tabs'))
   step('yenilemede aynı sekme (VERİ-YEDEK) açılıyor', onlyTab(await tabState(), 'veri') && (await hash()) === '#/admin?sekme=veri', await hash())
-  for (const bad of ['olmayan', '', 'UYELER', 'veriler']) {
+  for (const bad of ['olmayan', '', 'UYELER', 'veriler', ...(AI_TAB ? [] : ['ai'])]) {
     await go(`/admin?sekme=${bad}`)
     await page.waitForSelector(sel('admin-tabs'))
-    step(`bilinmeyen/boş parametre (?sekme=${bad}) → GÜNLÜK`, onlyTab(await tabState(), 'gunluk'))
+    step(`bilinmeyen/boş/gizli parametre (?sekme=${bad}) → GÜNLÜK`, onlyTab(await tabState(), 'gunluk'))
   }
-  for (const id of ['uyeler', 'ai']) {
+  for (const id of TAB_IDS.slice(1)) {
     await go(`/admin?sekme=${id}`)
     await page.waitForSelector(sel('admin-tabs'))
     step(`doğrudan adres ?sekme=${id} → ${TABS[id].label}`, onlyTab(await tabState(), id))
@@ -233,14 +239,15 @@ try {
       Object.fromEntries(
         ids.map((id) => [
           id,
-          [...document.querySelector(`[data-testid="admin-panel-${id}"]`).children].map((card) => (card.querySelector('h2, summary')?.textContent ?? '?').trim()),
+          [...document.querySelector(`[data-testid="admin-panel-${id}"]`).children].map((card) => (card.querySelector('h2, summary')?.textContent ?? card.dataset.testid ?? '?').trim()),
         ]),
       ),
     TAB_IDS,
   )
   for (const id of TAB_IDS) step(`${TABS[id].label}: ${TABS[id].titles.length} kart, beklenen sırada`, placed[id].join('|') === TABS[id].titles.join('|'), placed[id].join(' · '))
   const all = Object.values(placed).flat()
-  step('15 bölümün hepsi sayfada ve her biri tam bir kez', all.length === 15 && new Set(all).size === 15 && !all.includes('?'), `${all.length} kart`)
+  const expected = TAB_IDS.flatMap((id) => TABS[id].titles).length
+  step(`${expected} kartın hepsi sayfada ve her biri tam bir kez`, all.length === expected && new Set(all).size === expected && !all.includes('?'), `${all.length} kart`)
   const outside = await page.$$eval('main > section, main > details', (els) => els.length)
   step('sekmelerin dışında kalan kart yok', outside === 0, `${outside}`)
 
@@ -267,13 +274,16 @@ try {
   await page.waitForSelector(sel('league-preview-result'))
   const leagueBefore = { text: await value('league-text'), preview: await text('league-preview-result') }
 
-  await openTab('ai')
-  await page.$eval(sel('raw-compare'), (el) => (el.open = true))
-  const rawAnswer = '#1 | SON | Deneme FC | 01.10.2026 | Rakip SK | İÇ | 2-1 | İY 1-0 | LİG | kaynak\n#1 | TOPLAM | Deneme FC | oynanan 4 | 2-1-1 | 6-4 | 7 puan | lig sırası 3 | kaynak'
-  await setValue('raw-text-A', rawAnswer)
-  await setValue('raw-label-A', 'Deneme AI')
-  await sleep(150)
-  const rawBefore = { text: await value('raw-text-A'), label: await value('raw-label-A'), summary: await text('raw-summary-A'), matches: (await page.$$(sel('raw-match'))).length }
+  let rawBefore = null
+  if (AI_TAB) {
+    await openTab('ai')
+    await page.$eval(sel('raw-compare'), (el) => (el.open = true))
+    const rawAnswer = '#1 | SON | Deneme FC | 01.10.2026 | Rakip SK | İÇ | 2-1 | İY 1-0 | LİG | kaynak\n#1 | TOPLAM | Deneme FC | oynanan 4 | 2-1-1 | 6-4 | 7 puan | lig sırası 3 | kaynak'
+    await setValue('raw-text-A', rawAnswer)
+    await setValue('raw-label-A', 'Deneme AI')
+    await sleep(150)
+    rawBefore = { text: await value('raw-text-A'), label: await value('raw-label-A'), summary: await text('raw-summary-A'), matches: (await page.$$(sel('raw-match'))).length }
+  }
 
   await openTab('uyeler')
   await setValue('member-add-username', 'sekme1')
@@ -291,7 +301,7 @@ try {
   const hiddenNow = await page.evaluate((p) => ({ onScreen: document.body.innerText.includes(p), inDom: document.body.textContent.includes(p) }), password)
   step('başka sekmedeyken şifre ekranda görünmez ama bellekte durur; ÜYELER rozeti yanık', !hiddenNow.onScreen && hiddenNow.inDom && (await page.$(sel('admin-tab-badge-uyeler'))) !== null)
   // Sekmeler iki tur dolaşılır.
-  for (const id of ['gunluk', 'ai', 'uyeler', 'veri', 'ai', 'gunluk', 'veri', 'uyeler']) await openTab(id)
+  for (const id of [...TAB_IDS, ...TAB_IDS.toReversed(), 'uyeler']) await openTab(id)
 
   const issuedAfter = await page.$eval(sel('member-issued-password'), (el) => ({ text: el.textContent.trim(), shown: el.getClientRects().length > 0 })).catch(() => null)
   step('açık şifre kutusu sekme değişiminden sonra duruyor (aynı şifre, görünür)', issuedAfter?.text === password && issuedAfter.shown && password.length > 10)
@@ -300,9 +310,11 @@ try {
   await openTab('gunluk')
   const leagueAfter = { text: await value('league-text'), preview: await text('league-preview-result').catch(() => null) }
   step('lig tablosu metni ve önizlemesi duruyor', leagueAfter.text === leagueBefore.text && leagueAfter.preview === leagueBefore.preview && leagueBefore.text.length > 20, leagueBefore.preview.slice(0, 70))
-  await openTab('ai')
-  const rawAfter = { text: await value('raw-text-A'), label: await value('raw-label-A'), summary: await text('raw-summary-A'), matches: (await page.$$(sel('raw-match'))).length, open: await page.$eval(sel('raw-compare'), (el) => el.open) }
-  step('AI cevap kutusu, etiketi, özeti ve karşılaştırma kartları duruyor; bölüm açık kaldı', rawAfter.text === rawBefore.text && rawAfter.label === 'Deneme AI' && rawAfter.summary === rawBefore.summary && rawAfter.matches === rawBefore.matches && rawAfter.matches > 0 && rawAfter.open, `${rawAfter.summary} · ${rawAfter.matches} maç kartı`)
+  if (AI_TAB) {
+    await openTab('ai')
+    const rawAfter = { text: await value('raw-text-A'), label: await value('raw-label-A'), summary: await text('raw-summary-A'), matches: (await page.$$(sel('raw-match'))).length, open: await page.$eval(sel('raw-compare'), (el) => el.open) }
+    step('AI cevap kutusu, etiketi, özeti ve karşılaştırma kartları duruyor; bölüm açık kaldı', rawAfter.text === rawBefore.text && rawAfter.label === 'Deneme AI' && rawAfter.summary === rawBefore.summary && rawAfter.matches === rawBefore.matches && rawAfter.matches > 0 && rawAfter.open, `${rawAfter.summary} · ${rawAfter.matches} maç kartı`)
+  }
   await openTab('veri')
   step('kaydedilmemiş ayar taslağı (piyasa çelişkisi sınırı) duruyor', (await value('market-conflict-limit')) === '37')
 
@@ -320,7 +332,7 @@ try {
   await tap('member-key-reminder-open')
   const keyLanding = await landed('member-admin-keybackup')
   step('anahtar yedeği bandındaki düğme ÜYELER sekmesini açıp yedek kartına kaydırıyor', onlyTab(await tabState(), 'uyeler') && keyLanding.inView, `kart üstü ${keyLanding.top}px, menü altı ${keyLanding.header}px`)
-  await openTab('ai')
+  await openTab('veri')
   await page.evaluate(() => window.scrollTo(0, 0))
   await tap('admin-publish-shortcut')
   const publishLanding = await landed('member-admin-publish')
@@ -352,9 +364,9 @@ try {
     const rows = new Set(bar.tabs.map((t) => t.top)).size
     const detail = bar.tabs.map((t) => `${t.label} ${t.width}px/${t.lines} satır`).join(' · ')
     step(`${name}: sekme çubuğu ekrana sığıyor; kaydırma ve kırpılan etiket yok`, bar.right <= bar.inner && bar.left >= 0 && !bar.scrolls && bar.tabs.every((t) => !t.clipped), `içerik ${bar.inner}px · ${detail}`)
-    // Dört sekme: telefonda en çok iki sıra (düğmeler alt satıra iner), geniş ekranda tek sıra; etiket hiçbir zaman kırılmaz
+    // Telefonda en çok iki sıra (düğmeler alt satıra iner), geniş ekranda tek sıra; etiket hiçbir zaman kırılmaz
     if (mobile) step(`${name}: sekmeler en çok iki sırada ve hiçbir etiket iki satıra kırılmadı (iki rozet de yanıkken)`, rows <= 2 && bar.tabs.every((t) => t.lines === 1), `${rows} sıra · ${detail}`)
-    if (width === 1280) step(`${name}: dört sekme tek sırada ve hiçbir etiket iki satıra kırılmadı (iki rozet de yanıkken)`, rows === 1 && bar.tabs.every((t) => t.lines === 1), detail)
+    if (width === 1280) step(`${name}: sekmeler tek sırada ve hiçbir etiket iki satıra kırılmadı (iki rozet de yanıkken)`, rows === 1 && bar.tabs.every((t) => t.lines === 1), detail)
     for (const id of TAB_IDS) {
       await openTab(id)
       const size = await overflow()

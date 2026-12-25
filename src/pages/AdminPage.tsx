@@ -102,7 +102,7 @@ export default function AdminPage() {
       <AdminBehindMain />
       <MemberKeyReminder onOpen={() => openCard('uyeler', 'member-admin-keybackup')} />
       {memberData && <AdminPublishStatus publications={memberData.publications} siteStatus={siteStatus} onOpen={() => openCard('uyeler', 'member-admin-publish')} />}
-      {/* Dört sekmenin içeriği de açık kalır, aktif olmayan gizlenir: sekme değiştirince
+      {/* Bütün sekmelerin içeriği açık kalır, aktif olmayan gizlenir: sekme değiştirince
           kaydedilmemiş metinler, önizlemeler ve bir kez gösterilen şifreler kaybolmaz. */}
       {ADMIN_TABS.map((tab) => (
         <div key={tab.id} role="tabpanel" id={adminPanelId(tab.id)} aria-labelledby={adminTabId(tab.id)} hidden={tab.id !== active} data-testid={adminPanelId(tab.id)} className="grid grid-cols-1 gap-4">

@@ -3,7 +3,18 @@
 
 export type AdminTabId = 'gunluk' | 'uyeler' | 'ai' | 'veri'
 
-export const ADMIN_TABS: { id: AdminTabId; label: string }[] = [
+/**
+ * AI ARAŞTIRMA sekmesi (HAM VERİ KARŞILAŞTIRMA) admin'de gösterilsin mi. 25 Aralık 2026'da gizlendi; kodu ve testleri
+ * duruyor. Geri açmak için true yapın. AI ANALİZİ sayfası bundan bağımsızdır.
+ */
+export const SHOW_AI_RESEARCH_TAB: boolean = false
+
+interface AdminTab {
+  id: AdminTabId
+  label: string
+}
+
+const ALL_TABS: AdminTab[] = [
   { id: 'gunluk', label: 'GÜNLÜK' },
   { id: 'uyeler', label: 'ÜYELER' },
   { id: 'ai', label: 'AI ARAŞTIRMA' },
@@ -33,8 +44,14 @@ export type AdminSectionId =
   | 'marketLimit'
   | 'storyTexts'
 
+interface AdminSection {
+  id: AdminSectionId
+  tab: AdminTabId
+  title: string
+}
+
 /** Bölümler, sayfada çizildikleri sırayla. Her bölüm tam bir sekmededir. */
-export const ADMIN_SECTIONS: { id: AdminSectionId; tab: AdminTabId; title: string }[] = [
+const ALL_SECTIONS: AdminSection[] = [
   { id: 'upload', tab: 'gunluk', title: 'CSV YÜKLE' },
   { id: 'league', tab: 'gunluk', title: 'LİG TABLOSU YAPIŞTIR' },
   { id: 'teamLists', tab: 'gunluk', title: 'TAKIM LİSTELERİ YAPIŞTIR' },
@@ -55,7 +72,15 @@ export const ADMIN_SECTIONS: { id: AdminSectionId; tab: AdminTabId; title: strin
   { id: 'storyTexts', tab: 'veri', title: 'AYARLAR: GÖRSEL VE AÇIKLAMA METİNLERİ' },
 ]
 
-/** Adresteki sekme değerini okur; boş ya da bilinmeyen değer GÜNLÜK sayılır. */
+/** Gösterilen sekmeler ve bölümleri; AI ARAŞTIRMA yalnızca bayrak açıkken vardır */
+export function adminLayout(showAiResearch: boolean): { tabs: AdminTab[]; sections: AdminSection[] } {
+  const shown = (tab: AdminTabId) => tab !== 'ai' || showAiResearch
+  return { tabs: ALL_TABS.filter((tab) => shown(tab.id)), sections: ALL_SECTIONS.filter((section) => shown(section.tab)) }
+}
+
+export const { tabs: ADMIN_TABS, sections: ADMIN_SECTIONS } = adminLayout(SHOW_AI_RESEARCH_TAB)
+
+/** Adresteki sekme değerini okur; boş, bilinmeyen ya da gizli sekme GÜNLÜK sayılır. */
 export const parseAdminTab = (value: string | null | undefined): AdminTabId => ADMIN_TABS.find((tab) => tab.id === value)?.id ?? DEFAULT_ADMIN_TAB
 
 /** Sekmenin adresi; varsayılan sekme parametresiz /admin'dir. */
