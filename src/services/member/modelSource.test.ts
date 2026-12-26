@@ -38,8 +38,8 @@ describe('üye paketi: model kaynağı sızmaz', () => {
   })
 
   it('paket sürümü 17; şema denetimi geçer ve bilinmeyen alanı reddeder', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(19)
-    expect(payload.v).toBe(19)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(20)
+    expect(payload.v).toBe(20)
     expect(() => assertMemberPayload(JSON.parse(text))).not.toThrow()
     const leaked = JSON.parse(text)
     leaked.days[0].lists.find((l: { items: unknown[] }) => l.items.length > 0).items[0].modelSource = 'xg'

@@ -27,14 +27,23 @@ describe('üye sitesi sürüm karşılaştırması', () => {
     expect(siteVersionStatus({ commit: '0000000', payloadVersion: 3 }, admin).level).toBe('older')
   })
 
-  it('sürüm 19 geçişi (öne çıkan veriler): sürüm 18 üye sitesi bu admin sürümünün paketini açamaz; yayın engellenir', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(19)
+  it('sürüm 20 geçişi (günlük satır sınırı yok): sürüm 19 üye sitesi bu admin sürümünün paketini açamaz; yayın engellenir', () => {
+    const status = siteVersionStatus({ commit: '5036a4f', payloadVersion: 19 }, { commit: 'abc1234', payloadVersion: MEMBER_PAYLOAD_VERSION })
+    expect(status.level).toBe('incompatible')
+    expect(status.text).toContain('(sürüm 20) AÇAMAZ')
+    expect(status.text).toContain('en çok sürüm 19')
+    // Tersi: önce üye sitesi yayınlanırsa (20), eski admin (19) yayın yapabilir.
+    expect(siteVersionStatus({ commit: '0000000', payloadVersion: 20 }, { commit: '5036a4f', payloadVersion: 19 }).level).toBe('older')
+  })
+
+  it('sürüm 18 üye sitesi bu admin sürümünün paketini açamaz; yayın engellenir', () => {
+    expect(MEMBER_PAYLOAD_VERSION).toBe(20)
     const status = siteVersionStatus({ commit: 'e9fd778', payloadVersion: 18 }, { commit: 'abc1234', payloadVersion: MEMBER_PAYLOAD_VERSION })
     expect(status.level).toBe('incompatible')
-    expect(status.text).toContain('(sürüm 19) AÇAMAZ')
+    expect(status.text).toContain('(sürüm 20) AÇAMAZ')
     expect(status.text).toContain('en çok sürüm 18')
-    // uye-yayinla sonrası üye sitesi 19'u açar: commit farkı yalnızca uyarıdır.
-    expect(siteVersionStatus({ commit: '0000000', payloadVersion: 19 }, { commit: 'abc1234', payloadVersion: MEMBER_PAYLOAD_VERSION }).level).toBe('older')
+    // uye-yayinla sonrası üye sitesi 20'yi açar: commit farkı yalnızca uyarıdır.
+    expect(siteVersionStatus({ commit: '0000000', payloadVersion: 20 }, { commit: 'abc1234', payloadVersion: MEMBER_PAYLOAD_VERSION }).level).toBe('older')
   })
 
   describe('üye derleme özeti (buildDigest) ile karşılaştırma', () => {

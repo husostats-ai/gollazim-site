@@ -6,7 +6,7 @@ import { CHIP, chipTone } from './MemberAnalysis'
 import { MemberTeamsHeading } from './MemberTeamSection'
 import { dayChip, dayTitle } from './view'
 
-// "Öne çıkan veriler" sekmesi (paket sürümü 19). Paketteki hazır satırları OLDUĞU GİBİ gösterir: hesap, sıralama
+// "Öne çıkan veriler" sekmesi (paket sürümü 19+; sürüm 20'den beri günlük satır sınırı yok). Paketteki hazır satırları OLDUĞU GİBİ gösterir: hesap, sıralama
 // değişikliği, kopyalama ya da görsel aracı yoktur. Karşılaştırma parçası (cmp) satırın altında küçük ve soluk.
 
 /** Sekmeyi gösteren günler: öne çıkan veriler anahtarı olanlar (sürüm 1-18 paketlerde ve gönderme kapalıyken yok) */

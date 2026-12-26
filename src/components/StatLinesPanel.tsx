@@ -196,7 +196,7 @@ export default function StatLinesPanel() {
     }
   }, [])
 
-  // Varsayılan görünüm günlük sınırla (üye paketiyle aynı); "Tümünü göster" yalnızca bu ekranı değiştirir, gün değişince kapanır.
+  // Varsayılan görünüm günlük sınırla; üye paketine listelenen maçların bütün satırları gider. "Tümünü göster" yalnızca bu ekranı değiştirir, gün değişince kapanır.
   const [showAll, setShowAll] = useState(false)
   useEffect(() => setShowAll(false), [selectedDate])
   const { limited, full } = useMemo(() => {

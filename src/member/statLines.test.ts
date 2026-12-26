@@ -9,7 +9,7 @@ import { buildMemberPayload, type MemberPayload } from '../services/member/paylo
 import MemberShell from './MemberShell'
 import MemberStatLines, { statLineDays } from './MemberStatLines'
 
-// Üye sitesi "Öne çıkan veriler" sekmesi (paket sürümü 19): paketteki hazır satırları gösterir.
+// Üye sitesi "Öne çıkan veriler" sekmesi (paket sürümü 19+): paketteki hazır satırları gösterir.
 
 const payload = buildMemberPayload(memberInput())
 const html = (element: ReactElement, path = '/uye/veriler'): string => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, element))
@@ -64,7 +64,20 @@ describe('üye sitesi: öne çıkan veriler sekmesi', () => {
     expect(textOf(tab(past))).toContain(MEMBER_STAT_LINES_TEXTS.emptyDay)
   })
 
-  it('sekme: sürüm 19 pakette görünür; anahtar kapalıyken ve eski (sürüm 18) pakette yok, hata da yok', () => {
+  it('kalabalık gün: 100 maçın 300 satırı aynı kart düzeninde, paketteki sırayla; hiçbiri kesilmez', () => {
+    const p = copy(payload)
+    const day = p.days[0]
+    const { match, lines } = day.statLines![0]
+    const base = day.matches[match]
+    day.matches = Array.from({ length: 100 }, (_, i) => ({ ...base, home: `Ev ${i}` }))
+    day.statLines = day.matches.map((_, i) => ({ match: i, lines }))
+    const markup = tab(p)
+    expect(markup.match(/data-testid="member-stat-match"/g)).toHaveLength(100)
+    expect(markup.match(/data-testid="member-stat-line"/g)).toHaveLength(300)
+    expect(markup.indexOf('Ev 98')).toBeLessThan(markup.indexOf('Ev 99'))
+  })
+
+  it('sekme: sürüm 19+ pakette görünür; anahtar kapalıyken ve eski (sürüm 18) pakette yok, hata da yok', () => {
     expect(shell(payload)).toContain('data-testid="member-tab-stat-lines"')
     expect(shell(payload)).toContain(`>${MEMBER_STAT_LINES_TEXTS.tab}</a>`)
     const off = buildMemberPayload(memberInput({ statLines: false }))

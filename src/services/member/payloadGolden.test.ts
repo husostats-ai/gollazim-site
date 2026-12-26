@@ -20,15 +20,17 @@ import { formSha256, GOLDEN_VARIANTS, payloadSha256, tableFlags } from './__fixt
 // Sonra paket sürümü 19 ile değişti: v 18 → 19 ve günlerde öne çıkan veriler (statLines; fikstürde Kuzey Yıldızı
 // – Güney Spor maçında 3 satır, sentetik lig özetiyle). v 18'e çevrilip statLines çıkarılınca 8 paketin hepsi bir önceki
 // özetle birebir aynıydı (tek seferlik karşılaştırma).
+// Sonra paket sürümü 20 ile değişti: v 19 → 20 (öne çıkan verilerde günlük satır sınırı kalktı; fikstürde 3 satır var, sınır
+// zaten aşılmıyordu). v 19'a çevrilince 8 paketin hepsi bir önceki özetle birebir aynıydı (tek seferlik karşılaştırma).
 const PAYLOAD: Record<string, string> = {
-  dogrulanmis: '14e0b5f9b9dea6df2e6efc86348e3e26f250782f3fd25925161362d926e0fa6c',
-  ppgFarkli: '8ffafc4306ca7c37d34c2dfd156333619741a6eea423c83fcba48189ba8cc049',
-  ppgYok: 'b9e94f1310e0e49fcf932ac48d583f071bddca6f721ca2a65bd44a0594fa70c3',
-  eskiGoruntu: 'b9e94f1310e0e49fcf932ac48d583f071bddca6f721ca2a65bd44a0594fa70c3',
-  golSutunuYok: 'b82a3576e79f3b4ddb6e3cbc2ae98dbbdb64c12e71d0478ae3faefd7c77a48d5',
-  formVeCsYok: '3afde4b0ae37df599ff88e62ed1a9945bdd2ee96ba985f6bcdff5fdddb8ee789',
-  tablodaYok: 'cec1dd55d75b344d89d4531adcfe418ae52dc047dfc96049d6c33e160c259666',
-  gecmisYok: 'b9e94f1310e0e49fcf932ac48d583f071bddca6f721ca2a65bd44a0594fa70c3',
+  dogrulanmis: '9f4f453c6cc65f8c8cefdc374797d327eb5b4b519cd3cb1409505c922f3c86c8',
+  ppgFarkli: '6ab5d5c5167b83a47917ed5b0555b4a8079c0ebe7638148720ca6080313d96b3',
+  ppgYok: '5e39e306883c77a5e4e624d856870ed7c9beac684498b3f333b0f6cbe36bd30d',
+  eskiGoruntu: '5e39e306883c77a5e4e624d856870ed7c9beac684498b3f333b0f6cbe36bd30d',
+  golSutunuYok: '3020ee9a96e149771a0543daa7bcd11cc2ed3de33daf9ffad5e6cd18bb993fab',
+  formVeCsYok: '1498ebe0531a9856a9e88ca002b24a88be799351c5dd66680f1f7aa14751da04',
+  tablodaYok: '0b6eb8143366c534e46918f4b042681757c07b859ff658fe6805053da4d4b555',
+  gecmisYok: '5e39e306883c77a5e4e624d856870ed7c9beac684498b3f333b0f6cbe36bd30d',
 }
 
 // Yalnızca form satırlarının özeti; sıra satırı kuralı değişmeden ÖNCEKİ kodla (d15ed57) alınmıştır. Sıra satırı

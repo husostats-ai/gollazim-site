@@ -105,10 +105,11 @@ export const MEMBER_KEYS = {
 } as const
 
 /**
- * Sürüm 19 öne çıkan veriler sınırları: maç başına ve günde en çok satır (admin'deki statLines.ts ile aynı; eşitlik
- * testle denetlenir, üye derlemesine hesap kodu girmesin diye burada sayıdır) ve metin uzunlukları.
+ * Öne çıkan veriler sınırları: maç başına en çok satır (admin'deki statLines.ts ile aynı; eşitlik testle denetlenir,
+ * üye derlemesine hesap kodu girmesin diye burada sayıdır) ve metin uzunlukları. perDayV19: günlük satır sınırı,
+ * yalnızca sürüm 19 paketlerde; sürüm 20'den beri günün satırları maç sayısı × perMatch ile sınırlıdır.
  */
-export const MEMBER_STAT_LINES = { perMatch: 3, perDay: 12, text: 240, cmp: 120 } as const
+export const MEMBER_STAT_LINES = { perMatch: 3, perDayV19: 12, text: 240, cmp: 120 } as const
 
 export const MEMBER_RELIABILITY_LEVELS = ['low', 'medium', 'high', 'unknown', 'unmeasured', 'market', 'market-partial'] as const
 const OUTCOMES = ['won', 'lost', 'void', 'pending']
@@ -428,15 +429,14 @@ function team(value: unknown, path: string, date: unknown, version: number): voi
   }
 }
 
-/** Sürüm 19: öne çıkan veriler; maç sıraları geçerli ve tekrarsız, maç başına 1-3, günde en çok 12 satır */
-function statLines(value: unknown, path: string, matchCount: number): void {
+/** Sürüm 19: öne çıkan veriler; maç sıraları geçerli ve tekrarsız, maç başına 1-3 satır; yalnızca sürüm 19'da günde en çok 12 */
+function statLines(value: unknown, path: string, matchCount: number, version: number): void {
   const seen = new Set<number>()
   let total = 0
-  array(value, path, MEMBER_STAT_LINES.perDay).forEach((entry, i) => {
+  array(value, path, matchCount).forEach((entry, i) => {
     const p = `${path}[${i}]`
     const m = object(entry, p, MEMBER_KEYS.statMatch)
-    const index = integer(m.match, `${p}.match`, 0, Math.max(0, matchCount - 1))
-    if (matchCount === 0) fail(`${p}.match`, 'günde maç yok')
+    const index = integer(m.match, `${p}.match`, 0, matchCount - 1)
     if (seen.has(index)) fail(`${p}.match`, 'aynı maç iki kez yer alamaz')
     seen.add(index)
     const lines = array(m.lines, `${p}.lines`, MEMBER_STAT_LINES.perMatch)
@@ -449,7 +449,7 @@ function statLines(value: unknown, path: string, matchCount: number): void {
       if (line.cmp !== undefined) text(line.cmp, `${q}.cmp`, MEMBER_STAT_LINES.cmp)
     })
   })
-  if (total > MEMBER_STAT_LINES.perDay) fail(path, `günde en çok ${MEMBER_STAT_LINES.perDay} satır olabilir`)
+  if (version === 19 && total > MEMBER_STAT_LINES.perDayV19) fail(path, `günde en çok ${MEMBER_STAT_LINES.perDayV19} satır olabilir`)
 }
 
 function day(value: unknown, path: string, version: number): void {
@@ -473,7 +473,7 @@ function day(value: unknown, path: string, version: number): void {
     if (m.note !== undefined) note(m.note, `${p}.note`)
     if (m.team !== undefined) team(m.team, `${p}.team`, d.date, version)
   })
-  if (d.statLines !== undefined) statLines(d.statLines, `${path}.statLines`, matches.length)
+  if (d.statLines !== undefined) statLines(d.statLines, `${path}.statLines`, matches.length, version)
   if (version >= 4) {
     const seen = new Set<string>()
     array(d.highlights, `${path}.highlights`, MAX_HIGHLIGHTS).forEach((entry, i) => {
@@ -642,7 +642,7 @@ function realized(value: unknown, path: string): void {
 /** Paketi şemaya karşı denetler; uymuyorsa MemberPayloadError fırlatır. */
 export function assertMemberPayload(value: unknown): asserts value is MemberPayload {
   const version = typeof value === 'object' && value !== null ? (value as Obj).v : undefined
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19) fail('paket.v', 'desteklenmeyen paket sürümü')
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20) fail('paket.v', 'desteklenmeyen paket sürümü')
   const p = object(value, 'paket', (version as number) >= 16 ? MEMBER_KEYS.payload : (version as number) >= 8 ? MEMBER_KEYS.payloadV15 : MEMBER_KEYS.payloadV7)
   integer(p.n, 'paket.n', 1, COUNT_MAX)
   text(p.publishedAt, 'paket.publishedAt', 24, ISO)

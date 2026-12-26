@@ -20,6 +20,7 @@ export const statLinesLimitNote = (shown: number, total: number): string => `Bug
 export const statLinesAllNote = (total: number): string => `Günün ${total} satırının tümü gösteriliyor (maç saatine göre).`
 
 export const MAX_LINES_PER_MATCH = 3
+/** Yalnızca admin sekmesinin varsayılan görünümü; üye paketinde günlük sınır yoktur */
 export const MAX_LINES_PER_DAY = 12
 /** Maç sayısına dayanan satırlar (2.5 ÜST, KG VAR, gol yemediği maç, ilk yarı): ilgili ev / dış maç sayısı en az */
 export const MIN_SIDE_MATCHES = 8
@@ -302,7 +303,7 @@ export const byKickoff = (a: StatLineInput['match'], b: StatLineInput['match']):
 
 /**
  * Günün satırları: maçlar saat sırasıyla; satırı olmayan maç yok; günde en fazla maxLines (erken maçlar kalır).
- * Üye paketi her zaman varsayılan sınırı kullanır; yalnızca admin sekmesi "Tümünü göster" için sınırsız (Infinity) çağırır.
+ * Varsayılan sınır yalnızca admin sekmesinin ilk görünümüdür; üye paketi ve "Tümünü göster" sınırsız (Infinity) çağırır.
  */
 export function dayStatLines(inputs: readonly StatLineInput[], maxLines: number = MAX_LINES_PER_DAY): DayStatLines {
   const all = [...inputs]

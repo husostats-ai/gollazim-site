@@ -345,7 +345,7 @@ describe('yayın paketi: şema denetimi fazladan ya da eksik alanı reddeder', (
     expect(broken((p) => void ((firstItem(p) as { conflict: unknown }).conflict = 'piyasa'))).toThrow(MemberPayloadError)
     expect(broken((p) => void (p.days[0].lists[0].items[0].conflict = 'hesap'))).toThrow(MemberPayloadError)
     expect(broken((p) => void (p.days[0].lists.find((l) => l.categoryId === 'homeWin15')!.items[0].conflict = 'model'))).toThrow(MemberPayloadError)
-    expect(broken((p) => void ((p as { v: number }).v = 20))).toThrow(MemberPayloadError)
+    expect(broken((p) => void ((p as { v: number }).v = 21))).toThrow(MemberPayloadError)
     expect(broken((p) => void (p.days = []))).toThrow(MemberPayloadError)
     expect(broken((p) => void p.days[0].lists.reverse())).toThrow(MemberPayloadError)
   })
@@ -377,7 +377,7 @@ describe('yayın paketi: "aynı maçın diğer önerileri" yalnızca paketteki �
           entries += item.others!.length
         }
     expect(entries).toBeGreaterThan(100)
-    expect(payload.v).toBe(19)
+    expect(payload.v).toBe(20)
   })
 
   it('pakete girmeyen (ilk 15 dışında kalan) öneri bu satıra da girmez', () => {
@@ -1002,8 +1002,8 @@ describe('yayın paketi: seri takibi (sürüm 8)', () => {
   const streak = payload.streak!
 
   it('aktif serinin adımları, geçmiş seriler ve sayılar; paket sürümü 16 (sürüm 15: adımda ve son maçta skor)', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(19)
-    expect(payload.v).toBe(19)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(20)
+    expect(payload.v).toBe(20)
     expect(streak).toEqual({
       status: 'active',
       steps: [
@@ -1314,7 +1314,7 @@ describe('yayın paketi: lig tablosundan form, gol ve gol yemediği maç (sürü
     for (const d of v8.days) for (const m of d.matches) expect(Object.keys(m)).toEqual(MEMBER_KEYS.match)
     // Sürüm 8 pakette alan bulunamaz; sürüm 9 pakette isteğe bağlıdır.
     expect(rejects((p) => { delete p.realized; withoutTeam(p); (p as { v: number }).v = 8 })).toThrow('izinli olmayan alan: homeForm, awayForm')
-    expect(rejects((p) => void ((p as { v: number }).v = 20))).toThrow('desteklenmeyen paket sürümü')
+    expect(rejects((p) => void ((p as { v: number }).v = 21))).toThrow('desteklenmeyen paket sürümü')
   })
 })
 
@@ -1422,7 +1422,7 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
   const kuzeyNote = (p: MemberPayload) => matchOf(p, 'Kuzey Yıldızı').note!
 
   it('"Üyelere göster" açık not maçında: yalnızca metin ve görsel (src, w, h)', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(19)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(20)
     const note = kuzeyNote(payload)
     expect(note).toEqual({ text: 'Kadro haberi maçtan önce bekleniyor.\nİki oyuncu sakat.', image: { src: NOTE_IMAGE.dataUrl, w: 4, h: 3 } })
     expect(Object.keys(note)).toEqual(['text', 'image'])
@@ -1492,7 +1492,7 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
     withoutNote(v12)
     withOldStats(v12, 12)
     expect(() => assertMemberPayload(v12)).not.toThrow()
-    expect(rejects((p) => void ((p as { v: number }).v = 20))).toThrow('desteklenmeyen paket sürümü')
+    expect(rejects((p) => void ((p as { v: number }).v = 21))).toThrow('desteklenmeyen paket sürümü')
   })
 
   it('şema: boş not, sınırı aşan ya da biçimsiz metin ve görsel, fazladan alan reddedilir', () => {
@@ -1525,7 +1525,7 @@ describe('yayın paketi: maç notu (sürüm 13)', () => {
 describe('yayın paketi: ekran metinleri pakete girmez', () => {
   it('"öneri" yerine kullanılan ekran metinleri (AI güven düzeyi, liste kaydı, analiz) pakette geçmez; sürüm 17', () => {
     const json = JSON.stringify(buildMemberPayload(memberInput()))
-    expect(MEMBER_PAYLOAD_VERSION).toBe(19)
+    expect(MEMBER_PAYLOAD_VERSION).toBe(20)
     for (const text of [MEMBER_AI_TITLE, 'AI öneri güveni', 'liste kaydı', 'liste kayıtları', 'diğer analizleri', 'diğer önerileri', 'yayınlanmış analiz yok', 'öneri']) {
       expect(json, text).not.toContain(text)
     }

@@ -5,7 +5,7 @@ import type { Match } from '../../types'
 import { scanForLeaks } from '../memberAdmin/leakScan'
 import { draftPublication, summarizePayload, type PublishSources } from '../memberAdmin/publish'
 import { statLineInputsOf } from '../statLines/inputs'
-import { MAX_LINES_PER_DAY, MAX_LINES_PER_MATCH } from '../statLines/statLines'
+import { dayStatLines, MAX_LINES_PER_MATCH } from '../statLines/statLines'
 import { withoutStatLines } from './__fixtures__/oldStats'
 import {
   DAY,
@@ -29,7 +29,7 @@ import { MEMBER_STAT_LINES_TEXTS } from './labels'
 import { buildMemberPayload, MEMBER_PAYLOAD_VERSION, splitMemberStatLine, type MemberPayload } from './payload'
 import { assertMemberPayload, MEMBER_STAT_LINES, MemberPayloadError, readMemberPayload } from './schema'
 
-// Öne çıkan veriler (paket sürümü 19): satırlar admin'de hesaplanır, pakete yalnızca listelenen maçların hazır
+// Öne çıkan veriler (paket sürümü 19; 20'den beri günlük satır sınırı yok): satırlar admin'de hesaplanır, pakete yalnızca listelenen maçların hazır
 // metinleri girer (maç sırası numarasıyla). Üye sitesi yalnızca gösterir.
 
 const copy = (p: MemberPayload): MemberPayload => JSON.parse(JSON.stringify(p)) as MemberPayload
@@ -46,11 +46,10 @@ const homesWithLines = (p: MemberPayload, dayIndex = 0) => (p.days[dayIndex].sta
 describe('öne çıkan veriler: paket (sürüm 19)', () => {
   const payload = buildMemberPayload(memberInput())
 
-  it('sürüm 19; sınırlar admin kurallarıyla aynı (maç başına 3, günde 12)', () => {
-    expect(MEMBER_PAYLOAD_VERSION).toBe(19)
-    expect(payload.v).toBe(19)
+  it('sürüm 20; maç başına sınır admin kuralıyla aynı (3)', () => {
+    expect(MEMBER_PAYLOAD_VERSION).toBe(20)
+    expect(payload.v).toBe(20)
     expect(MEMBER_STAT_LINES.perMatch).toBe(MAX_LINES_PER_MATCH)
-    expect(MEMBER_STAT_LINES.perDay).toBe(MAX_LINES_PER_DAY)
     expect(() => assertMemberPayload(JSON.parse(JSON.stringify(payload)))).not.toThrow()
   })
 
@@ -76,17 +75,26 @@ describe('öne çıkan veriler: paket (sürüm 19)', () => {
     for (const home of ['Kuzey Yıldızı', 'İç Anadolu FK', 'Yayla Gençlerbirliği']) expect(lines).not.toContain(home)
   })
 
-  it('12 SATIR SINIRI listelenen maçlar üzerinden: listede olmayan erken maç sınırdan yemez', () => {
-    // Beş maçın hepsinde 3 satır var; ilk maç (Kuzey Yıldızı 12:00) listede değil. Kalan dört maç 12 satırın tamamını alır.
-    const p = payloadWith(homesOf(DAY).filter((h) => h !== 'Kuzey Yıldızı'))
-    expect(linesOf(p)).toBe(12)
-    expect(p.days[0].statLines!.every((s) => s.lines.length === 3)).toBe(true)
-    expect(homesWithLines(p)).toEqual(['Doğu Gençlik', 'İç Anadolu FK', 'Ova Belediyespor', 'Yayla Gençlerbirliği'])
-    // Beşi de listedeyse başlama saatine göre ilk dört maç (12 satır) girer; sonuncusu girmez.
+  it('GÜNLÜK SINIR YOK: listelenen bütün maçların satırları girer (maç başına en çok 3), admin\'in sınırsız görünümüyle aynı', () => {
     const all = payloadWith(homesOf(DAY))
-    expect(linesOf(all)).toBe(12)
-    expect(homesWithLines(all)).toEqual(['Kuzey Yıldızı', 'Doğu Gençlik', 'İç Anadolu FK', 'Ova Belediyespor'])
+    expect(linesOf(all)).toBe(15)
+    expect(all.days[0].statLines!.every((s) => s.lines.length === 3)).toBe(true)
+    expect(homesWithLines(all)).toEqual(['Kuzey Yıldızı', 'Doğu Gençlik', 'İç Anadolu FK', 'Ova Belediyespor', 'Yayla Gençlerbirliği'])
+    const admin = dayStatLines(statLineInputs(DAY, homesOf(DAY)), Infinity).matches.flatMap((m) => m.lines.map((l) => l.text))
+    expect(all.days[0].statLines!.flatMap((s) => s.lines.map((l) => (l.cmp ? `${l.text} · ${l.cmp}` : l.text)))).toEqual(admin)
     expect(() => assertMemberPayload(JSON.parse(JSON.stringify(all)))).not.toThrow()
+    // Listede olmayan maç yine girmez.
+    expect(linesOf(payloadWith(homesOf(DAY).filter((h) => h !== 'Kuzey Yıldızı')))).toBe(12)
+  })
+
+  it('SÜRÜM 19 KURALI AYNEN: 12 satırlık sürüm 19 paket açılır, 12\'den çok satır reddedilir (eski üye sitesi yeni paketi bu yüzden açamaz)', () => {
+    const v19 = copy(payloadWith(homesOf(DAY).filter((h) => h !== 'Kuzey Yıldızı')))
+    ;(v19 as { v: number }).v = 19
+    expect(linesOf(v19)).toBe(MEMBER_STAT_LINES.perDayV19)
+    expect(readMemberPayload(copy(v19)).days[0].statLines).toEqual(v19.days[0].statLines)
+    const many = copy(payloadWith(homesOf(DAY)))
+    ;(many as { v: number }).v = 19
+    expect(() => readMemberPayload(many)).toThrow('günde en çok 12 satır olabilir')
   })
 
   it('ANAHTAR KAPALI: günlerde statLines anahtarı hiç yok; paket geçerli', () => {
@@ -104,7 +112,7 @@ describe('öne çıkan veriler: paket (sürüm 19)', () => {
     expect(MEMBER_STAT_LINES_TEXTS.emptyToday).toBe('Bugün için kriteri sağlayan veri yok.')
   })
 
-  it('ESKİ PAKET: sürüm 18 (anahtarsız) açılır; sürüm 18 pakette anahtar reddedilir; sürüm 20 desteklenmez', () => {
+  it('ESKİ PAKET: sürüm 18 (anahtarsız) açılır; sürüm 18 pakette anahtar reddedilir; sürüm 21 desteklenmez', () => {
     const v18 = copy(payload)
     ;(v18 as { v: number }).v = 18
     expect(() => assertMemberPayload(v18)).toThrow('izinli olmayan alan: statLines')
@@ -112,7 +120,7 @@ describe('öne çıkan veriler: paket (sürüm 19)', () => {
     expect(() => assertMemberPayload(v18)).not.toThrow()
     expect(readMemberPayload(JSON.parse(JSON.stringify(v18))).days.every((d) => d.statLines === undefined)).toBe(true)
     const future = copy(payload)
-    ;(future as { v: number }).v = 20
+    ;(future as { v: number }).v = 21
     expect(() => assertMemberPayload(future)).toThrow('desteklenmeyen paket sürümü')
   })
 
@@ -131,7 +139,7 @@ describe('öne çıkan veriler: paket (sürüm 19)', () => {
     rejects((p) => void (sl(p)[0].match = 0.5)).toThrow(MemberPayloadError)
     rejects((p) => void (sl(p)[0].lines = [])).toThrow(MemberPayloadError)
     rejects((p) => void sl(p)[0].lines.push({ text: 'dördüncü satır' })).toThrow(MemberPayloadError)
-    rejects((p) => void sl(p).push({ match: p.days[0].matches.length - 1, lines: [{ text: 'on üçüncü satır' }] })).toThrow(MemberPayloadError)
+    rejects((p) => void sl(p).push({ match: p.days[0].matches.length - 1, lines: [{ text: 'aynı maç ikinci kez' }] })).toThrow(MemberPayloadError)
     rejects((p) => void (sl(p)[0].lines[0].text = '')).toThrow(MemberPayloadError)
     rejects((p) => void (sl(p)[0].lines[0].text = 'x'.repeat(MEMBER_STAT_LINES.text + 1))).toThrow(MemberPayloadError)
     rejects((p) => void (sl(p)[0].lines[0].cmp = 'x'.repeat(MEMBER_STAT_LINES.cmp + 1))).toThrow(MemberPayloadError)
@@ -163,7 +171,7 @@ describe('öne çıkan veriler: paket (sürüm 19)', () => {
     for (const value of Object.values(rest)) expect(value.toLocaleLowerCase('tr')).not.toMatch(banned)
     // Bileşenin kendi metinleri (yorumlar dahil): metinler labels.ts'ten gelir.
     expect(readFileSync('src/member/MemberStatLines.tsx', 'utf8').toLocaleLowerCase('tr')).not.toMatch(banned)
-    // Paketteki satırlar da (fikstür ve sınır testindeki 12 satır).
+    // Paketteki satırlar da (fikstür ve bütün maçları listeli gün).
     for (const p of [payload, payloadWith(homesOf(DAY))])
       for (const d of p.days) for (const s of d.statLines ?? []) for (const line of s.lines) expect(`${line.text} ${line.cmp ?? ''}`.toLocaleLowerCase('tr')).not.toMatch(banned)
   })

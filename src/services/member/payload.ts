@@ -66,6 +66,8 @@ import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
  * 19: günlerde "öne çıkan veriler" (statLines): admin'in ÖNE ÇIKAN VERİLER satırları, YALNIZCA o günün pakete giren
  *    (listelenen) maçları için; hazır metin + ayrı karşılaştırma parçası. Admin'deki "Üyeye öne çıkan veriler gönder"
  *    kapalıysa anahtar hiç yazılmaz (üye sitesi sekmeyi göstermez).
+ * 20: öne çıkan verilerde günlük 12 satır sınırı yok: listelenen maçların bütün satırları girer (maç başına yine en çok 3).
+ *    Alanlar sürüm 19 ile aynıdır; sürüm artışı, sürüm 19 üye sitesi 12'den çok satırı reddedip paketi açamadığı içindir.
  * Sürüm 1 (others alanı olmayan), sürüm 2 (main alanı olmayan), sürüm 3 (highlights alanı olmayan),
  * sürüm 4 (sample alanı olmayan), sürüm 5 (ai alanı olmayan), sürüm 6 (ai alanı maçta olan) ve
  * sürüm 7 (streak alanı olmayan), sürüm 8 (form alanları olmayan), sürüm 9 (htScoreless alanı olmayan) ve
@@ -75,7 +77,7 @@ import { assertMemberPayload, MEMBER_STREAK_LIMITS } from './schema'
  * sıra/form bloğunu gösterir) paketler üye sayfasında hâlâ açılır;
  * sürüm 6'daki maç geneli satır gösterilmez.
  */
-export const MEMBER_PAYLOAD_VERSION = 19
+export const MEMBER_PAYLOAD_VERSION = 20
 
 /** Günlük dökümde pakete giren en fazla gün sayısı (en yeniler) */
 export const MEMBER_DAILY_LIMIT = 90
@@ -494,7 +496,7 @@ export interface MemberStreak {
 export type MemberRealized = RealizedRates
 
 export interface MemberPayload {
-  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | typeof MEMBER_PAYLOAD_VERSION
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | typeof MEMBER_PAYLOAD_VERSION
   /** Yayın numarası */
   n: number
   /** Yayın anı (ISO) */
@@ -825,12 +827,12 @@ export function splitMemberStatLine(text: string): MemberStatLine {
 }
 
 /**
- * Öne çıkan veriler (sürüm 19): admin'in satır üreticisi YALNIZCA listelenen maçlarla çağrılır; böylece günlük sınır
- * (12) listelenmeyen maçlarca tüketilmez. Maç kimliği yerine sıra numarası, satırdan yalnızca metin yazılır.
+ * Öne çıkan veriler (sürüm 19): admin'in satır üreticisi YALNIZCA listelenen maçlarla ve günlük sınır olmadan çağrılır
+ * (sürüm 20). Maç kimliği yerine sıra numarası, satırdan yalnızca metin yazılır.
  */
 function statLinesOf(inputs: StatLineInput[], indexById: ReadonlyMap<string, number>): MemberStatMatch[] {
   const listed = inputs.filter((input) => indexById.has(input.match.id))
-  return dayStatLines(listed).matches.map((m) => ({ match: indexById.get(m.match.id)!, lines: m.lines.map((line) => splitMemberStatLine(line.text)) }))
+  return dayStatLines(listed, Infinity).matches.map((m) => ({ match: indexById.get(m.match.id)!, lines: m.lines.map((line) => splitMemberStatLine(line.text)) }))
 }
 
 /** Gerçekleşen oran satırı: alanlar tek tek yazılır. Gün, yayın anının Türkiye saatindeki günüdür. */
