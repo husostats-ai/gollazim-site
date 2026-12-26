@@ -147,6 +147,41 @@ try {
   await sleep(100)
   step('önizleme kapanıyor', (await n('stat-story-preview')) === 0)
 
+  // ───────── Tümünü göster / İlk 12'ye dön ─────────
+  if ((await n('stat-lines-show-all')) === 0) step('günlük sınır aşılmadı: "Tümünü göster" düğmesi yok (bölüm denenmedi)', lines <= 12, `${lines} satır`)
+  else {
+    const lineTexts = () => page.$$eval(sel('stat-lines-line'), (els) => els.map((el) => `${el.closest('[data-match]').dataset.match} ${el.querySelector('label span').textContent}`))
+    const first = await lineTexts()
+    const total = Number(/^Tümünü göster \((\d+)\)$/.exec(await text('stat-lines-show-all'))?.[1])
+    step('varsayılan 12 satır; düğmede toplam yazıyor', first.length === 12 && total > 12 && (await text('stat-lines-limit')).startsWith(`Bugünkü sınır: ${total} satırın ilk 12 `), await text('stat-lines-show-all'))
+    await page.screenshot({ path: join(shots, 'masaustu-1280-ilk-12.png') })
+    await tap('stat-lines-show-all')
+    await sleep(200)
+    const all = await lineTexts()
+    const perMatch = await page.$$eval(sel('stat-lines-match'), (els) => els.map((el) => el.querySelectorAll('[data-testid="stat-lines-line"]').length))
+    const allTimes = await page.$$eval(`${sel('stat-lines-match')} p span:first-child`, (els) => els.map((el) => el.textContent.trim()).filter((t) => /^\d\d:\d\d$/.test(t)))
+    step('tümü açık: bütün satırlar, ilk 12 aynı, maç başına en çok 3, saat sıralı', all.length === total && all.slice(0, 12).join() === first.join() && Math.max(...perMatch) <= 3 && allTimes.join() === [...allTimes].sort().join(), `${await text('stat-lines-badge')} · ${await text('stat-lines-limit')}`)
+    await page.screenshot({ path: join(shots, 'masaustu-1280-tumu.png') })
+    // Son satır: kopyalama ve seçim
+    const last = (id) => page.$$eval(sel(id), (els) => els.at(-1).click())
+    const lastText = await page.$$eval(`${sel('stat-lines-line')} label span`, (els) => els.at(-1).textContent.trim())
+    await last('stat-lines-copy-line')
+    await last('stat-lines-copy-match')
+    await sleep(150)
+    const lateCopies = (await page.evaluate(() => window.__copied)).slice(-2)
+    step('sonuncu satırda ve maçta Kopyala çalışıyor', lateCopies.length === 2 && lateCopies.every((t) => t.includes(lastText)), lastText)
+    // Önceki bölümde seçilen satırlar kaldırılır; sınırın dışındaki son 4 maçın bütün satırları seçilir
+    await page.$$eval(sel('stat-lines-select'), (els) => els.filter((el) => el.checked).forEach((el) => el.click()))
+    const late = await page.$$eval(sel('stat-lines-match'), (els) => els.slice(-4).flatMap((el) => [...el.querySelectorAll('input[type=checkbox]')].map((box) => box.click())).length)
+    step('sınırın dışındaki satırlar seçiliyor', (await text('stat-story-count')).startsWith(`${late} satır seçili ·`), await text('stat-story-count'))
+    const latePages = await makeImage('stat-story-selected')
+    step('4 maç seçilince görsel başına en çok 3 maç: birden çok görsel', goodImages(latePages) && latePages.length >= 2, latePages.map((p) => p.name).join(', '))
+    await tap('stat-story-close')
+    await tap('stat-lines-show-all')
+    await sleep(200)
+    step("İlk 12'ye dön: ilk görünümle aynı, seçim korunuyor ve yazıyor", (await lineTexts()).join() === first.join() && (await text('stat-lines-show-all')) === `Tümünü göster (${total})` && /^\d+ satır seçili \(\d+ tanesi bu görünümde yok\)/.test(await text('stat-story-count')), await text('stat-story-count'))
+  }
+
   // ───────── Düzen ─────────
   for (const [name, width, height, mobile] of [['masaustu-1280', 1280, 900, false], ['mobil-390', 390, 844, true], ['mobil-360', 360, 740, true]]) {
     await page.setViewport({ width, height, isMobile: mobile, hasTouch: mobile })

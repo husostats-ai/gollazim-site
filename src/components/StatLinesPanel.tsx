@@ -6,8 +6,11 @@ import {
   dayStatLines,
   lineCopyText,
   matchCopyText,
+  MAX_LINES_PER_DAY,
+  MAX_LINES_PER_MATCH,
   STAT_LINES_DISCLAIMER,
   STAT_LINES_EMPTY,
+  statLinesAllNote,
   statLinesLimitNote,
   type StatLine,
   type StatLineInput,
@@ -167,6 +170,20 @@ function MatchBlock({
   )
 }
 
+/** Günlük sınır uyarısı ve yanındaki düğme: "Tümünü göster (190)" / "İlk 12'ye dön" */
+export function LimitNotice({ shown, total, showAll, onToggle }: { shown: number; total: number; showAll: boolean; onToggle: () => void }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <p className="min-w-0 text-xs font-semibold text-warn" data-testid="stat-lines-limit">
+        {showAll ? statLinesAllNote(total) : statLinesLimitNote(shown, total)}
+      </p>
+      <button type="button" onClick={onToggle} className={COPY_BUTTON} data-testid="stat-lines-show-all">
+        {showAll ? `İlk ${MAX_LINES_PER_DAY}'ye dön` : `Tümünü göster (${total})`}
+      </button>
+    </div>
+  )
+}
+
 export default function StatLinesPanel() {
   const { matches, selectedDate, leagueSnapshots, teamAliases } = useApp()
   const [summary, setSummary] = useState<LeagueSummary | null>(null)
@@ -179,10 +196,15 @@ export default function StatLinesPanel() {
     }
   }, [])
 
-  const day = useMemo(() => {
+  // Varsayılan görünüm günlük sınırla (üye paketiyle aynı); "Tümünü göster" yalnızca bu ekranı değiştirir, gün değişince kapanır.
+  const [showAll, setShowAll] = useState(false)
+  useEffect(() => setShowAll(false), [selectedDate])
+  const { limited, full } = useMemo(() => {
     // Üye paketiyle aynı girdi (services/statLines/inputs)
-    return dayStatLines(statLineInputsOf(matches.filter((m) => m.date === selectedDate), leagueSnapshots, teamAliases, summary))
+    const inputs = statLineInputsOf(matches.filter((m) => m.date === selectedDate), leagueSnapshots, teamAliases, summary)
+    return { limited: dayStatLines(inputs), full: dayStatLines(inputs, Infinity) }
   }, [matches, selectedDate, leagueSnapshots, teamAliases, summary])
+  const day = showAll ? full : limited
   const shown = day.matches.reduce((n, m) => n + m.lines.length, 0)
 
   // Görsel seçimi: varsayılan boş; gün değişince sıfırlanır. Satır metinleri bölümden aynen görsele geçer.
@@ -199,7 +221,10 @@ export default function StatLinesPanel() {
       else next.add(key)
       return next
     })
-  const pickedCount = day.matches.reduce((n, m) => n + m.lines.filter((_, i) => picked.has(lineKey(m.match.id, i))).length, 0)
+  // Seçim günün bütün satırları üzerindendir: ilk 12'ye dönünce listede görünmeyen seçimler korunur ve görsele girer.
+  const countPicked = (list: readonly DayMatch[]) => list.reduce((n, m) => n + m.lines.filter((_, i) => picked.has(lineKey(m.match.id, i))).length, 0)
+  const pickedCount = countPicked(full.matches)
+  const pickedElsewhere = pickedCount - countPicked(day.matches)
 
   const createImages = async (source: StatStoryMatch[]) => {
     if (!selectedDate || source.length === 0) return
@@ -224,7 +249,7 @@ export default function StatLinesPanel() {
         {STAT_LINES_DISCLAIMER}
       </p>
       <p className="mt-1 text-xs text-muted">
-        {selectedDate ? formatPlainDate(selectedDate) : 'Gün seçili değil'} · Takım verisinden (ev sahibi evinde, deplasman dışarıda) kısa betimleyici satırlar. Maçlar başlama saatine göre, satırlar sabit sırayla; maç başına en çok 3, günde en çok 12 satır.
+        {selectedDate ? formatPlainDate(selectedDate) : 'Gün seçili değil'} · Takım verisinden (ev sahibi evinde, deplasman dışarıda) kısa betimleyici satırlar. Maçlar başlama saatine göre, satırlar sabit sırayla; maç başına en çok {MAX_LINES_PER_MATCH}, varsayılan görünümde en çok {MAX_LINES_PER_DAY} satır.
       </p>
 
       <SummaryLoader summary={summary} onLoaded={setSummary} />
@@ -233,7 +258,7 @@ export default function StatLinesPanel() {
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="stat-story-bar">
           <button
             type="button"
-            onClick={() => void createImages(storyMatches(day.matches, (id, i) => picked.has(lineKey(id, i))))}
+            onClick={() => void createImages(storyMatches(full.matches, (id, i) => picked.has(lineKey(id, i))))}
             disabled={busy || pickedCount === 0}
             className={IMAGE_BUTTON}
             data-testid="stat-story-selected"
@@ -241,7 +266,7 @@ export default function StatLinesPanel() {
             {busy ? 'Hazırlanıyor…' : 'Seçilenlerden görsel oluştur'}
           </button>
           <span className="text-xs text-muted" data-testid="stat-story-count">
-            {pickedCount > 0 ? `${pickedCount} satır seçili` : 'Görsel için satır seç'} · görsel başına en çok {STAT_STORY_MAX_MATCHES} maç, {STAT_STORY_MAX_LINES} satır; fazlası ayrı görsele bölünür
+            {pickedCount > 0 ? `${pickedCount} satır seçili${pickedElsewhere > 0 ? ` (${pickedElsewhere} tanesi bu görünümde yok)` : ''}` : 'Görsel için satır seç'} · görsel başına en çok {STAT_STORY_MAX_MATCHES} maç, {STAT_STORY_MAX_LINES} satır; fazlası ayrı görsele bölünür
           </span>
           {imageError && (
             <span className="text-xs font-semibold text-loss-text" data-testid="stat-story-error">
@@ -251,11 +276,7 @@ export default function StatLinesPanel() {
         </div>
       )}
 
-      {day.truncatedFrom !== null && (
-        <p className="mt-3 text-xs font-semibold text-warn" data-testid="stat-lines-limit">
-          {statLinesLimitNote(shown, day.truncatedFrom)}
-        </p>
-      )}
+      {limited.truncatedFrom !== null && <LimitNotice shown={shown} total={limited.truncatedFrom} showAll={showAll} onToggle={() => setShowAll((on) => !on)} />}
 
       {day.matches.length === 0 ? (
         <p className="mt-3 text-sm text-muted" data-testid="stat-lines-empty">

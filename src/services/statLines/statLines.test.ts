@@ -22,6 +22,7 @@ import {
   STAT_LINES_DISCLAIMER,
   STAT_LINES_EMPTY,
   standsOut,
+  statLinesAllNote,
   statLinesLimitNote,
   type StatLineInput,
 } from './statLines'
@@ -249,6 +250,22 @@ describe('sıralama ve sınırlar (tarafsız, belirlenimci)', () => {
     expect(dayStatLines([])).toEqual({ matches: [], truncatedFrom: null })
   })
 
+  it('sınırsız çağrı (admin "Tümünü göster"): bütün satırlar saat sırasıyla, maç başına en çok 3; ilk 12 varsayılan görünümle aynı', () => {
+    // 70 maç, karışık girdi sırası; her maç 3'ten çok satır üretebilecek veriyle
+    const many = Array.from({ length: 70 }, (_, i) => input({ over25: 9, btts: 9, cs: 0, fhScored: 90 }, {}, { id: `M${i}`, time: `${10 + (i % 12)}:${10 + (i % 50)}` }))
+    const all = dayStatLines(many, Infinity)
+    const flat = (d: typeof all) => d.matches.flatMap((m) => m.lines.map((l) => `${m.match.id} ${l.text}`))
+    expect(all.truncatedFrom).toBeNull()
+    expect(all.matches).toHaveLength(70)
+    expect(flat(all)).toHaveLength(210)
+    expect(all.matches.every((m) => m.lines.length === MAX_LINES_PER_MATCH)).toBe(true)
+    const times = all.matches.map((m) => m.match.time)
+    expect(times).toEqual([...times].sort())
+    const limited = dayStatLines(many)
+    expect(limited.truncatedFrom).toBe(210)
+    expect(flat(limited)).toEqual(flat(all).slice(0, MAX_LINES_PER_DAY))
+  })
+
   it('kopya metinleri: maç adı, satır ve sabit dipnot', () => {
     const i = input({ over25: 9 })
     const [line] = matchStatLines(i)
@@ -319,7 +336,7 @@ describe('yasak sözcük taraması', () => {
     ]
     const lines = cases.flatMap((i) => matchStatLines(i))
     expect(new Set(lines.map((l) => l.kind))).toEqual(new Set(STAT_LINE_KINDS))
-    for (const t of [...lines.map((l) => l.text), STAT_LINES_EMPTY, statLinesLimitNote(12, 20)]) expect(FORBIDDEN.test(t), t).toBe(false)
+    for (const t of [...lines.map((l) => l.text), STAT_LINES_EMPTY, statLinesLimitNote(12, 20), statLinesAllNote(20)]) expect(FORBIDDEN.test(t), t).toBe(false)
   })
 })
 

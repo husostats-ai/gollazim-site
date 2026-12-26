@@ -15,6 +15,8 @@ export const STAT_LINES_COPY_NOTE = 'Bilgi notu, tahmin değildir'
 export const STAT_LINES_EMPTY = 'Bugün için kriteri sağlayan veri yok'
 /** Günlük sınır aşıldığında */
 export const statLinesLimitNote = (shown: number, total: number): string => `Bugünkü sınır: ${total} satırın ilk ${shown} satırı gösteriliyor (maç saatine göre erken olanlar).`
+/** Tümü açıkken (yalnızca admin sekmesi) */
+export const statLinesAllNote = (total: number): string => `Günün ${total} satırının tümü gösteriliyor (maç saatine göre).`
 
 export const MAX_LINES_PER_MATCH = 3
 export const MAX_LINES_PER_DAY = 12
@@ -282,16 +284,19 @@ export interface DayStatLines {
 export const byKickoff = (a: StatLineInput['match'], b: StatLineInput['match']): number =>
   (a.time ?? '99:99').localeCompare(b.time ?? '99:99') || (a.league ?? '').localeCompare(b.league ?? '') || a.home.localeCompare(b.home) || a.away.localeCompare(b.away) || a.id.localeCompare(b.id)
 
-/** Günün satırları: maçlar saat sırasıyla; satırı olmayan maç yok; günde en fazla MAX_LINES_PER_DAY (erken maçlar kalır) */
-export function dayStatLines(inputs: readonly StatLineInput[]): DayStatLines {
+/**
+ * Günün satırları: maçlar saat sırasıyla; satırı olmayan maç yok; günde en fazla maxLines (erken maçlar kalır).
+ * Üye paketi her zaman varsayılan sınırı kullanır; yalnızca admin sekmesi "Tümünü göster" için sınırsız (Infinity) çağırır.
+ */
+export function dayStatLines(inputs: readonly StatLineInput[], maxLines: number = MAX_LINES_PER_DAY): DayStatLines {
   const all = [...inputs]
     .sort((a, b) => byKickoff(a.match, b.match))
     .map((input) => ({ match: input.match, lines: matchStatLines(input) }))
     .filter((m) => m.lines.length > 0)
   const total = all.reduce((n, m) => n + m.lines.length, 0)
-  if (total <= MAX_LINES_PER_DAY) return { matches: all, truncatedFrom: null }
+  if (total <= maxLines) return { matches: all, truncatedFrom: null }
   const out: DayStatLines['matches'] = []
-  let left = MAX_LINES_PER_DAY
+  let left = maxLines
   for (const m of all) {
     if (left <= 0) break
     const lines = m.lines.slice(0, left)
