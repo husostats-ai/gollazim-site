@@ -8,6 +8,7 @@ import { MARKET_CATEGORY_IDS, MARKET_CONFLICT_LABEL, marketPercent } from '../an
 import { stat } from '../analysis/stat'
 import { usableAvgCards, usableAvgCorners, usableAvgGoals, usableXg } from '../analysis/statAvailability'
 import type { Prediction } from '../analysis/types'
+import { memberOverUnderText } from '../member/labels'
 import type { VerifiedTableRow } from '../league/standing'
 import type { AiMatchItem } from './collect'
 import { first30Text, h2hLine, lastMatchText, PROMPT_ABSENCES_RULE, promptAbsencesLine, scorerShort } from '../teamData/extras'
@@ -175,7 +176,7 @@ export function teamDataLines(item: AiMatchItem): string[] {
   if (cleanSheet) lines.push(`${TEAM_DATA_LABELS.cleanSheet} (${listDate('cleanSheet')}): ${cleanSheet}`)
   const over25 = bothSides((side) => {
     const l = listed(item, side, 'over25')
-    return l ? `ÜST ${l.row.hits} · ALT ${l.row.played - l.row.hits} / ${l.row.played} (%${l.row.percent})` : null
+    return l ? memberOverUnderText(l.row) : null
   })
   if (over25) lines.push(`${TEAM_DATA_LABELS.over25} (${listDate('over25')}): ${over25}`)
   const extras = match.teamExtras

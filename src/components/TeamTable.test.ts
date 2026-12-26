@@ -35,7 +35,7 @@ describe('Admin takım tablosu', () => {
     const h = html([])
     expect(h).toContain('>Ev FC</th>')
     expect(h).toContain('>Dep FC</th>')
-    expect(h).toContain('ÜST 9 · ALT 5 / 14 (%64)')
+    expect(h.replace(/<[^>]*>/g, '')).toContain('ÜST %64 (9/14) · ALT 5')
     expect(h).toContain('%28 (7/25 gol)')
     expect(h).toContain('Golcü 5 gol (15 maç)')
     expect(h).not.toContain('bilgi notu')

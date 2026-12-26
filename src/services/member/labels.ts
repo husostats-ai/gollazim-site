@@ -214,8 +214,10 @@ export const MEMBER_H2H_LABEL = 'Aralarındaki maçlar'
 export const memberShareText = (s: { goals: number; total: number; percent: number }): string => `%${s.percent} (${s.goals}/${s.total} gol)`
 /** Kale kapattı: "4/9 (%44)" */
 export const memberRateText = (r: { hits: number; played: number; percent: number }): string => `${r.hits}/${r.played} (%${r.percent})`
-/** 2.5 ÜST/ALT iki parça: "ÜST 6 · ALT 3" ve "/ 9 (%67)" (dar ekranda ikinci parça alt satıra iner) */
-export const memberOverUnderParts = (r: { hits: number; played: number; percent: number }): [string, string] => [`ÜST ${r.hits} · ALT ${r.played - r.hits}`, `/ ${r.played} (%${r.percent})`]
+/** 2.5 ÜST/ALT iki parça: "ÜST %67 (6/9)" ve "· ALT 3" (dar ekranda ikinci parça alt satıra iner); yüzde ÜST payıdır */
+export const memberOverUnderParts = (r: { hits: number; played: number; percent: number }): [string, string] => [`ÜST %${r.percent} (${r.hits}/${r.played})`, `· ALT ${r.played - r.hits}`]
+/** "ÜST %67 (6/9) · ALT 3": tek parça hâli (AI ANALİZİ prompt'u); üye ve admin kartı aynı iki parçayı çizer */
+export const memberOverUnderText = (r: { hits: number; played: number; percent: number }): string => memberOverUnderParts(r).join(' ')
 /** Soyad önekleri: son sözcüğün hemen önündeyse soyada dahildir ("V. van Dijk"); ad bunlardan biriyle başlıyorsa aynen yazılır */
 const SURNAME_PREFIXES = new Set(['van', 'de', 'da', 'di', 'del', 'der', 'den', 'von', 'el', 'al', 'bin', 'ibn', 'dos', 'das', 'du', 'le', 'la'])
 /**

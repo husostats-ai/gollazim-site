@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { ABSENCES_DISCLAIMER, ABSENCES_LABEL } from '../services/teamData/extras'
 import { DAY, memberInput } from '../services/member/__fixtures__/rawData'
 import { withoutTeam } from '../services/member/__fixtures__/oldStats'
-import { MEMBER_ABSENT_LABEL, MEMBER_ABSENT_NOTE, memberAbsentText, memberH2hText, MEMBER_TEAM_DISCLAIMER, memberShortName } from '../services/member/labels'
+import { MEMBER_ABSENT_LABEL, MEMBER_ABSENT_NOTE, memberAbsentText, memberH2hText, memberOverUnderParts, memberOverUnderText, MEMBER_TEAM_DISCLAIMER, memberShortName } from '../services/member/labels'
 import { buildMemberPayload, type MemberPayload } from '../services/member/payload'
 import MemberAnalysis from './MemberAnalysis'
 import { MEMBER_TEAM_SIZES } from './MemberTeamSection'
@@ -54,7 +54,7 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
     expect(text).toContain('Sıra 1. 4.')
     expect(text).toContain('Gol (A–Y) Sezon golü (attığı–yediği) 18–6 10–9')
     expect(text).toContain('Gol yemedi Gol yemediği maç %50 %29')
-    expect(text).toContain('2.5 ÜST/ALT 2.5 ÜST / ALT biten maç ÜST 6 · ALT 3 / 9 (%67) ÜST 3 · ALT 6 / 9 (%33)')
+    expect(text).toContain('2.5 ÜST/ALT 2.5 ÜST / ALT biten maç ÜST %67 (6/9) · ALT 3 ÜST %33 (3/9) · ALT 6')
     expect(text).toContain('Kale kapattı Kalesini kapattığı maç 4/9 (%44) 1/9 (%11)')
     expect(text).toContain('İlk 30 dk attığı Sezon golünün ilk 30 dakikada attığı payı %33 (4/12 gol) %30 (3/10 gol)')
     expect(text).toContain('İlk 30 dk yediği Sezon golünün ilk 30 dakikada yediği payı %22 (2/9 gol) %36 (5/14 gol)')
@@ -70,6 +70,14 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
     expect(MEMBER_TEAM_SIZES.label).toBeLessThanOrEqual(96)
     expect(MEMBER_TEAM_SIZES.row).toBeGreaterThanOrEqual(32)
     expect(card).toContain('font-size:12px')
+  })
+
+  it('2.5 ÜST/ALT metni: yüzde ÜST yanında, paketteki değer aynen (yeniden hesaplanmaz); iki parça birleşince tek metin', () => {
+    expect(memberOverUnderText({ hits: 12, played: 15, percent: 80 })).toBe('ÜST %80 (12/15) · ALT 3')
+    expect(memberOverUnderText({ hits: 0, played: 7, percent: 0 })).toBe('ÜST %0 (0/7) · ALT 7')
+    expect(memberOverUnderText({ hits: 11, played: 11, percent: 100 })).toBe('ÜST %100 (11/11) · ALT 0')
+    expect(memberOverUnderText({ hits: 2, played: 3, percent: 66 })).toBe('ÜST %66 (2/3) · ALT 1')
+    expect(memberOverUnderParts({ hits: 12, played: 15, percent: 80 })).toEqual(['ÜST %80 (12/15)', '· ALT 3'])
   })
 
   it('H2H tek satır; kadroda olmayanlar kısa adla, "(son maçı GG.AA)" ile ve altında uyarı; son satır yalnızca "bilgi notu"', () => {
@@ -102,7 +110,7 @@ describe('üye kartı: takım bölümü (sürüm 17)', () => {
     const card = kuzeyCard(p)
     expect(rowsOf(card)).not.toContain('first30For')
     expect(rowsOf(card)).toContain('over25')
-    expect(textOf(card)).toContain('2.5 ÜST/ALT 2.5 ÜST / ALT biten maç — ÜST 3')
+    expect(textOf(card)).toContain('2.5 ÜST/ALT 2.5 ÜST / ALT biten maç — ÜST %33 (3/9) · ALT 6')
     expect(card).not.toContain('member-h2h')
     expect(card).not.toContain('member-absent')
     expect(textOf(card)).not.toContain(MEMBER_ABSENT_NOTE)

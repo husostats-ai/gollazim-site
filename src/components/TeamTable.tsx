@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { FORM_BLOCK_TEXT, STANDING_BLOCK_TEXT, type MatchStandings, type TeamForm as TeamFormInfo } from '../services/league/standing'
+import { memberOverUnderParts } from '../services/member/labels'
 import { first30Text, scorerShort } from '../services/teamData/extras'
 import { ASSISTS_LABEL, ASSISTS_TITLE, assistText } from '../services/teamData/assists'
 import { isRateType, type RateRow, type ShotsRow } from '../services/teamLists/types'
@@ -48,7 +49,11 @@ function listRows(teamNotes: MatchTeamNotes): Row[] {
       return { ...base, content: `${decimal(Math.round((r.shots / r.played) * 10) / 10)} (${r.played} maç)` }
     }
     const r = entry.row as RateRow
-    if (type === 'over25') return { ...base, content: `ÜST ${r.hits} · ALT ${r.played - r.hits} / ${r.played} (%${r.percent})` }
+    if (type === 'over25') {
+      const [over, under] = memberOverUnderParts(r)
+      // Dar hücrede "ALT" ile sayısı ayrılmasın
+      return { ...base, content: <>{over} <span style={{ whiteSpace: 'nowrap' }}>{under}</span></> }
+    }
     return { ...base, content: `${r.hits}/${r.played} (%${r.percent})` }
   }
   const row = (key: string, label: string, type: 'over25' | 'cleanSheet' | 'shots'): Row => ({ key, label, cells: { home: cell('home', type), away: cell('away', type) } })

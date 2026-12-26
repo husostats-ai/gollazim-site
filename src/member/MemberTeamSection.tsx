@@ -172,11 +172,11 @@ export function memberTeamRows(match: MemberMatch): Row[] {
       cells: both((side) => {
         const r = own(side).over25
         if (!r) return null
-        const [counts, rest] = memberOverUnderParts(r)
-        // Sığmazsa iki satır: üstte ÜST/ALT sayıları, altta maç sayısı ve yüzde
+        const [over, under] = memberOverUnderParts(r)
+        // Sığmazsa iki satır: üstte ÜST yüzdesi ve maç sayısı, altta ALT sayısı
         return (
           <>
-            <span style={nowrap}>{counts}</span> <span style={nowrap}>{rest}</span>
+            <span>{over}</span> <span style={nowrap}>{under}</span>
           </>
         )
       }),

@@ -92,7 +92,7 @@ describe('csv-v3: takım verisi satırları kartla aynı değerler', () => {
       // ev %40 / 5 maç listedeki 2/5 (%40) ile aynı: tekrar yazılmaz
       'Gol yemediği maç (veri 05.10.2026): deplasman %17 (6 maç)',
       'Kalesini kapattığı maç (liste 05.10.2026): ev 2/5 (%40) ; deplasman 2/6 (%33)',
-      '2.5 ÜST/ALT biten maç (liste 05.10.2026): ev ÜST 3 · ALT 2 / 5 (%60) ; deplasman ÜST 2 · ALT 4 / 6 (%33)',
+      '2.5 ÜST/ALT biten maç (liste 05.10.2026): ev ÜST %60 (3/5) · ALT 2 ; deplasman ÜST %33 (2/6) · ALT 4',
       'İlk 30 dk gol payı (veri 05.10.2026): ev atılan %33 (4/12 gol) ; deplasman yenen %30 (3/10 gol)',
       'En çok gol atanlar (lig, veri 05.10.2026): ev Oyuncu A 5 gol (5 maç), Oyuncu B 3 gol (4 maç)',
       'H2H: Son karşılaşmalar · 2022–2025 · Kuzey Yıldızı 2 G · 1 B · Güney Spor 1 G (4 maç · ort. 2,8 gol · 2.5 ÜST 3/4 · KG VAR 2/4)',
