@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { MAX_LINES_PER_DAY, type StatLineInput } from '../services/statLines/statLines'
 
-// ÖNE ÇIKAN VERİLER sekmesi: günlük sınır uyarısının yanındaki düğme. Tıklama akışı tarayıcıda: npm run one-cikan:e2e.
+// ÖNE ÇIKAN VERİLER sekmesi: varsayılan tüm satırlar, isteğe bağlı ilk 12 görünümü. Tıklama akışı tarayıcıda: npm run one-cikan:e2e.
 
 const DATE = '2026-12-26'
 const state = vi.hoisted(() => ({ count: 0 }))
@@ -21,7 +21,7 @@ vi.mock('../state/AppContext', () => ({
   useApp: () => ({ matches: Array.from({ length: state.count }, (_, i) => matchOf(i)).reverse(), selectedDate: DATE, leagueSnapshots: [], teamAliases: [], teamLists: [], teamListAliases: [] }),
 }))
 
-const { default: StatLinesPanel, LimitNotice } = await import('./StatLinesPanel')
+const { default: StatLinesPanel, ViewToggle } = await import('./StatLinesPanel')
 const count = (html: string, id: string) => html.split(`data-testid="${id}"`).length - 1
 const plain = (html: string) => html.replace(/&#x27;/g, "'").replace(/<[^>]+>/g, ' ')
 const panel = (matches: number) => {
@@ -29,29 +29,33 @@ const panel = (matches: number) => {
   return renderToStaticMarkup(createElement(StatLinesPanel))
 }
 
-describe('ÖNE ÇIKAN VERİLER: günlük sınır ve "Tümünü göster"', () => {
-  it('sınır aşılınca varsayılan görünüm 12 satır; uyarının yanında toplamı yazan düğme', () => {
+describe('ÖNE ÇIKAN VERİLER: varsayılan tüm satırlar, isteğe bağlı ilk 12', () => {
+  it('varsayılan görünüm günün bütün satırları; sınır uyarısı yok, kısaltma düğmesi var', () => {
     const html = panel(9)
-    expect(count(html, 'stat-lines-line')).toBe(MAX_LINES_PER_DAY)
-    expect(count(html, 'stat-lines-select')).toBe(MAX_LINES_PER_DAY)
-    expect(count(html, 'stat-lines-copy-line')).toBe(MAX_LINES_PER_DAY)
-    expect(plain(html)).toContain('Bugünkü sınır: 18 satırın ilk 12 satırı')
-    expect(plain(html)).toContain('Tümünü göster (18)')
+    for (const id of ['stat-lines-line', 'stat-lines-select', 'stat-lines-copy-line']) expect(count(html, id), id).toBe(18)
+    expect(count(html, 'stat-lines-match')).toBe(9)
+    expect(plain(html)).toContain('18 satır · 9 maç')
+    expect(count(html, 'stat-lines-limit')).toBe(0)
+    expect(plain(html)).toContain(`İlk ${MAX_LINES_PER_DAY} satırı göster`)
+    expect(plain(html)).not.toMatch(/Bugünkü sınır|Ekranda ilk 12|Tümünü göster|varsayılan görünümde/)
   })
 
-  it('sınır aşılmayınca (tam 12 satır) uyarı ve düğme yok', () => {
+  it('tam 12 satırda geçiş düğmesi ve uyarı yok', () => {
     const html = panel(6)
     expect(count(html, 'stat-lines-line')).toBe(12)
     expect(count(html, 'stat-lines-limit')).toBe(0)
     expect(count(html, 'stat-lines-show-all')).toBe(0)
   })
 
-  it('düğme iki yönlü: "Tümünü göster (190)" ve "İlk 12\'ye dön"', () => {
-    const notice = (showAll: boolean, shown: number) => plain(renderToStaticMarkup(createElement(LimitNotice, { shown, total: 190, showAll, onToggle: () => undefined })))
-    expect(notice(false, 12)).toContain('190 satırın ilk 12 satırı')
-    expect(notice(false, 12)).toContain('Tümünü göster (190)')
-    expect(notice(true, 190)).toContain('Günün 190 satırının tümü gösteriliyor')
-    expect(notice(true, 190)).toContain("İlk 12'ye dön")
-    expect(notice(true, 190)).not.toContain('Bugünkü sınır')
+  it('kısa görünümde uyarı ve "Tümünü göster (190)"; tümünde yalnızca "İlk 12 satırı göster"', () => {
+    const toggle = (showAll: boolean) => plain(renderToStaticMarkup(createElement(ViewToggle, { total: 190, showAll, onToggle: () => undefined }))).replace(/\s+/g, ' ').trim()
+    expect(toggle(false)).toBe('Ekranda ilk 12 satır görünüyor. Üyeye giden satırlar bundan bağımsız: listelenen maçların tüm satırları gider. Tümünü göster (190)')
+    expect(toggle(true)).toBe('İlk 12 satırı göster')
+  })
+
+  it('satır ve maç yoksa geçiş yok, boş gün metni var', () => {
+    const html = panel(0)
+    expect(count(html, 'stat-lines-show-all')).toBe(0)
+    expect(count(html, 'stat-lines-empty')).toBe(1)
   })
 })

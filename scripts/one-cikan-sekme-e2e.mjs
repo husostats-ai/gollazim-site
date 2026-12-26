@@ -68,7 +68,10 @@ try {
   }
   const clickTab = async (label) => {
     await page.$$eval('nav a', (as, l) => as.find((el) => el.textContent.trim() === l).click(), label)
+    // İlk geçiş 1 sn'yi aşabilir: sekme etkinleşmeden ve renk geçişi bitmeden stil okunmasın
+    await page.waitForFunction((l) => [...document.querySelectorAll('nav a')].find((el) => el.textContent.trim() === l)?.getAttribute('aria-current') === 'page', { timeout: 10000 }, label)
     await sleep(400)
+    await page.waitForFunction(() => document.querySelector('nav').getAnimations({ subtree: true }).length === 0, { timeout: 5000 })
   }
   const tabStyle = (label) => page.$$eval('nav a', (as, l) => ['color', 'backgroundColor', 'fontWeight', 'padding'].map((k) => getComputedStyle(as.find((el) => el.textContent.trim() === l))[k]).join(' '), label)
   const makeImage = async (button) => {
@@ -147,20 +150,25 @@ try {
   await sleep(100)
   step('önizleme kapanıyor', (await n('stat-story-preview')) === 0)
 
-  // ───────── Tümünü göster / İlk 12'ye dön ─────────
-  if ((await n('stat-lines-show-all')) === 0) step('günlük sınır aşılmadı: "Tümünü göster" düğmesi yok (bölüm denenmedi)', lines <= 12, `${lines} satır`)
+  // ───────── Varsayılan tümü / İlk 12 satırı göster ─────────
+  if ((await n('stat-lines-show-all')) === 0) step('12 satır aşılmadı: görünüm geçişi yok (bölüm denenmedi)', lines <= 12, `${lines} satır`)
   else {
     const lineTexts = () => page.$$eval(sel('stat-lines-line'), (els) => els.map((el) => `${el.closest('[data-match]').dataset.match} ${el.querySelector('label span').textContent}`))
+    const NOTE = 'Ekranda ilk 12 satır görünüyor. Üyeye giden satırlar bundan bağımsız: listelenen maçların tüm satırları gider.'
+    const all = await lineTexts()
+    step('varsayılan: uyarı yok, düğme "İlk 12 satırı göster"', all.length > 12 && (await n('stat-lines-limit')) === 0 && (await text('stat-lines-show-all')) === 'İlk 12 satırı göster', `${all.length} satır`)
+    await tap('stat-lines-show-all')
+    await sleep(200)
     const first = await lineTexts()
     const total = Number(/^Tümünü göster \((\d+)\)$/.exec(await text('stat-lines-show-all'))?.[1])
-    step('varsayılan 12 satır; düğmede toplam yazıyor', first.length === 12 && total > 12 && (await text('stat-lines-limit')).startsWith(`Bugünkü sınır: ${total} satırın ilk 12 `), await text('stat-lines-show-all'))
+    step('ilk 12 görünümü: 12 satır, uyarı metni, düğmede toplam', first.length === 12 && total === all.length && (await text('stat-lines-limit')) === NOTE, await text('stat-lines-show-all'))
     await page.screenshot({ path: join(shots, 'masaustu-1280-ilk-12.png') })
     await tap('stat-lines-show-all')
     await sleep(200)
-    const all = await lineTexts()
+    step('"Tümünü göster": varsayılan görünümle aynı, uyarı yok', (await lineTexts()).join() === all.join() && (await n('stat-lines-limit')) === 0)
     const perMatch = await page.$$eval(sel('stat-lines-match'), (els) => els.map((el) => el.querySelectorAll('[data-testid="stat-lines-line"]').length))
     const allTimes = await page.$$eval(`${sel('stat-lines-match')} p span:first-child`, (els) => els.map((el) => el.textContent.trim()).filter((t) => /^\d\d:\d\d$/.test(t)))
-    step('tümü açık: bütün satırlar, ilk 12 aynı, maç başına en çok 3, saat sıralı', all.length === total && all.slice(0, 12).join() === first.join() && Math.max(...perMatch) <= 3 && allTimes.join() === [...allTimes].sort().join(), `${await text('stat-lines-badge')} · ${await text('stat-lines-limit')}`)
+    step('tümü: bütün satırlar, ilk 12 aynı, maç başına en çok 3, saat sıralı', all.length === total && all.slice(0, 12).join() === first.join() && Math.max(...perMatch) <= 3 && allTimes.join() === [...allTimes].sort().join(), `${await text('stat-lines-badge')}`)
     await page.screenshot({ path: join(shots, 'masaustu-1280-tumu.png') })
     // Son satır: kopyalama ve seçim
     const last = (id) => page.$$eval(sel(id), (els) => els.at(-1).click())
@@ -179,13 +187,22 @@ try {
     await tap('stat-story-close')
     await tap('stat-lines-show-all')
     await sleep(200)
-    step("İlk 12'ye dön: ilk görünümle aynı, seçim korunuyor ve yazıyor", (await lineTexts()).join() === first.join() && (await text('stat-lines-show-all')) === `Tümünü göster (${total})` && /^\d+ satır seçili \(\d+ tanesi bu görünümde yok\)/.test(await text('stat-story-count')), await text('stat-story-count'))
+    step("yeniden ilk 12: aynı satırlar, seçim korunuyor ve yazıyor", (await lineTexts()).join() === first.join() && (await text('stat-lines-show-all')) === `Tümünü göster (${total})` && /^\d+ satır seçili \(\d+ tanesi bu görünümde yok\)/.test(await text('stat-story-count')), await text('stat-story-count'))
   }
 
   // ───────── Düzen ─────────
   for (const [name, width, height, mobile] of [['masaustu-1280', 1280, 900, false], ['mobil-390', 390, 844, true], ['mobil-360', 360, 740, true]]) {
     await page.setViewport({ width, height, isMobile: mobile, hasTouch: mobile })
     await home()
+    if (await n('stat-lines-show-all')) {
+      // İlk 12 görünümü (uyarı metni) de taşmamalı
+      await tap('stat-lines-show-all')
+      await sleep(200)
+      const short = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])
+      step(`${width} px: ilk 12 görünümünde yatay taşma yok`, (await n('stat-lines-limit')) === 1 && short[0] <= short[1], short.join('/'))
+      await tap('stat-lines-show-all')
+      await sleep(200)
+    }
     const size = await page.evaluate(() => {
       const panel = document.querySelector('[data-testid="stat-lines-panel"]')
       const right = panel.getBoundingClientRect().right

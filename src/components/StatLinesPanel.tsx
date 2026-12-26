@@ -10,8 +10,7 @@ import {
   MAX_LINES_PER_MATCH,
   STAT_LINES_DISCLAIMER,
   STAT_LINES_EMPTY,
-  statLinesAllNote,
-  statLinesLimitNote,
+  STAT_LINES_SHORT_VIEW_NOTE,
   type StatLine,
   type StatLineInput,
 } from '../services/statLines/statLines'
@@ -170,15 +169,17 @@ function MatchBlock({
   )
 }
 
-/** Günlük sınır uyarısı ve yanındaki düğme: "Tümünü göster (190)" / "İlk 12'ye dön" */
-export function LimitNotice({ shown, total, showAll, onToggle }: { shown: number; total: number; showAll: boolean; onToggle: () => void }) {
+/** Görünüm geçişi: "İlk 12 satırı göster" / "Tümünü göster (190)"; uyarı yalnızca kısa görünümde */
+export function ViewToggle({ total, showAll, onToggle }: { total: number; showAll: boolean; onToggle: () => void }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <p className="min-w-0 text-xs font-semibold text-warn" data-testid="stat-lines-limit">
-        {showAll ? statLinesAllNote(total) : statLinesLimitNote(shown, total)}
-      </p>
+      {!showAll && (
+        <p className="min-w-0 text-xs font-semibold text-warn" data-testid="stat-lines-limit">
+          {STAT_LINES_SHORT_VIEW_NOTE}
+        </p>
+      )}
       <button type="button" onClick={onToggle} className={COPY_BUTTON} data-testid="stat-lines-show-all">
-        {showAll ? `İlk ${MAX_LINES_PER_DAY}'ye dön` : `Tümünü göster (${total})`}
+        {showAll ? `İlk ${MAX_LINES_PER_DAY} satırı göster` : `Tümünü göster (${total})`}
       </button>
     </div>
   )
@@ -196,9 +197,9 @@ export default function StatLinesPanel() {
     }
   }, [])
 
-  // Varsayılan görünüm günlük sınırla; üye paketine listelenen maçların bütün satırları gider. "Tümünü göster" yalnızca bu ekranı değiştirir, gün değişince kapanır.
-  const [showAll, setShowAll] = useState(false)
-  useEffect(() => setShowAll(false), [selectedDate])
+  // Varsayılan görünüm günün bütün satırları. "İlk 12 satırı göster" yalnızca bu ekranı kısaltır (üye paketi etkilenmez); gün değişince tümüne dönülür.
+  const [showAll, setShowAll] = useState(true)
+  useEffect(() => setShowAll(true), [selectedDate])
   const { limited, full } = useMemo(() => {
     // Üye paketiyle aynı girdi (services/statLines/inputs)
     const inputs = statLineInputsOf(matches.filter((m) => m.date === selectedDate), leagueSnapshots, teamAliases, summary, teamLists, teamListAliases)
@@ -221,7 +222,7 @@ export default function StatLinesPanel() {
       else next.add(key)
       return next
     })
-  // Seçim günün bütün satırları üzerindendir: ilk 12'ye dönünce listede görünmeyen seçimler korunur ve görsele girer.
+  // Seçim günün bütün satırları üzerindendir: ilk 12 görünümünde listede görünmeyen seçimler korunur ve görsele girer.
   const countPicked = (list: readonly DayMatch[]) => list.reduce((n, m) => n + m.lines.filter((_, i) => picked.has(lineKey(m.match.id, i))).length, 0)
   const pickedCount = countPicked(full.matches)
   const pickedElsewhere = pickedCount - countPicked(day.matches)
@@ -249,7 +250,7 @@ export default function StatLinesPanel() {
         {STAT_LINES_DISCLAIMER}
       </p>
       <p className="mt-1 text-xs text-muted">
-        {selectedDate ? formatPlainDate(selectedDate) : 'Gün seçili değil'} · Takım verisinden (ev sahibi evinde, deplasman dışarıda) kısa betimleyici satırlar. Maçlar başlama saatine göre, satırlar sabit sırayla; maç başına en çok {MAX_LINES_PER_MATCH} (önce kartta yazmayanlar), varsayılan görünümde en çok {MAX_LINES_PER_DAY} satır.
+        {selectedDate ? formatPlainDate(selectedDate) : 'Gün seçili değil'} · Takım verisinden (ev sahibi evinde, deplasman dışarıda) kısa betimleyici satırlar. Maçlar başlama saatine göre, satırlar sabit sırayla; maç başına en çok {MAX_LINES_PER_MATCH} (önce kartta yazmayanlar).
       </p>
 
       <SummaryLoader summary={summary} onLoaded={setSummary} />
@@ -276,7 +277,7 @@ export default function StatLinesPanel() {
         </div>
       )}
 
-      {limited.truncatedFrom !== null && <LimitNotice shown={shown} total={limited.truncatedFrom} showAll={showAll} onToggle={() => setShowAll((on) => !on)} />}
+      {limited.truncatedFrom !== null && <ViewToggle total={limited.truncatedFrom} showAll={showAll} onToggle={() => setShowAll((on) => !on)} />}
 
       {day.matches.length === 0 ? (
         <p className="mt-3 text-sm text-muted" data-testid="stat-lines-empty">

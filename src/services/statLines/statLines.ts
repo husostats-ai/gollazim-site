@@ -14,14 +14,12 @@ export const STAT_LINES_DISCLAIMER = 'Betimleyici bilgi; tahmin ya da öneri de�
 export const STAT_LINES_COPY_NOTE = 'Bilgi notu, tahmin değildir'
 /** Hiç satır yoksa */
 export const STAT_LINES_EMPTY = 'Bugün için kriteri sağlayan veri yok'
-/** Günlük sınır aşıldığında */
-export const statLinesLimitNote = (shown: number, total: number): string => `Bugünkü sınır: ${total} satırın ilk ${shown} satırı gösteriliyor (maç saatine göre erken olanlar).`
-/** Tümü açıkken (yalnızca admin sekmesi) */
-export const statLinesAllNote = (total: number): string => `Günün ${total} satırının tümü gösteriliyor (maç saatine göre).`
 
 export const MAX_LINES_PER_MATCH = 3
-/** Yalnızca admin sekmesinin varsayılan görünümü; üye paketinde günlük sınır yoktur */
+/** Yalnızca admin sekmesinin isteğe bağlı kısa görünümü; varsayılan görünümde ve üye paketinde günlük sınır yoktur */
 export const MAX_LINES_PER_DAY = 12
+/** Kısa görünümdeki uyarı (yalnızca admin sekmesi) */
+export const STAT_LINES_SHORT_VIEW_NOTE = `Ekranda ilk ${MAX_LINES_PER_DAY} satır görünüyor. Üyeye giden satırlar bundan bağımsız: listelenen maçların tüm satırları gider.`
 /** Maç sayısına dayanan satırlar (2.5 ÜST, KG VAR, gol yemediği maç, ilk yarı): ilgili ev / dış maç sayısı en az */
 export const MIN_SIDE_MATCHES = 8
 /** Gol payı satırları (ilk 30 dk, 15 dk dilimi) ve golcü payı: ilgili toplam gol en az */
@@ -303,7 +301,7 @@ export const byKickoff = (a: StatLineInput['match'], b: StatLineInput['match']):
 
 /**
  * Günün satırları: maçlar saat sırasıyla; satırı olmayan maç yok; günde en fazla maxLines (erken maçlar kalır).
- * Varsayılan sınır yalnızca admin sekmesinin ilk görünümüdür; üye paketi ve "Tümünü göster" sınırsız (Infinity) çağırır.
+ * Sınır yalnızca admin sekmesinin "İlk 12 satırı göster" görünümüdür; varsayılan görünüm ve üye paketi sınırsız (Infinity) çağırır.
  */
 export function dayStatLines(inputs: readonly StatLineInput[], maxLines: number = MAX_LINES_PER_DAY): DayStatLines {
   const all = [...inputs]

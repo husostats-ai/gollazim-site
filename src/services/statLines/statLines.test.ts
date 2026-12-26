@@ -23,8 +23,7 @@ import {
   STAT_LINES_DISCLAIMER,
   STAT_LINES_EMPTY,
   standsOut,
-  statLinesAllNote,
-  statLinesLimitNote,
+  STAT_LINES_SHORT_VIEW_NOTE,
   type StatLineInput,
 } from './statLines'
 
@@ -262,17 +261,16 @@ describe('sıralama ve sınırlar (tarafsız, belirlenimci)', () => {
     expect([a, b].map((x) => x.match).sort(byKickoff)[0].time).toBe('13:30')
   })
 
-  it('günde en çok 12 satır: erken maçlar kalır ve kesilme bildirilir', () => {
+  it('kısa görünüm, en çok 12 satır: erken maçlar kalır ve kesilme bildirilir', () => {
     const many = Array.from({ length: 6 }, (_, i) => input({ over25: 9, btts: 9, cs: 0 }, {}, { id: `M${i}`, time: `1${i}:00` }))
     const r = dayStatLines(many)
     expect(r.matches.reduce((n, m) => n + m.lines.length, 0)).toBe(MAX_LINES_PER_DAY)
     expect(r.matches.map((m) => m.match.time)).toEqual(['10:00', '11:00', '12:00', '13:00'])
     expect(r.truncatedFrom).toBe(18)
-    expect(statLinesLimitNote(12, 18)).toContain('12')
     expect(dayStatLines([])).toEqual({ matches: [], truncatedFrom: null })
   })
 
-  it('sınırsız çağrı (admin "Tümünü göster"): bütün satırlar saat sırasıyla, maç başına en çok 3; ilk 12 varsayılan görünümle aynı', () => {
+  it('sınırsız çağrı (admin varsayılanı ve üye paketi): bütün satırlar saat sırasıyla, maç başına en çok 3; ilk 12 kısa görünümle aynı', () => {
     // 70 maç, karışık girdi sırası; her maç 3'ten çok satır üretebilecek veriyle
     const many = Array.from({ length: 70 }, (_, i) => input({ over25: 9, btts: 9, cs: 0, fhScored: 90 }, {}, { id: `M${i}`, time: `${10 + (i % 12)}:${10 + (i % 50)}` }))
     const all = dayStatLines(many, Infinity)
@@ -358,7 +356,7 @@ describe('yasak sözcük taraması', () => {
     ]
     const lines = cases.flatMap((i) => matchStatLines(i))
     expect(new Set(lines.map((l) => l.kind))).toEqual(new Set(STAT_LINE_KINDS))
-    for (const t of [...lines.map((l) => l.text), STAT_LINES_EMPTY, statLinesLimitNote(12, 20), statLinesAllNote(20)]) expect(FORBIDDEN.test(t), t).toBe(false)
+    for (const t of [...lines.map((l) => l.text), STAT_LINES_EMPTY, STAT_LINES_SHORT_VIEW_NOTE]) expect(FORBIDDEN.test(t), t).toBe(false)
   })
 })
 
