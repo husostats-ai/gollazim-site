@@ -490,6 +490,8 @@ export const statLineInputs = (date: string, homes: readonly string[] = STAT_LIN
     LEAGUE_SNAPSHOTS,
     TEAM_ALIASES,
     STAT_LINE_SUMMARY,
+    TEAM_LISTS,
+    [],
   )
 
 /** teamLogos: yayındaki logo şalteri (varsayılan açık; kapalıyken logo adresleri pakete girmez) */

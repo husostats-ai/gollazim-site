@@ -114,7 +114,7 @@ function SummaryLoader({ summary, onLoaded }: { summary: LeagueSummary | null; o
     <div className="mt-3 rounded-xl border border-line bg-navy-800 p-3 text-xs" data-testid="stat-lines-summary">
       <p className="text-muted" data-testid="stat-lines-summary-state">
         {summary
-          ? `Lig özeti: ${Object.keys(summary.leagues).length} lig, hesap ${formatPlainDate(summary.computedOn)} (son 3 tamamlanmış sezon). Özeti olmayan ligde yalnızca golcü, son 5 maç ve H2H satırları çıkar.`
+          ? `Lig özeti: ${Object.keys(summary.leagues).length} lig, hesap ${formatPlainDate(summary.computedOn)} (son 3 tamamlanmış sezon). Özeti olmayan yarışmalarda (kupalar) yalnızca son 5 maç ve H2H satırları çıkabilir; kupalarda oyuncu listesi alınmadığından golcü satırı çıkmaz.`
           : 'Lig özeti yüklenmedi: lig ortalamasıyla karşılaştırılan satırlar çıkmaz; yalnızca golcü, son 5 maç ve H2H satırları.'}
       </p>
       <label className="mt-2 block font-semibold">
@@ -185,7 +185,7 @@ export function LimitNotice({ shown, total, showAll, onToggle }: { shown: number
 }
 
 export default function StatLinesPanel() {
-  const { matches, selectedDate, leagueSnapshots, teamAliases } = useApp()
+  const { matches, selectedDate, leagueSnapshots, teamAliases, teamLists, teamListAliases } = useApp()
   const [summary, setSummary] = useState<LeagueSummary | null>(null)
 
   useEffect(() => {
@@ -201,9 +201,9 @@ export default function StatLinesPanel() {
   useEffect(() => setShowAll(false), [selectedDate])
   const { limited, full } = useMemo(() => {
     // Üye paketiyle aynı girdi (services/statLines/inputs)
-    const inputs = statLineInputsOf(matches.filter((m) => m.date === selectedDate), leagueSnapshots, teamAliases, summary)
+    const inputs = statLineInputsOf(matches.filter((m) => m.date === selectedDate), leagueSnapshots, teamAliases, summary, teamLists, teamListAliases)
     return { limited: dayStatLines(inputs), full: dayStatLines(inputs, Infinity) }
-  }, [matches, selectedDate, leagueSnapshots, teamAliases, summary])
+  }, [matches, selectedDate, leagueSnapshots, teamAliases, summary, teamLists, teamListAliases])
   const day = showAll ? full : limited
   const shown = day.matches.reduce((n, m) => n + m.lines.length, 0)
 
@@ -249,7 +249,7 @@ export default function StatLinesPanel() {
         {STAT_LINES_DISCLAIMER}
       </p>
       <p className="mt-1 text-xs text-muted">
-        {selectedDate ? formatPlainDate(selectedDate) : 'Gün seçili değil'} · Takım verisinden (ev sahibi evinde, deplasman dışarıda) kısa betimleyici satırlar. Maçlar başlama saatine göre, satırlar sabit sırayla; maç başına en çok {MAX_LINES_PER_MATCH}, varsayılan görünümde en çok {MAX_LINES_PER_DAY} satır.
+        {selectedDate ? formatPlainDate(selectedDate) : 'Gün seçili değil'} · Takım verisinden (ev sahibi evinde, deplasman dışarıda) kısa betimleyici satırlar. Maçlar başlama saatine göre, satırlar sabit sırayla; maç başına en çok {MAX_LINES_PER_MATCH} (önce kartta yazmayanlar), varsayılan görünümde en çok {MAX_LINES_PER_DAY} satır.
       </p>
 
       <SummaryLoader summary={summary} onLoaded={setSummary} />

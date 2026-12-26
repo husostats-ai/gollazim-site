@@ -1,4 +1,5 @@
 import type { LeagueTable, LeagueTableRow, TeamAlias } from '../../types'
+import { renamedTableTeam } from './renamedTeams'
 
 // CSV'deki takım adı ile lig tablosundaki ad farklı olabilir ("Coventry City U21" /
 // "Coventry City FC"). Sıra: kullanıcının seçimi (takma ad), tam eşleşme, normalize
@@ -72,7 +73,9 @@ export function matchTeams<R extends { team: string } = LeagueTableRow>(league: 
     const alias = aliasByTeam.get(csvTeam)
     if (alias !== undefined) {
       if (alias === NOT_IN_TABLE) return { csvTeam, row: null, kind: 'none', reason: 'declared-absent' }
-      const row = rows.find((r) => r.team === alias)
+      // Seçilen ad bu tabloda yoksa yalnızca açık listedeki bugünkü adı aranır (renamedTeams.ts), birebir.
+      const renamed = renamedTableTeam(league, alias)
+      const row = rows.find((r) => r.team === alias) ?? (renamed === undefined ? undefined : rows.find((r) => r.team === renamed))
       // Seçilen takım yeni tabloda yoksa sessizce başka bir takıma düşülmez.
       return row ? { csvTeam, row, kind: 'alias' } : { csvTeam, row: null, kind: 'none', reason: 'alias-missing' }
     }

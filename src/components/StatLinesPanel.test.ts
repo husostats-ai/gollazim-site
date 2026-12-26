@@ -18,7 +18,7 @@ const matchOf = (i: number): StatLineInput['match'] => ({
   teamExtras: { h2h: { matches: 3, homeWins: 1, draws: 1, awayWins: 1, goals: 12, over25: 3, btts: 3, first: '2023-01-01T00:00:00.000Z', last: '2025-01-01T00:00:00.000Z' } } as StatLineInput['match']['teamExtras'],
 })
 vi.mock('../state/AppContext', () => ({
-  useApp: () => ({ matches: Array.from({ length: state.count }, (_, i) => matchOf(i)).reverse(), selectedDate: DATE, leagueSnapshots: [], teamAliases: [] }),
+  useApp: () => ({ matches: Array.from({ length: state.count }, (_, i) => matchOf(i)).reverse(), selectedDate: DATE, leagueSnapshots: [], teamAliases: [], teamLists: [], teamListAliases: [] }),
 }))
 
 const { default: StatLinesPanel, LimitNotice } = await import('./StatLinesPanel')

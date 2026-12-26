@@ -1,5 +1,6 @@
 import type { H2hSummary, Match, TeamApiStats, TeamExtra } from '../../types'
 import { memberShortName } from '../member/labels'
+import { CARD_OVERLAP_ORDER, cardOverlapOf, type CardFacts, type LineFact } from './cardOverlap'
 import type { LeagueMetric, LeagueSummaryEntry, MetricSpread } from './leagueSummary'
 
 // "ÖNE ÇIKAN VERİLER" (yalnızca admin): maçın takım verisinden, yalnızca BETİMLEYİCİ kısa satırlar.
@@ -46,7 +47,12 @@ export interface StatLineInput {
   last5: { home: string | null; away: string | null }
   /** Maçın ligi için lig özeti; yoksa null (lig dağılımına dayanan satırlar üretilmez) */
   summary: LeagueSummaryEntry | null
+  /** Maçın üye kartında yazan değerler: 3 satır sınırında seçim için (cardOverlap.ts). Yoksa kartta hiçbir şey yazmıyor sayılır. */
+  card?: CardFacts
 }
+
+/** Üretilen satır: metin ve dayandığı değer (karta bakmak için; dışarı yalnızca tür ve metin çıkar) */
+type Draft = Omit<LineFact, 'kind'> & { text: string }
 
 type Side = 'home' | 'away'
 const SIDES: Side[] = ['home', 'away']
@@ -88,8 +94,8 @@ const extraOf = (m: StatLineInput['match'], side: Side): TeamExtra | undefined =
 // ---------------------------------------------------------------- türler
 
 /** 1) İlk 30 dk'da atılan / yenen gol payı (takımın tüm lig maçları) */
-function first30Lines({ match, summary }: StatLineInput): string[] {
-  const out: string[] = []
+function first30Lines({ match, summary }: StatLineInput): Draft[] {
+  const out: Draft[] = []
   for (const side of SIDES) {
     const f = extraOf(match, side)?.first30
     for (const [kind, label, metric] of [
@@ -101,7 +107,7 @@ function first30Lines({ match, summary }: StatLineInput): string[] {
       const share = pctOf(part.goals, part.total)
       const s = summary?.metrics[metric]
       if (!standsOut(share, s)) continue
-      out.push(`${sideTeam(match, side)}: ${label} golün ${percentOf(share)} ilk 30 dk'da (${part.goals}/${part.total}) · ${avgText(s!)}`)
+      out.push({ side, topic: kind, part: part.goals, whole: part.total, text: `${sideTeam(match, side)}: ${label} golün ${percentOf(share)} ilk 30 dk'da (${part.goals}/${part.total}) · ${avgText(s!)}` })
     }
   }
   return out
@@ -114,8 +120,8 @@ const sidePlayed = (stats: TeamApiStats | undefined, side: Side): number | null 
 }
 
 /** 2) Ev sahibi evinde / deplasman dışarıda 2.5 ÜST ve KG VAR biten maç */
-function sideRateLines({ match, summary }: StatLineInput): string[] {
-  const out: string[] = []
+function sideRateLines({ match, summary }: StatLineInput): Draft[] {
+  const out: Draft[] = []
   for (const side of SIDES) {
     const stats = statsOf(match, side)
     const n = sidePlayed(stats, side)
@@ -129,15 +135,15 @@ function sideRateLines({ match, summary }: StatLineInput): string[] {
       const share = pctOf(c, n)
       const s = summary?.metrics[`${side}_${key}` as LeagueMetric]
       if (!standsOut(share, s)) continue
-      out.push(`${sidePlace(match, side)}: ${label} biten maç %${round(share)} (${c}/${n}) · ${avgText(s!)}`)
+      out.push({ side, topic: key, text: `${sidePlace(match, side)}: ${label} biten maç %${round(share)} (${c}/${n}) · ${avgText(s!)}` })
     }
   }
   return out
 }
 
 /** 3) Gol yemediği maç (ev sahibi evinde / deplasman dışarıda) */
-function cleanSheetLines({ match, summary }: StatLineInput): string[] {
-  const out: string[] = []
+function cleanSheetLines({ match, summary }: StatLineInput): Draft[] {
+  const out: Draft[] = []
   for (const side of SIDES) {
     const stats = statsOf(match, side)
     const n = sidePlayed(stats, side)
@@ -147,7 +153,7 @@ function cleanSheetLines({ match, summary }: StatLineInput): string[] {
     const share = pctOf(c, n)
     const s = summary?.metrics[`${side}_cs` as LeagueMetric]
     if (!standsOut(share, s)) continue
-    out.push(`${sidePlace(match, side)}: gol yemediği maç %${round(share)} (${c}/${n}) · ${avgText(s!)}`)
+    out.push({ side, text: `${sidePlace(match, side)}: gol yemediği maç %${round(share)} (${c}/${n}) · ${avgText(s!)}` })
   }
   return out
 }
@@ -162,8 +168,8 @@ export function fractionOf(percent: number, n: number): string {
 }
 
 /** 4) İlk yarıda gol attığı / yediği maç (ev sahibi evinde / deplasman dışarıda) */
-function firstHalfLines({ match, summary }: StatLineInput): string[] {
-  const out: string[] = []
+function firstHalfLines({ match, summary }: StatLineInput): Draft[] {
+  const out: Draft[] = []
   for (const side of SIDES) {
     const stats = statsOf(match, side)
     const n = sidePlayed(stats, side)
@@ -176,15 +182,15 @@ function firstHalfLines({ match, summary }: StatLineInput): string[] {
       if (!isCount(share) || share > 100) continue
       const s = summary?.metrics[`${side}_${key}` as LeagueMetric]
       if (!standsOut(share, s)) continue
-      out.push(`${sidePlace(match, side)}: ilk yarıda gol ${label} maç %${share} (${fractionOf(share, n)}) · ${avgText(s!)}`)
+      out.push({ side, topic: key === 'fh_scored' ? 'scored' : 'conceded', text: `${sidePlace(match, side)}: ilk yarıda gol ${label} maç %${share} (${fractionOf(share, n)}) · ${avgText(s!)}` })
     }
   }
   return out
 }
 
 /** 5) Maçlarındaki gollerin (attığı + yediği) en yoğun 15 dk dilimine düşen payı (tüm lig maçları) */
-function minutes15Lines({ match, summary }: StatLineInput): string[] {
-  const out: string[] = []
+function minutes15Lines({ match, summary }: StatLineInput): Draft[] {
+  const out: Draft[] = []
   for (const side of SIDES) {
     const stats = statsOf(match, side)
     if (!stats) continue
@@ -201,14 +207,14 @@ function minutes15Lines({ match, summary }: StatLineInput): string[] {
     const share = pctOf(list[top], total)
     const s = summary?.metrics.top15_share
     if (!standsOut(share, s)) continue
-    out.push(`${sideTeam(match, side)}: maçlarındaki gollerin ${percentOf(share)} ${buckets[top].replace('-', '–')} dk diliminde (${list[top]}/${total}) · en yoğun dilim lig ort. %${round(s!.mean)}`)
+    out.push({ side, text: `${sideTeam(match, side)}: maçlarındaki gollerin ${percentOf(share)} ${buckets[top].replace('-', '–')} dk diliminde (${list[top]}/${total}) · en yoğun dilim lig ort. %${round(s!.mean)}` })
   }
   return out
 }
 
 /** 6) Golcü payı: takımın lig gollerinin en az %40'ı tek oyuncudan ve takım golü en az 15 */
-function scorerLines({ match }: StatLineInput): string[] {
-  const out: string[] = []
+function scorerLines({ match }: StatLineInput): Draft[] {
+  const out: Draft[] = []
   for (const side of SIDES) {
     const extra = extraOf(match, side)
     const ha = extra?.stats?.homeAway
@@ -218,7 +224,7 @@ function scorerLines({ match }: StatLineInput): string[] {
     if (teamGoals < MIN_GOALS || top.goals > teamGoals) continue
     const share = pctOf(top.goals, teamGoals)
     if (share < MIN_SCORER_SHARE) continue
-    out.push(`${memberShortName(top.name)}, ${sideTeam(match, side)} takımının lig gollerinin ${percentOfAcc(share)} attı (${top.goals}/${teamGoals})`)
+    out.push({ side, part: top.goals, whole: teamGoals, text: `${memberShortName(top.name)}, ${sideTeam(match, side)} takımının lig gollerinin ${percentOfAcc(share)} attı (${top.goals}/${teamGoals})` })
   }
   return out
 }
@@ -233,32 +239,34 @@ export function last5Text(form: string | null): string | null {
   if (!form.includes('W')) return '5 maçtır kazanamıyor'
   return null
 }
-function last5Lines({ match, last5 }: StatLineInput): string[] {
+function last5Lines({ match, last5 }: StatLineInput): Draft[] {
   return SIDES.flatMap((side) => {
     const t = last5Text(last5[side])
-    return t ? [`${sideTeam(match, side)}: ${t}`] : []
+    return t ? [{ side, form: last5[side]!, text: `${sideTeam(match, side)}: ${t}` }] : []
   })
 }
 
 /** 8) H2H: son karşılaşmaların (en az 3) HEPSİNDE aynı yönde sabit kalıplar */
-export function h2hTexts(h: H2hSummary | undefined, home: string, away: string): string[] {
+function h2hDrafts(h: H2hSummary | undefined, home: string, away: string): Draft[] {
   if (!h || !isCount(h.matches) || h.matches < MIN_H2H) return []
   const n = h.matches
   if (h.homeWins + h.draws + h.awayWins !== n || h.over25 > n || h.btts > n) return []
   const head = `Son ${n} karşılaşma`
-  const out: string[] = []
-  if (h.homeWins === n) out.push(`${head}: hepsini ${home} kazandı (${n}/${n})`)
-  if (h.awayWins === n) out.push(`${head}: hepsini ${away} kazandı (${n}/${n})`)
-  if (h.draws === n) out.push(`${head}: hepsi berabere bitti (${n}/${n})`)
-  if (h.over25 === n) out.push(`${head}: hepsi 2.5 ÜST bitti (${n}/${n})`)
-  if (h.over25 === 0) out.push(`${head}: hiçbiri 2.5 ÜST bitmedi (0/${n})`)
-  if (h.btts === n) out.push(`${head}: hepsinde iki takım da gol attı (${n}/${n})`)
-  if (h.btts === 0) out.push(`${head}: hiçbirinde iki takım birden gol atmadı (0/${n})`)
+  const out: Draft[] = []
+  const add = (topic: 'result' | 'goals', text: string) => out.push({ side: null, topic, text })
+  if (h.homeWins === n) add('result', `${head}: hepsini ${home} kazandı (${n}/${n})`)
+  if (h.awayWins === n) add('result', `${head}: hepsini ${away} kazandı (${n}/${n})`)
+  if (h.draws === n) add('result', `${head}: hepsi berabere bitti (${n}/${n})`)
+  if (h.over25 === n) add('goals', `${head}: hepsi 2.5 ÜST bitti (${n}/${n})`)
+  if (h.over25 === 0) add('goals', `${head}: hiçbiri 2.5 ÜST bitmedi (0/${n})`)
+  if (h.btts === n) add('goals', `${head}: hepsinde iki takım da gol attı (${n}/${n})`)
+  if (h.btts === 0) add('goals', `${head}: hiçbirinde iki takım birden gol atmadı (0/${n})`)
   return out
 }
-const h2hLines = ({ match }: StatLineInput): string[] => h2hTexts(match.teamExtras?.h2h, match.home, match.away)
+export const h2hTexts = (h: H2hSummary | undefined, home: string, away: string): string[] => h2hDrafts(h, home, away).map((d) => d.text)
+const h2hLines = ({ match }: StatLineInput): Draft[] => h2hDrafts(match.teamExtras?.h2h, match.home, match.away)
 
-const BUILDERS: Record<StatLineKind, (input: StatLineInput) => string[]> = {
+const BUILDERS: Record<StatLineKind, (input: StatLineInput) => Draft[]> = {
   first30: first30Lines,
   sideRate: sideRateLines,
   cleanSheet: cleanSheetLines,
@@ -269,9 +277,17 @@ const BUILDERS: Record<StatLineKind, (input: StatLineInput) => string[]> = {
   h2h: h2hLines,
 }
 
-/** Maçın satırları: sabit tür sırasıyla, en fazla MAX_LINES_PER_MATCH */
+/**
+ * Maçın satırları, en fazla MAX_LINES_PER_MATCH. Sınır aşılınca KALACAK satırlar şu sırayla seçilir: önce üye kartında hiç
+ * yazmayan, sonra kısmen yazan, en sonda aynen yazan (cardOverlap.ts); eşitlikte sabit tür sırası, sonra üretim sırası.
+ * Seçilen satırlar yine sabit tür sırasıyla döner; sınır aşılmıyorsa hiçbir şey değişmez.
+ */
 export function matchStatLines(input: StatLineInput): StatLine[] {
-  return STAT_LINE_KINDS.flatMap((kind) => BUILDERS[kind](input).map((text) => ({ kind, text }))).slice(0, MAX_LINES_PER_MATCH)
+  const all = STAT_LINE_KINDS.flatMap((kind) => BUILDERS[kind](input).map((draft) => ({ ...draft, kind })))
+  const rank = all.map((line) => (input.card ? CARD_OVERLAP_ORDER[cardOverlapOf(line, input.card)] : 0))
+  // all zaten tür ve üretim sırasındadır: eşitlikte dizideki yer yeter.
+  const kept = new Set(all.map((_, i) => i).sort((a, b) => rank[a] - rank[b] || a - b).slice(0, MAX_LINES_PER_MATCH))
+  return all.filter((_, i) => kept.has(i)).map(({ kind, text }) => ({ kind, text }))
 }
 
 export interface DayStatLines {

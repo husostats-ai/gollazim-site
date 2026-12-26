@@ -98,7 +98,7 @@ describe('öne çıkan veriler: paket (sürüm 19)', () => {
 
   it('BOŞ GÜN: kriteri sağlayan satır yoksa anahtar boş liste (sekme boş metinle görünür)', () => {
     // Satır verisi, lig tablosu ve lig özeti yok: hiçbir tür kriteri sağlamaz.
-    const p = payloadWith(homesOf(DAY), [], statLineInputsOf(dayMatches(DAY), [], [], null))
+    const p = payloadWith(homesOf(DAY), [], statLineInputsOf(dayMatches(DAY), [], [], null, [], []))
     expect(p.days[0].statLines).toEqual([])
     expect(() => assertMemberPayload(JSON.parse(JSON.stringify(p)))).not.toThrow()
     expect(MEMBER_STAT_LINES_TEXTS.emptyToday).toBe('Bugün için kriteri sağlayan veri yok.')

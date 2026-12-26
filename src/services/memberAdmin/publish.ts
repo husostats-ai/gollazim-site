@@ -217,7 +217,7 @@ export async function draftPublication(sources: PublishSources, options: { day: 
       notes: d.notes,
       teams: d.teams,
       // Sürüm 19: admin sekmesiyle aynı girdi; kurucu yalnızca listelenen maçlarınkini kullanır.
-      ...(sendStatLines && { statLines: statLineInputsOf(d.matches, leagueTableSnapshots, teamAliases, leagueSummary) }),
+      ...(sendStatLines && { statLines: statLineInputsOf(d.matches, leagueTableSnapshots, teamAliases, leagueSummary, teamLists, teamListAliases) }),
     })), leagueTables, leagueTableSnapshots, teamAliases, picks, results: htResults, shared, streak }
   const full = buildMemberPublication(input)
   // Listeler paket kurulurken hesaplandığı için boş günler ancak şimdi bilinir.

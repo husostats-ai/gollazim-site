@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { H2hSummary, MatchTeamExtras, TeamApiStats, TeamExtra } from '../../types'
 import { STAT_STORY_DISCLAIMER, STAT_STORY_NOTE } from '../image/statLinesStory'
+import type { CardFacts } from './cardOverlap'
 import { isLeagueSummary, LEAGUE_METRICS, parseLeagueSummary, type LeagueSummaryEntry } from './leagueSummary'
 import {
   byKickoff,
@@ -224,6 +225,27 @@ describe('sıralama ve sınırlar (tarafsız, belirlenimci)', () => {
     expect(k).toEqual(['sideRate', 'sideRate', 'cleanSheet'])
     const order = STAT_LINE_KINDS.indexOf.bind(STAT_LINE_KINDS)
     expect([...k].sort((a, b) => order(a) - order(b))).toEqual(k)
+  })
+
+  it('3 sınırında seçim: önce kartta hiç yazmayan, sonra kısmen, en sonda aynen yazan; kalanlar sabit tür sırasıyla', () => {
+    const first30 = { scored: { goals: 13, total: 32, percent: 41 }, conceded: { goals: 14, total: 30, percent: 47 } }
+    const card: CardFacts = {
+      team: { home: { first30For: first30.scored, first30Against: first30.conceded, over25: { hits: 9, played: 20, percent: 45 }, cleanSheet: { hits: 1, played: 20, percent: 5 } } },
+      form: { home: { last: 'WWWWW', cs: 5 }, away: null },
+    }
+    // Üretilen: 2 × ilk 30 dk (aynen), 2.5 ÜST (kısmen), KG VAR (hiç), gol yemediği (kısmen), ilk yarı (hiç), son 5 (aynen)
+    const make = (spec: SideSpec) => ({ ...input(spec, {}, { home: { first30 }, last5: { home: 'WWWWW', away: null } }), card })
+    const heads = (i: StatLineInput) => matchStatLines(i).map((l) => `${l.kind} ${l.text.split(': ')[1].split(' %')[0]}`)
+    // Kart bilgisi yokken eski sıra
+    expect(heads({ ...make({ over25: 9, btts: 9, cs: 0, fhScored: 90 }), card: undefined })).toEqual(["first30 attığı golün", "first30 yediği golün", 'sideRate 2.5 ÜST biten maç'])
+    // İki "hiç" + eşitlikte tür sırasıyla ilk "kısmen" (2.5 ÜST, gol yemediğinden önce)
+    expect(heads(make({ over25: 9, btts: 9, cs: 0, fhScored: 90 }))).toEqual(['sideRate 2.5 ÜST biten maç', 'sideRate KG VAR biten maç', 'firstHalf ilk yarıda gol attığı maç'])
+    // Yer kalırsa aynen yazan satır silinmez: son yeri tür sırasındaki ilk "aynen" satır alır ve başta gösterilir
+    expect(heads(make({ btts: 9, fhScored: 90 }))).toEqual(['first30 attığı golün', 'sideRate KG VAR biten maç', 'firstHalf ilk yarıda gol attığı maç'])
+    // Hepsi aynen ve sınırın içinde: üçü de kalır
+    expect(heads(make({}))).toEqual(['first30 attığı golün', 'first30 yediği golün', 'last5 son 5 maçının hepsini kazandı'])
+    // Çıktıda yalnızca tür ve metin
+    for (const line of matchStatLines(make({ btts: 9 }))) expect(Object.keys(line)).toEqual(['kind', 'text'])
   })
 
   it('maçlar saat sırasıyla; girdi sırası sonucu değiştirmez; satırsız maç yok', () => {

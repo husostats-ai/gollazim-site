@@ -7,6 +7,7 @@ import { analyzeDay } from '../analysis/engine'
 import { makeMatch } from '../analysis/testUtils'
 import { assembleBackup, isBackupFile } from '../data/backupFormat'
 import { ageGroup, aliasId, findStanding, matchTeams, normalizeAliases, normalizeLeagueTables, normalizeTeam, NOT_IN_TABLE } from './matching'
+import { RENAMED_TABLE_TEAMS, renamedTableTeam } from './renamedTeams'
 import { fitsAverage, checkRow, NO_PPG_WARNING, parseLeagueTable, TABLE_REJECTED } from './parser'
 import { CHAMPIONSHIP_CELL_PER_LINE } from './__fixtures__/championshipCellPerLine'
 import { DEVELOPMENT_LEAGUE_CELL_PER_LINE } from './__fixtures__/developmentLeagueCellPerLine'
@@ -361,6 +362,23 @@ describe('takım adı eşleştirme', () => {
 
   it('seçilen takım yeni tabloda yoksa başka takıma düşülmez', () => {
     expect(match(['Kuzey Yıldızı U21'], [alias('Kuzey Yıldızı U21', 'Artık Olmayan FC')])).toEqual([['Kuzey Yıldızı U21', 'none', null, 'alias-missing']])
+  })
+
+  it('tablodaki adı değişen takım: yalnızca açık listedeki bugünkü adla, birebir eşleşir', () => {
+    const row = (team: string, rank: number) => ({ team, rank, played: 5, points: 3, ppg: 0.6 })
+    for (const [league, names] of Object.entries(RENAMED_TABLE_TEAMS))
+      for (const [old, current] of Object.entries(names)) {
+        const chosen: TeamAlias = { id: aliasId(league, current), league, csvTeam: current, tableTeam: old }
+        const find = (teams: string[], lg = league) => matchTeams(lg, [current], teams.map(row), [{ ...chosen, league: lg }])[0]
+        expect(find([current, 'Başka Takım']), old).toMatchObject({ kind: 'alias', row: { team: current } })
+        // Eski görüntüde seçilen adın kendisi önce gelir
+        expect(find([current, old]).row?.team).toBe(old)
+        // Benzer ad ya da başka lig yetmez
+        expect(find([`${current} B`])).toMatchObject({ row: null, reason: 'alias-missing' })
+        expect(find([current], 'Başka Lig')).toMatchObject({ row: null, reason: 'alias-missing' })
+      }
+    expect(Object.values(RENAMED_TABLE_TEAMS).flatMap((names) => Object.values(names)).sort()).toEqual(['Boreham Wood', 'Hearts', 'Queens Park Rangers', 'St. Johnstone', 'St. Mirren', 'Sutton United', 'West Ham United'])
+    expect(renamedTableTeam('England · Championship', 'constructor')).toBeUndefined()
   })
 
   it('findStanding: tablo, lig ya da güvenli eşleşme yoksa null', () => {
